@@ -13,13 +13,13 @@ plugins {
 
 android {
     defaultConfig {
-        applicationId = "com.huanchengfly.tieba.post"
+        applicationId = "io.github.anamaxlec.tiebalitem3e"
         //noinspection OldTargetApi
         versionCode = 391146
-        versionName = "4.0.0 Beta 7"
+        versionName = "4.0.0-m3e.1"
 
         // Configure custom runner to set up the Hilt test application
-        testInstrumentationRunner = "$applicationId.TbLiteTestRunner"
+        testInstrumentationRunner = "com.huanchengfly.tieba.post.TbLiteTestRunner"
         resourceConfigurations.addAll(listOf("en", "zh-rCN"))
     }
 

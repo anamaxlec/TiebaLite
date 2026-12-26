@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.core.designsystem.component
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,8 +15,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ShortNavigationBarDefaults
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -29,21 +30,25 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.NavigationBarHeight
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EElevation
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingBorder
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
 
 val floatingNavigationBarCompactScreenOffset: Dp
     @Composable
     get() = if (WindowInsets.navigationBars.getBottom(LocalDensity.current) > 0) {
-        FloatingToolbarDefaults.ScreenOffset / 4
+        M3EMetrics.FloatingDockBottomMargin
     } else {
         FloatingToolbarDefaults.ScreenOffset
     }
 
-private val FloatingNavigationBarElevation: Dp = 1.dp
+private val FloatingNavigationBarElevation: Dp = M3EElevation.FloatingBar
 
 private val FloatingIconNavigationBarHeight = NavigationBarHeight
 
 val ColorScheme.vibrantFloatingNavigationBarColor: Color
-    get() = surfaceColorAtElevation(4.dp)
+    get() = m3eFloatingContainer
 
 val ColorScheme.vibrantFloatingNavigationBarContentColor: Color
     get() = onSurface
@@ -83,8 +88,10 @@ fun FloatingNavigationBar(
                 )
                 .then(modifier)
                 .background(color = containerColor, shape = CircleShape)
-                .padding(4.dp),
+                .border(0.5.dp, MaterialTheme.colorScheme.m3eFloatingBorder, CircleShape)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             content()
         }
@@ -109,7 +116,8 @@ fun FloatingIconNavigationBar(
                 )
                 .then(modifier)
                 .background(color = containerColor, shape = CircleShape)
-                .padding(8.dp),
+                .border(0.5.dp, MaterialTheme.colorScheme.m3eFloatingBorder, CircleShape)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {

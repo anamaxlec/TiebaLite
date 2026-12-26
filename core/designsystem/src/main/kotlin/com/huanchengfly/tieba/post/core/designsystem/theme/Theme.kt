@@ -35,7 +35,7 @@ val LocalExtendedColorScheme = staticCompositionLocalOf { DefaultColors }
 fun TiebaLiteTheme(
     colorSchemeExt: ExtendedColorScheme = if (isSystemInDarkTheme()) DefaultDarkColors else DefaultColors,
     motionScheme: MotionScheme = MotionScheme.expressive(),
-    shapes: Shapes = MaterialTheme.shapes,
+    shapes: Shapes = M3EShapes,
     typography: Typography = MaterialTheme.typography,
     content: @Composable () -> Unit
 ) {

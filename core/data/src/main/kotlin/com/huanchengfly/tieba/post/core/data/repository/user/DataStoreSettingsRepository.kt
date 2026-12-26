@@ -187,8 +187,9 @@ private object ThemeSettingsTransformer : PreferenceTransformer<ThemeSettings> {
         val transFilters = it[longPreferencesKey(KEY_TRANSLUCENT_FILTERS)]
             ?: packFloats(1.0f/*Default Alpha*/, 0f/*Default Blur*/)
 
+        val defaultTheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Theme.DYNAMIC else Theme.BLUE
         ThemeSettings(
-            theme = it[intPreferencesKey(KEY_THEME)]?.let { i -> Theme.entries[i] } ?: Theme.BLUE,
+            theme = it[intPreferencesKey(KEY_THEME)]?.let { i -> Theme.entries.getOrNull(i) } ?: defaultTheme,
             customColor = it[intPreferencesKey(KEY_CUSTOM_COLOR)],
             customVariant = it[intPreferencesKey(KEY_CUSTOM_VARIANT)],
             transColor = it[intPreferencesKey(KEY_TRANSLUCENT_COLOR)],
@@ -234,7 +235,7 @@ private object UISettingsTransformer: PreferenceTransformer<UISettings> {
         UISettings(
             appIcon = LauncherIcons.entries[appIconOrdinal],
             appIconThemed = it[booleanPreferencesKey(KEY_APP_THEMED_ICON)] == true,
-            bottomNavFloating = it[booleanPreferencesKey(KEY_BOTTOM_NAV_FLOATING)] == true,
+            bottomNavFloating = it[booleanPreferencesKey(KEY_BOTTOM_NAV_FLOATING)] ?: true,
             bottomNavLabel = NavigationLabel.entries[bottomNavLabelOrdinal],
             darkAmoled = it[booleanPreferencesKey(KEY_DARK_AMOLED)] == true,
             darkPreference = DarkPreference.entries[darkPrefOrdinal],

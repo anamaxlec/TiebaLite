@@ -6,13 +6,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.core.designsystem.component.LocalM3EFloatingDockClearance
+import com.huanchengfly.tieba.post.core.designsystem.component.LocalM3EFloatingDockState
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingDockState
 import com.huanchengfly.tieba.post.core.designsystem.component.PainterDetailPlaceholder
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.LocalNavSuiteScaffoldState
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteScaffoldState
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics
 import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.navigation.defaultContentKey
 import com.huanchengfly.tieba.post.ui.page.Destination
@@ -28,10 +33,14 @@ fun EntryProviderScope<NavKey>.mainEntry(
     navigator: Navigator,
     hazeState: TbHazeState? = null,
     navSuiteScaffoldState: TbNavigationSuiteScaffoldState,
+    floatingDockState: M3EFloatingDockState? = null,
+    floatingDockClearance: Dp = M3EMetrics.FloatingDockBottomClearance,
 ) {
     animatedEntry<MainDestination.Home>(
         hazeState = hazeState,
         navSuiteScaffoldState = navSuiteScaffoldState,
+        floatingDockState = floatingDockState,
+        floatingDockClearance = floatingDockClearance,
     ) {
         HomePage(
             onExploreClicked = {
@@ -55,6 +64,8 @@ fun EntryProviderScope<NavKey>.mainEntry(
     animatedEntry<MainDestination.Explore>(
         hazeState = hazeState,
         navSuiteScaffoldState = navSuiteScaffoldState,
+        floatingDockState = floatingDockState,
+        floatingDockClearance = floatingDockClearance,
     ) {
         val loggedIn = LocalAccount.current != null
         key(loggedIn) { // Force recreate
@@ -70,6 +81,8 @@ fun EntryProviderScope<NavKey>.mainEntry(
         ),
         hazeState = hazeState,
         navSuiteScaffoldState = navSuiteScaffoldState,
+        floatingDockState = floatingDockState,
+        floatingDockClearance = floatingDockClearance,
     ) {
         NotificationsPage(fromHome = true, onNavigate = navigator::navigate)
     }
@@ -77,6 +90,8 @@ fun EntryProviderScope<NavKey>.mainEntry(
     animatedEntry<MainDestination.User>(
         hazeState = hazeState,
         navSuiteScaffoldState = navSuiteScaffoldState,
+        floatingDockState = floatingDockState,
+        floatingDockClearance = floatingDockClearance,
     ) {
         UserPage(navigator = navigator)
     }
@@ -87,12 +102,16 @@ private inline fun <reified K : NavKey> EntryProviderScope<NavKey>.animatedEntry
     metadata: Map<String, Any> = emptyMap(),
     hazeState: TbHazeState?,
     navSuiteScaffoldState: TbNavigationSuiteScaffoldState,
+    floatingDockState: M3EFloatingDockState?,
+    floatingDockClearance: Dp,
     noinline content: @Composable AnimatedContentScope.(K) -> Unit,
 ) {
     addEntryProvider(K::class, clazzContentKey, { metadata }) {
         CompositionLocalProvider(
             LocalHazeState provides hazeState,
             LocalNavSuiteScaffoldState provides navSuiteScaffoldState,
+            LocalM3EFloatingDockState provides floatingDockState,
+            LocalM3EFloatingDockClearance provides floatingDockClearance,
         ) {
             LocalNavAnimatedContentScope.current.content(it)
         }

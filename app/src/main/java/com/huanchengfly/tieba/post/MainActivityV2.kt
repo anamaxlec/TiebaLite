@@ -61,6 +61,7 @@ import com.huanchengfly.tieba.post.core.data.session.ClientConfigManager
 import com.huanchengfly.tieba.post.core.designsystem.layout.LocalWindowAdaptiveInfo
 import com.huanchengfly.tieba.post.core.designsystem.theme.ExtendedColorScheme
 import com.huanchengfly.tieba.post.core.designsystem.theme.LocalExtendedColorScheme
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EShapes
 import com.huanchengfly.tieba.post.core.media.state.LocalVideoPreviewState
 import com.huanchengfly.tieba.post.core.media.state.LocalVoicePlaybackStateState
 import com.huanchengfly.tieba.post.core.media.state.rememberVideoPreviewState
@@ -211,6 +212,7 @@ class MainActivityV2 : AppCompatActivity() {
         ) {
             MaterialExpressiveTheme(
                 colorScheme = colorScheme,
+                shapes = M3EShapes,
                 motionScheme = if (!uiSettings.reduceMotion) MotionScheme.expressive() else MotionScheme.standard(),
             ) {
                 MainPage(navigator, settingsRepo = viewModel.settingsRepository)

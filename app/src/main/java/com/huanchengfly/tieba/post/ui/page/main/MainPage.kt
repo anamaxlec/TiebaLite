@@ -41,6 +41,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -63,6 +67,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldValue
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
@@ -82,6 +87,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -111,6 +117,11 @@ import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.core.common.ktx.unsafeLazy
 import com.huanchengfly.tieba.post.core.data.model.settings.NavigationLabel
 import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
+import com.huanchengfly.tieba.post.core.designsystem.component.LocalM3EFloatingDockClearance
+import com.huanchengfly.tieba.post.core.designsystem.component.LocalM3EFloatingDockState
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingDockAction
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingNavDock
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingNavItem
 import com.huanchengfly.tieba.post.core.designsystem.component.NavigationRailHeader
 import com.huanchengfly.tieba.post.core.designsystem.component.floatingNavigationBarCompactScreenOffset
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.LocalNavSuiteScaffoldState
@@ -123,13 +134,17 @@ import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.T
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteScaffoldState.Companion.isVisible
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteScaffoldState.Companion.rememberNavigationSuiteScaffoldState
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType
+import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType.Companion.isFloatingNavigationBar
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType.Companion.toNavigationSuiteType
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.calculateNavigationType
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.navigationSuiteScaffoldConsumeWindowInsets
+import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EFloatingDockState
 import com.huanchengfly.tieba.post.core.designsystem.component.vibrantFloatingNavigationBarColor
 import com.huanchengfly.tieba.post.core.designsystem.component.vibrantFloatingNavigationBarContentColor
 import com.huanchengfly.tieba.post.core.designsystem.layout.LocalWindowAdaptiveInfo
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
 import com.huanchengfly.tieba.post.core.designsystem.util.isTranslucent
 import com.huanchengfly.tieba.post.core.navigation.NavigationState
 import com.huanchengfly.tieba.post.core.navigation.Navigator
@@ -147,6 +162,7 @@ import com.huanchengfly.tieba.post.core.ui.util.scrollToTop
 import com.huanchengfly.tieba.post.ui.common.NavTransitions
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.appEntry
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsDestination
 import com.huanchengfly.tieba.post.ui.page.settings.rememberSettingsSceneStrategy
 import com.huanchengfly.tieba.post.ui.page.settings.settingsEntry
 import com.huanchengfly.tieba.post.ui.scenes.rememberTbThemeSceneDecoratorStrategy
@@ -194,12 +210,9 @@ val bottomNavigationPlaceholder: @Composable () -> Unit = {
                 .height(
                     when (navigationSuiteType) {
                         TbNavigationSuiteType.ShortNavigationBarCompact -> NavigationBarHeight
-                        TbNavigationSuiteType.FloatingNavigationBar -> {
-                            TallNavigationBarHeight + floatingNavigationBarCompactScreenOffset
-                        }
-
+                        TbNavigationSuiteType.FloatingNavigationBar,
                         TbNavigationSuiteType.FloatingNavigationBarCompact -> {
-                            NavigationBarHeight + floatingNavigationBarCompactScreenOffset
+                            LocalM3EFloatingDockClearance.current
                         }
 
                         else -> TallNavigationBarHeight
@@ -252,61 +265,34 @@ fun MainPage(
     val isTranslucent = MaterialTheme.colorScheme.isTranslucent
     val blurEffect = !uiSettings.reduceEffect && !isTranslucent && !isListDetail
     val hazeState = if (blurEffect) rememberTbHazeState() else null
-
-    MainNavigationSuiteScaffold(
-        state = scaffoldState,
-        hazeState = hazeState,
-        navigationItems = {
-            val messageCount by vm.messageCountFlow.collectAsStateWithLifecycle()
-
-            MainNavigationItems(
-                items = mainDestinations,
-                userAvatar = account?.run {
-                    remember(portrait) { StringUtil.getAvatarUrl(portrait) }
-                },
-                isSelected = { it === navigationState.currentTopLevelKey },
-                onSelect = { dest ->
-                    navigator.navigate(key = dest)
-                    if (dest === MainDestination.Notification) vm.onNavigateNotification()
-                },
-                onReSelect = { dest ->
-                    coroutineScope.emitGlobalEvent(GlobalEvent.ScrollToTop(dest))
-                },
-                mainNavigationSuiteType = scaffoldState.layoutType,
-                navigationRailState = navigationRailState,
-                bottomNavLabel = uiSettings.bottomNavLabel,
-                messageCount = { messageCount },
-            )
-        },
-        navigationSuiteColors = mainNavigationSuiteColors(uiSettings.bottomNavFloating, blurEffect),
-        navigationVerticalArrangement = Arrangement.Center,
-        navigationRailState = navigationRailState,
-        primaryActionContent = {
-            val onLoginClicked: () -> Unit = { navigator.navigate(Destination.Login) }
-            when (scaffoldState.layoutType) {
-                TbNavigationSuiteType.WideNavigationRailCollapsed -> {
-                    AccountNavIcon(onLoginClicked, modifier = Modifier.padding(start = 32.dp))
-                }
-                TbNavigationSuiteType.WideNavigationRailExpanded -> {
-                    NavigationRailHeader(state = navigationRailState, scope = coroutineScope)
-                }
-                TbNavigationSuiteType.NavigationRail -> {
-                    AccountNavIcon(onLoginClicked, modifier = Modifier.padding(top = 10.dp))
-                }
-                TbNavigationSuiteType.NavigationDrawer -> TbDrawerNavigationAction(onLoginClicked)
-
-                TbNavigationSuiteType.FloatingNavigationBarCompact -> {
-                    if (uiSettings.hideExplore) return@MainNavigationSuiteScaffold
-                    ExplorePrimaryAction(visible = MainDestination.Explore === navigationState.currentTopLevelKey) {
-                        coroutineScope.emitGlobalEvent(GlobalEvent.ScrollToTop(MainDestination.Explore))
-                    }
-                }
-
-                else -> Unit // NavigationBar or None
-            }
+    val floatingDockState = rememberM3EFloatingDockState(initialExpanded = true)
+    val useM3EFloatingDock = scaffoldState.layoutType.isFloatingNavigationBar
+    val dockClearance = remember(uiSettings.bottomNavLabel) {
+        if (uiSettings.bottomNavLabel == NavigationLabel.NONE) {
+            M3EMetrics.FloatingDockCompactHeight + M3EMetrics.FloatingDockBottomMargin + 20.dp
+        } else {
+            M3EMetrics.FloatingDockBottomClearance
         }
-    ) {
-        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+    }
+
+    // Ensure floating dock springs back into view whenever active destination changes
+    LaunchedEffect(navigationState.currentKey) {
+        floatingDockState.show()
+    }
+
+    val messageCount by vm.messageCountFlow.collectAsStateWithLifecycle()
+    val userAvatar = account?.run {
+        remember(portrait) { StringUtil.getAvatarUrl(portrait) }
+    }
+
+    val mainContent: @Composable () -> Unit = {
+        SharedTransitionLayout(
+            modifier = Modifier
+                .fillMaxSize()
+                .onCase(useM3EFloatingDock) {
+                    nestedScroll(floatingDockState.nestedScrollConnection)
+                }
+        ) {
             val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(
                 directive = directive,
                 paneExpansionDragHandle = { PaneExpansionDragHandle(state = it) },
@@ -328,7 +314,7 @@ fun MainPage(
                 NavDisplay(
                     entries = navigationState.toEntries(
                         entryProvider = entryProvider {
-                            mainEntry(navigator, hazeState, scaffoldState)
+                            mainEntry(navigator, hazeState, scaffoldState, floatingDockState, dockClearance)
 
                             appEntry(isListDetail, navigator)
 
@@ -363,6 +349,148 @@ fun MainPage(
         }
 
         LaunchedBottomNavigationEffect(isListDetail, scaffoldState, navigationState)
+    }
+
+    CompositionLocalProvider(
+        LocalM3EFloatingDockState provides floatingDockState,
+        LocalM3EFloatingDockClearance provides dockClearance,
+    ) {
+        if (useM3EFloatingDock) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                mainContent()
+
+                val dockItems = mainDestinations.map { dest ->
+                    val label = stringResource(id = dest.titleRes)
+                    M3EFloatingNavItem(
+                        key = dest,
+                        label = label,
+                        contentDescription = label,
+                        badgeText = if (dest === MainDestination.Notification) messageCount else null,
+                        icon = { selected ->
+                            if (dest !== MainDestination.User || userAvatar == null) {
+                                Icon(
+                                    painter = rememberAnimatedVectorPainter(
+                                        animatedImageVector = AnimatedImageVector.animatedVectorResource(dest.iconRes),
+                                        atEnd = selected,
+                                    ),
+                                    modifier = Modifier.size(Sizes.Tiny),
+                                    contentDescription = label,
+                                )
+                            } else {
+                                UserNavigationItemIcon(selected, userAvatar)
+                            }
+                        },
+                    )
+                }
+
+                val currentTopLevel = navigationState.currentTopLevelKey
+                val contextualAction = when (currentTopLevel) {
+                    MainDestination.Home -> M3EFloatingDockAction(
+                        key = MainDestination.Home,
+                        icon = Icons.Rounded.Search,
+                        contentDescription = stringResource(R.string.title_search),
+                        onClick = { navigator.navigate(Destination.Search) },
+                    )
+                    MainDestination.Explore -> M3EFloatingDockAction(
+                        key = MainDestination.Explore,
+                        icon = Icons.Rounded.Whatshot,
+                        contentDescription = stringResource(R.string.title_hot),
+                        onClick = { navigator.navigate(Destination.HotTopicList) },
+                    )
+                    MainDestination.Notification -> M3EFloatingDockAction(
+                        key = MainDestination.Notification,
+                        icon = Icons.Rounded.Search,
+                        contentDescription = stringResource(R.string.title_search),
+                        onClick = { navigator.navigate(Destination.Search) },
+                    )
+                    MainDestination.User -> M3EFloatingDockAction(
+                        key = MainDestination.User,
+                        icon = Icons.Rounded.Settings,
+                        contentDescription = stringResource(R.string.title_settings),
+                        onClick = { navigator.navigate(SettingsDestination.Settings) },
+                    )
+                    else -> null
+                }
+
+                val isDockVisible = scaffoldState.targetValue.isVisible
+                val extendedColorScheme = TiebaLiteTheme.extendedColorScheme
+                val dockContainerColor = extendedColorScheme.colorScheme.m3eFloatingContainer.copy(
+                    alpha = when {
+                        extendedColorScheme.colorScheme.isTranslucent -> 0.72f
+                        blurEffect -> if (extendedColorScheme.darkTheme) 0.88f else 0.80f
+                        else -> 1f
+                    }
+                )
+
+                M3EFloatingNavDock(
+                    items = dockItems,
+                    selectedKey = currentTopLevel,
+                    onSelect = { item ->
+                        val dest = item.key as MainDestination
+                        navigator.navigate(key = dest)
+                        if (dest === MainDestination.Notification) vm.onNavigateNotification()
+                    },
+                    onReselect = { item ->
+                        val dest = item.key as MainDestination
+                        coroutineScope.emitGlobalEvent(GlobalEvent.ScrollToTop(dest))
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    showLabels = !isWindowHeightCompact() && uiSettings.bottomNavLabel != NavigationLabel.NONE,
+                    showLabelOnlyWhenSelected = uiSettings.bottomNavLabel == NavigationLabel.SELECTED,
+                    visible = isDockVisible,
+                    dockState = floatingDockState,
+                    contextualAction = contextualAction,
+                    containerColor = dockContainerColor,
+                    dockModifier = Modifier.withNonNull(hazeState) {
+                        Modifier.defaultHazeEffect { blurEnabled = isDockVisible && floatingDockState.expanded }
+                    },
+                )
+            }
+        } else {
+            MainNavigationSuiteScaffold(
+                state = scaffoldState,
+                hazeState = hazeState,
+                navigationItems = {
+                    MainNavigationItems(
+                        items = mainDestinations,
+                        userAvatar = userAvatar,
+                        isSelected = { it === navigationState.currentTopLevelKey },
+                        onSelect = { dest ->
+                            navigator.navigate(key = dest)
+                            if (dest === MainDestination.Notification) vm.onNavigateNotification()
+                        },
+                        onReSelect = { dest ->
+                            coroutineScope.emitGlobalEvent(GlobalEvent.ScrollToTop(dest))
+                        },
+                        mainNavigationSuiteType = scaffoldState.layoutType,
+                        navigationRailState = navigationRailState,
+                        bottomNavLabel = uiSettings.bottomNavLabel,
+                        messageCount = { messageCount },
+                    )
+                },
+                navigationSuiteColors = mainNavigationSuiteColors(uiSettings.bottomNavFloating, blurEffect),
+                navigationVerticalArrangement = Arrangement.Center,
+                navigationRailState = navigationRailState,
+                primaryActionContent = {
+                    val onLoginClicked: () -> Unit = { navigator.navigate(Destination.Login) }
+                    when (scaffoldState.layoutType) {
+                        TbNavigationSuiteType.WideNavigationRailCollapsed -> {
+                            AccountNavIcon(onLoginClicked, modifier = Modifier.padding(start = 32.dp))
+                        }
+                        TbNavigationSuiteType.WideNavigationRailExpanded -> {
+                            NavigationRailHeader(state = navigationRailState, scope = coroutineScope)
+                        }
+                        TbNavigationSuiteType.NavigationRail -> {
+                            AccountNavIcon(onLoginClicked, modifier = Modifier.padding(top = 10.dp))
+                        }
+                        TbNavigationSuiteType.NavigationDrawer -> TbDrawerNavigationAction(onLoginClicked)
+
+                        else -> Unit // NavigationBar or None
+                    }
+                },
+                content = mainContent,
+            )
+        }
     }
 }
 
