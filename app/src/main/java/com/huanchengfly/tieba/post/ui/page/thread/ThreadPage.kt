@@ -540,9 +540,7 @@ fun ThreadPage(
             }
 
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(contentPadding),
+                modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.BottomCenter,
             ) {
                 M3EFloatingActionToolbar(

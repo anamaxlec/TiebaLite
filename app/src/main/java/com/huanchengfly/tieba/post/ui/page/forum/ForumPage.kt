@@ -505,7 +505,6 @@ fun ForumPage(
                     M3EFloatingToolbarPrimaryFab(
                         icon = Icons.Rounded.PostAdd,
                         contentDescription = stringResource(R.string.btn_post),
-                        label = stringResource(R.string.btn_post),
                         onClick = {
                             val currentTabId = forumTabs.getOrNull(pagerState.currentPage)?.tabId ?: TAB_FORUM_LATEST
                             viewModel.onFabClicked(ForumFAB.POST, currentTabId)

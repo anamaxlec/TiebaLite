@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.Photo
@@ -77,6 +79,7 @@ import com.huanchengfly.tieba.post.arch.ImmutableHolder
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.core.common.ktx.unsafeLazy
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.media.PreviewVideoPlayer
 import com.huanchengfly.tieba.post.core.media.VideoThumbnail
@@ -287,10 +290,10 @@ fun ForumInfoChip(
     Row(
         modifier = modifier
             .height(IntrinsicSize.Min)
-            .clip(MaterialTheme.shapes.extraSmall)
+            .clip(CircleShape)
             .background(color = MaterialTheme.colorScheme.tertiaryContainer)
             .clickable(onClick = onClick)
-            .padding(4.dp),
+            .padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ButtonDefaults.IconSpacing),
     ) {
@@ -298,7 +301,7 @@ fun ForumInfoChip(
             Avatar(
                 data = avatarUrl,
                 modifier = Modifier.fillMaxHeight().aspectRatio(1f),
-                shape = MaterialTheme.shapes.extraSmall
+                shape = CircleShape
             )
         }
         Text(
@@ -323,7 +326,7 @@ private fun MediaPlaceholder(
     ) {
         Row(
             modifier = modifier
-                .clip(MaterialTheme.shapes.small)
+                .clip(RoundedCornerShape(M3ERadius.Media))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .onNotNull(onClick) {
                     clickable(onClick = it)
@@ -379,7 +382,7 @@ fun ThreadMedia(
                     modifier = Modifier
                         .fillMaxWidth(singleMediaFraction)
                         .aspectRatio(ratio = max(videoInfo.item.aspectRatio(), 16f / 9))
-                        .clip(MaterialTheme.shapes.small),
+                        .clip(RoundedCornerShape(M3ERadius.Media)),
                     url = videoInfo.item.videoUrl,
                     thumbnailUrl = videoInfo.item.thumbnailUrl,
                     mediaId = videoInfo.item.videoMD5,
@@ -421,7 +424,7 @@ fun ThreadMedia(
                     Row(
                         modifier = Modifier
                             .matchParentSize()
-                            .clip(MaterialTheme.shapes.small),
+                            .clip(RoundedCornerShape(M3ERadius.Media)),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         for (index in 0 until min(medias.size, MAX_PHOTO_IN_ROW)) {
@@ -496,10 +499,10 @@ fun OriginThreadCard(
 
     Column(
         modifier = modifier
-            .clip(MaterialTheme.shapes.small)
+            .clip(RoundedCornerShape(M3ERadius.Media))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .onNotNull(onClick) { clickable(onClick = it) }
-            .padding(16.dp),
+            .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column {
@@ -567,11 +570,8 @@ fun FeedCard(
             thread.originThreadInfo?.let {
                 OriginThreadCard(
                     originThreadInfo = it,
-                    modifier = Modifier
-                        .clip(MaterialTheme.shapes.small)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .clickable { onClickOriginThread(it.item) }
-                        .padding(16.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { onClickOriginThread(it.item) },
                 )
             }
         },

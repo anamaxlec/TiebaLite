@@ -262,7 +262,7 @@ fun LazyListScope.forumThreadList(
                         onLike = onLikeClicked,
                         onClickReply = threadClickListeners.onReplyClicked,
                         onClickUser = threadClickListeners.onAuthorClicked,
-                        onClickForum = threadClickListeners.onForumClicked,
+                        onClickForum = null, // Hide redundant forum badge inside forum thread list
                         cardDivider = false,
                         onClickOriginThread = threadClickListeners.onOriginThreadClicked,
                     )

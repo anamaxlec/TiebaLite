@@ -20,11 +20,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -243,48 +246,65 @@ fun M3EFloatingNavDock(
             },
         contentAlignment = Alignment.BottomCenter,
     ) {
+        val showAction = contextualAction != null && contextualAction.visible
         Row(
+            modifier = Modifier
+                .widthIn(max = 460.dp)
+                .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(M3EMetrics.FloatingDockToFabGap),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         ) {
-            // Floating Navigation Capsule
+            // Floating Navigation Capsule — expands proportionally with screen cards,
+            // and applies backdrop blur strictly inside the clipped CircleShape to avoid rectangular artifacts.
             Surface(
-                modifier = dockModifier
+                modifier = Modifier
+                    .weight(1f)
                     .height(dockHeight)
                     .clickable(interactionSource = null, indication = null, onClick = {}),
                 shape = CircleShape,
-                color = containerColor,
+                color = Color.Transparent,
                 contentColor = contentColor,
                 shadowElevation = shadowElevation,
                 border = BorderStroke(0.5.dp, borderColor),
             ) {
-                Row(
+                Box(
                     modifier = Modifier
-                        .selectableGroup()
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .then(dockModifier)
+                        .background(color = containerColor, shape = CircleShape),
                 ) {
-                    items.fastForEach { item ->
-                        val selected = item.key == selectedKey
-                        val itemShowLabel = showLabels && (!showLabelOnlyWhenSelected || selected)
-                        M3EFloatingNavDockItemView(
-                            item = item,
-                            selected = selected,
-                            showLabel = itemShowLabel,
-                            indicatorColor = indicatorColor,
-                            selectedContentColor = selectedContentColor,
-                            unselectedContentColor = unselectedContentColor,
-                            onClick = {
-                                if (selected) onReselect(item) else onSelect(item)
-                            },
-                        )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .selectableGroup()
+                            .padding(horizontal = 6.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items.fastForEach { item ->
+                            val selected = item.key == selectedKey
+                            val itemShowLabel = showLabels && (!showLabelOnlyWhenSelected || selected)
+                            M3EFloatingNavDockItemView(
+                                item = item,
+                                selected = selected,
+                                showLabel = itemShowLabel,
+                                indicatorColor = indicatorColor,
+                                selectedContentColor = selectedContentColor,
+                                unselectedContentColor = unselectedContentColor,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                onClick = {
+                                    if (selected) onReselect(item) else onSelect(item)
+                                },
+                            )
+                        }
                     }
                 }
             }
 
-            // Detached Contextual Primary FAB
-            val showAction = contextualAction != null && contextualAction.visible
+            // Detached Contextual Primary FAB (60dp visually balanced with 64dp dock)
             AnimatedVisibility(
                 visible = showAction,
                 enter = scaleIn(
@@ -306,7 +326,7 @@ fun M3EFloatingNavDock(
                             haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
                             action.onClick()
                         },
-                        modifier = Modifier.size(M3EMetrics.FloatingFabSize),
+                        modifier = Modifier.size(60.dp),
                         shape = fabShape,
                         containerColor = fabContainer,
                         contentColor = fabContent,
@@ -355,6 +375,7 @@ private fun M3EFloatingNavDockItemView(
     indicatorColor: Color,
     selectedContentColor: Color,
     unselectedContentColor: Color,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -372,7 +393,7 @@ private fun M3EFloatingNavDockItemView(
     )
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .defaultMinSize(minWidth = if (showLabel) 64.dp else 48.dp, minHeight = 48.dp)
             .clip(CircleShape)
             .selectable(

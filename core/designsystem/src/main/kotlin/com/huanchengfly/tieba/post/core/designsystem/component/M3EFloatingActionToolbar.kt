@@ -117,14 +117,14 @@ fun M3EFloatingActionToolbar(
             toolbarContentColor = MaterialTheme.colorScheme.onSurface,
         )
     },
-    contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 6.dp),
     floatingActionButton: (@Composable () -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val containerModifier = modifier
         .windowInsetsPadding(WindowInsets.navigationBars)
         .padding(
-            horizontal = M3EMetrics.FloatingDockHorizontalMargin,
+            horizontal = 12.dp,
             vertical = M3EMetrics.FloatingToolbarBottomMargin,
         )
 
@@ -202,14 +202,14 @@ fun M3EFloatingToolbarPrimaryFab(
             shadowElevation = M3EElevation.FloatingFab,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 18.dp),
+                modifier = Modifier.padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = contentDescription,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                 )
                 Text(
                     text = label,
@@ -264,7 +264,7 @@ fun M3EFloatingToolbarAction(
     ) {
         Box(
             modifier = modifier
-                .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                .defaultMinSize(minWidth = 42.dp, minHeight = 42.dp)
                 .clip(CircleShape)
                 .background(color = bgColor, shape = CircleShape)
                 .clickable(
@@ -277,7 +277,7 @@ fun M3EFloatingToolbarAction(
                         onClick()
                     },
                 )
-                .padding(horizontal = if (label != null) 12.dp else 10.dp, vertical = 8.dp),
+                .padding(horizontal = if (label != null) 10.dp else 8.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             CompositionLocalProvider(LocalContentColor provides fgColor) {
