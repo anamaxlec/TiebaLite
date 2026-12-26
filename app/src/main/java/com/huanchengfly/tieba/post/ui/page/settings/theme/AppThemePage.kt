@@ -106,6 +106,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -389,7 +390,7 @@ fun AppThemePage(
             ) {
                 VerticalPager(
                     state = pagerState,
-                    modifier = Modifier.height(120.dp),
+                    modifier = Modifier.height(138.dp),
                     beyondViewportPageCount = 1,
                     userScrollEnabled = false
                 ) {
@@ -690,8 +691,11 @@ private fun ThemedWidgetPanel(
         ) {
             MaterialTheme(colorScheme = colorScheme) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(fraction = if (isCompactWidth) 1.0f else 0.65f)
+                    modifier = Modifier.fillMaxWidth(fraction = if (isCompactWidth) 1.0f else 0.65f),
+                    verticalArrangement = Arrangement.spacedBy(ThemeItemMargin),
                 ) {
+                    PaletteTonalPreviewStrip(colorScheme = colorScheme)
+
                     UserStatWidgetRow(
                         posts = account?.posts ?: "2.6K",
                         fans = account?.fans ?: "10",
@@ -701,16 +705,55 @@ private fun ThemedWidgetPanel(
 
                     SlidersWidgetRow(isDarkMode = isDarkMode, onDarkModeChanged = onDarkModeChanged)
 
-                    Spacer(modifier = Modifier.height(height = ThemeItemMargin))
-
                     UserPostCardWidget(account = account, postText = theme.description)
                 }
+            }
 
-                if (!isCompactWidth) {
-                    Spacer(modifier = Modifier.width(36.dp))
+            if (!isCompactWidth) {
+                Spacer(modifier = Modifier.width(36.dp))
+                CompactNavigationDrawer(modifier = Modifier.width(160.dp))
+            }
+        }
+    }
+}
 
-                    CompactNavigationDrawer(modifier = Modifier.width(160.dp))
-                }
+@Composable
+private fun PaletteTonalPreviewStrip(
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf(
+            Triple("Primary", colorScheme.primary, colorScheme.primaryContainer to colorScheme.onPrimaryContainer),
+            Triple("Secondary", colorScheme.secondary, colorScheme.secondaryContainer to colorScheme.onSecondaryContainer),
+            Triple("Tertiary", colorScheme.tertiary, colorScheme.tertiaryContainer to colorScheme.onTertiaryContainer),
+        ).forEach { (label, accent, containerPair) ->
+            val (containerColor, onContainerColor) = containerPair
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(containerColor)
+                    .padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(22.dp)
+                        .clip(CircleShape)
+                        .background(accent),
+                )
+                Text(
+                    text = label,
+                    color = onContainerColor,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
             }
         }
     }
@@ -726,8 +769,7 @@ private fun ThemeItem(
 ) {
     Column(
         modifier = modifier
-            .width(IntrinsicSize.Min)
-            .height(IntrinsicSize.Min)
+            .width(132.dp)
             .semantics(mergeDescendants = true) {
                 role = Role.Checkbox
                 contentDescription = name
@@ -736,34 +778,35 @@ private fun ThemeItem(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        val shape = MaterialTheme.shapes.large
+        val shape = RoundedCornerShape(20.dp)
         val colorScheme = MaterialTheme.colorScheme
 
         Box(
             modifier = Modifier
-                .size(Sizes.Large)
+                .fillMaxWidth()
+                .height(64.dp)
                 .onCase(condition = selected) {
-                    border(width = 1.dp, color = colorScheme.onSurfaceVariant, shape)
-                        .padding(1.dp)
-                        .border(
-                            width = 1.5.dp,
-                            color = colorScheme.surfaceContainerLow,
-                            shape = shape
-                        )
+                    border(width = 2.dp, color = colorScheme.primary, shape)
+                        .padding(3.dp)
                 }
                 .clip(shape = shape)
                 .background(color = colorScheme.surfaceContainerHighest)
                 .clickable(onClick = onClick)
-                .padding(all = 8.dp)
-                .clip(shape = CircleShape),
-            content = content
-        )
+                .padding(all = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+        }
 
         Text(
             text = name,
-            autoSize = TextAutoSize.StepBased(10.sp, MaterialTheme.typography.titleMedium.fontSize),
             maxLines = 1,
-            style = MaterialTheme.typography.titleMedium
+            overflow = TextOverflow.Ellipsis,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) colorScheme.primary else colorScheme.onSurface,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -783,20 +826,35 @@ private fun ColorSchemeItem(
         name = stringResource(id = name),
         onClick = onClick
     ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            drawRect(color = themeColor.primary, size = size.copy(height = size.height / 2))
-
-            val quarterSize = size * 0.5f
-            drawRect(
-                color = themeColor.secondary,
-                topLeft = Offset(x = 0f, y = quarterSize.height),
-                size = quarterSize
-            )
-            drawRect(
-                color = themeColor.tertiary,
-                topLeft = Offset(x = quarterSize.width, y = quarterSize.height),
-                size = quarterSize
-            )
+        Row(
+            modifier = Modifier.matchParentSize(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            listOf(
+                themeColor.primary to themeColor.primaryContainer,
+                themeColor.secondary to themeColor.secondaryContainer,
+                themeColor.tertiary to themeColor.tertiaryContainer,
+            ).forEach { (accent, container) ->
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(accent),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .height(10.dp)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(container),
+                    )
+                }
+            }
         }
     }
 

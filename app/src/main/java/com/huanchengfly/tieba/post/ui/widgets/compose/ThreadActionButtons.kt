@@ -97,12 +97,14 @@ fun ThreadActionButtonRow(
             onClick = onShareClicked,
         )
 
-        if (!hideReply && onReplyClicked != null) {
+        // Keep reply count readable on feed cards even when reply entry is hidden for risk control;
+        // only the reply action (click handler) is suppressed.
+        if (onReplyClicked != null || hideReply) {
             ActionBtn(
                 text = context.shortNumString(replies.toLong(), R.string.title_reply),
                 icon = TbIcons.CommentNew,
                 contentDescription = stringResource(id = R.string.desc_comment),
-                onClick = onReplyClicked
+                onClick = if (hideReply) null else onReplyClicked,
             )
         }
 

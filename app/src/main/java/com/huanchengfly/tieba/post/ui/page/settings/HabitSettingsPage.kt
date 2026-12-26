@@ -77,7 +77,7 @@ fun HabitSettingsPage(
                 property = HabitSettings::showBothName,
                 title = R.string.title_show_both_username_and_nickname,
                 leadingIcon = Icons.Outlined.Verified,
-                iconTone = PreferenceIconTone.Primary,
+                iconTone = PreferenceIconTone.Secondary,
             )
 
             preference(
@@ -85,7 +85,7 @@ fun HabitSettingsPage(
                 summary = R.string.tip_sticky_header,
                 onClick = onStickyHeaderClicked,
                 leadingIcon = TbIcons.PageHeader,
-                iconTone = PreferenceIconTone.Primary,
+                iconTone = PreferenceIconTone.Tertiary,
             )
 
             collectSeeLzPreference() // 收藏贴自动只看楼主
@@ -109,7 +109,7 @@ fun HabitSettingsPage(
                 title = R.string.title_hide_reply_warning,
                 enabled = !currentPreference.hideReply,
                 leadingIcon = Icons.Outlined.SecurityUpdateWarning,
-                iconTone = PreferenceIconTone.Error,
+                iconTone = PreferenceIconTone.Primary,
             )
         }
     }
@@ -138,7 +138,7 @@ fun SettingsSegmentedPrefsScope<HabitSettings>.forumSortPreference() {
             ForumSortType.BY_SEND to R.string.title_sort_by_send,
         ),
         leadingIcon = Icons.Outlined.CalendarViewDay,
-        iconTone = PreferenceIconTone.Primary,
+        iconTone = PreferenceIconTone.Secondary,
     )
 }
 
@@ -147,7 +147,7 @@ fun SettingsSegmentedPrefsScope<HabitSettings>.collectSeeLzPreference() {
         property = HabitSettings::collectedDesc,
         title = R.string.settings_collect_thread_see_lz,
         leadingIcon = Icons.Outlined.StarOutline,
-        iconTone = PreferenceIconTone.Primary,
+        iconTone = PreferenceIconTone.Tertiary,
         summaryOn = R.string.tip_collect_thread_see_lz_on,
         summaryOff = R.string.tip_collect_thread_see_lz
     )
@@ -159,7 +159,7 @@ fun SettingsSegmentedPrefsScope<HabitSettings>.hideReplyPreference() {
         title = R.string.title_hide_reply,
         summary = R.string.summary_like_reply_risk_control,
         leadingIcon = Icons.Outlined.SpeakerNotesOff,
-        iconTone = PreferenceIconTone.Secondary,
+        iconTone = PreferenceIconTone.Tertiary,
     )
 }
 
@@ -169,6 +169,6 @@ fun SettingsSegmentedPrefsScope<HabitSettings>.hideLikePreference() {
         title = R.string.title_hide_like,
         summary = R.string.summary_like_reply_risk_control,
         leadingIcon = Icons.Outlined.FavoriteBorder,
-        iconTone = PreferenceIconTone.Secondary,
+        iconTone = PreferenceIconTone.Tertiary,
     )
 }

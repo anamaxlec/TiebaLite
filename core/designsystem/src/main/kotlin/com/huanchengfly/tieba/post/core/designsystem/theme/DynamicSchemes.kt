@@ -126,10 +126,13 @@ object DynamicSchemes {
 
     private val EXPRESSIVE_SECONDARY_ROTATIONS = doubleArrayOf(45.0, 95.0, 45.0, 20.0, 45.0, 90.0, 45.0, 45.0, 45.0)
 
-    private val EXPRESSIVE_TERTIARY_ROTATIONS = doubleArrayOf(120.0, 120.0, 20.0, 45.0, 20.0, 15.0, 20.0, 120.0, 120.0)
+    private val EXPRESSIVE_TERTIARY_ROTATIONS = doubleArrayOf(120.0, 120.0, 120.0, 120.0, 90.0, 120.0, 120.0, 120.0, 120.0)
 
     /**
      * A playful theme - the source color's hue does not appear in the theme.
+     * M3E tuning: tertiary sits on a true complementary / split-complementary hue rotation
+     * (90°~120° away from primary, never collapsed onto primary) with saturated chroma (40),
+     * so dynamic Expressive themes always expose a clear secondary accent color.
      */
     fun expressive(sourceColorHct: Hct, isDark: Boolean, contrastLevel: Double) = DynamicScheme(
         sourceColorHct,
@@ -137,13 +140,13 @@ object DynamicSchemes {
         isDark,
         contrastLevel,
         TonalPalette.fromHueAndChroma(
-            MathUtils.sanitizeDegreesDouble(sourceColorHct.hue + 240.0), 40.0
+            MathUtils.sanitizeDegreesDouble(sourceColorHct.hue + 240.0), 44.0
         ),
         TonalPalette.fromHueAndChroma(
             DynamicScheme.getRotatedHue(sourceColorHct, EXPRESSIVE_HUES, EXPRESSIVE_SECONDARY_ROTATIONS), 24.0
         ),
         TonalPalette.fromHueAndChroma(
-            DynamicScheme.getRotatedHue(sourceColorHct, EXPRESSIVE_HUES, EXPRESSIVE_TERTIARY_ROTATIONS), 32.0
+            DynamicScheme.getRotatedHue(sourceColorHct, EXPRESSIVE_HUES, EXPRESSIVE_TERTIARY_ROTATIONS), 40.0
         ),
         TonalPalette.fromHueAndChroma(
             MathUtils.sanitizeDegreesDouble(sourceColorHct.hue + 15.0), 8.0
@@ -280,7 +283,7 @@ object DynamicSchemes {
             DynamicScheme.getRotatedHue(sourceColorHct, VIBRANT_HUES, VIBRANT_SECONDARY_ROTATIONS), 24.0
         ),
         TonalPalette.fromHueAndChroma(
-            DynamicScheme.getRotatedHue(sourceColorHct, VIBRANT_HUES, VIBRANT_TERTIARY_ROTATIONS), 32.0
+            DynamicScheme.getRotatedHue(sourceColorHct, VIBRANT_HUES, VIBRANT_TERTIARY_ROTATIONS), 36.0
         ),
         TonalPalette.fromHueAndChroma(sourceColorHct.hue, 10.0),
         TonalPalette.fromHueAndChroma(sourceColorHct.hue, 12.0)
@@ -290,5 +293,7 @@ object DynamicSchemes {
 
     private val VIBRANT_SECONDARY_ROTATIONS = doubleArrayOf(18.0, 15.0, 10.0, 12.0, 15.0, 18.0, 15.0, 12.0, 12.0)
 
-    private val VIBRANT_TERTIARY_ROTATIONS = doubleArrayOf(35.0, 30.0, 20.0, 25.0, 30.0, 35.0, 30.0, 25.0, 25.0)
+    // M3E tuning: pull tertiary away from primary into a 95°~120° complementary band (chroma 36)
+    // instead of clustering at 20°~35° where tertiaryContainer looked like primaryContainer.
+    private val VIBRANT_TERTIARY_ROTATIONS = doubleArrayOf(95.0, 100.0, 110.0, 105.0, 110.0, 100.0, 110.0, 100.0, 95.0)
 }

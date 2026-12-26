@@ -51,6 +51,7 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.OrangeA700
 import com.huanchengfly.tieba.post.core.designsystem.theme.RedA700
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.designsystem.theme.YellowA700
+import com.huanchengfly.tieba.post.core.designsystem.util.isDarkScheme
 import com.huanchengfly.tieba.post.core.ui.ProvideContentColor
 import com.huanchengfly.tieba.post.core.ui.component.FeedGridItemSpacing
 import com.huanchengfly.tieba.post.core.ui.component.FeedLazyVerticalStaggeredGrid
@@ -186,10 +187,8 @@ fun HotPage(
                                     )
                                     when (topicTag) {
                                         2 -> TopicTag(isHot = true)
-
                                         1 -> TopicTag(isHot = false)
-
-                                        // else ->
+                                        3 -> TopicTag(tagType = TopicTagType.Boiling)
                                     }
                                 }
                             }
@@ -281,13 +280,31 @@ fun HotPage(
     }
 }
 
+enum class TopicTagType { Hot, Boiling, New }
+
 @Composable
-fun TopicTag(modifier: Modifier = Modifier, isHot: Boolean) {
+fun TopicTag(
+    modifier: Modifier = Modifier,
+    isHot: Boolean,
+) = TopicTag(modifier = modifier, tagType = if (isHot) TopicTagType.Hot else TopicTagType.New)
+
+@Composable
+fun TopicTag(modifier: Modifier = Modifier, tagType: TopicTagType) {
+    val isDark = MaterialTheme.colorScheme.isDarkScheme
+    val (labelRes, container, content) = when (tagType) {
+        TopicTagType.Hot -> Triple(R.string.topic_tag_hot, MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+        TopicTagType.New -> Triple(R.string.topic_tag_new, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+        TopicTagType.Boiling -> if (isDark) {
+            Triple(R.string.topic_tag_boiling, Color(0xFF593B00), Color(0xFFFFD88A))
+        } else {
+            Triple(R.string.topic_tag_boiling, Color(0xFFFFE6B3), Color(0xFF6E4200))
+        }
+    }
     M3EPillTag(
-        text = stringResource(id = if (isHot) R.string.topic_tag_hot else R.string.topic_tag_new),
+        text = stringResource(id = labelRes),
         modifier = modifier,
-        containerColor = if (isHot) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = if (isHot) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+        containerColor = container,
+        contentColor = content,
     )
 }
 

@@ -81,7 +81,7 @@ fun generateColorSchemeFromSeed(
         onSecondaryContainer = dynamicColors.onSecondaryContainer().getArgb(scheme).toComposeColor(),
         tertiary = dynamicColors.tertiary().getArgb(scheme).toComposeColor(),
         onTertiary = dynamicColors.onTertiary().getArgb(scheme).toComposeColor(),
-        tertiaryContainer = dynamicColors.tertiary().getArgb(scheme).toComposeColor(),
+        tertiaryContainer = dynamicColors.tertiaryContainer().getArgb(scheme).toComposeColor(),
         onTertiaryContainer = dynamicColors.onTertiaryContainer().getArgb(scheme).toComposeColor(),
         background = dynamicColors.background().getArgb(scheme).toComposeColor(),
         onBackground = dynamicColors.onBackground().getArgb(scheme).toComposeColor(),

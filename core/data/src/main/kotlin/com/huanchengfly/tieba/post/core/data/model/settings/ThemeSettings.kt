@@ -15,7 +15,7 @@ enum class Theme {
  * @param transBackground background image file name of [Theme.TRANSLUCENT]
  * */
 data class ThemeSettings(
-    val theme: Theme = Theme.BLUE,
+    val theme: Theme = Theme.DYNAMIC,
     val customColor: Int? = null,
     val customVariant: Int? = null, // Variant.ordinal
     val transColor: Int? = null,

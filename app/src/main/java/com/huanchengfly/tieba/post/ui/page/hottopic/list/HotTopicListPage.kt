@@ -47,6 +47,7 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.YellowA700
 import com.huanchengfly.tieba.post.core.network.model.protos.topicList.NewTopicList
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.explore.hot.TopicTag
+import com.huanchengfly.tieba.post.ui.page.main.explore.hot.TopicTagType
 import com.huanchengfly.tieba.post.ui.utils.rememberScrollOrientationConnection
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlurScaffold
 import com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar
@@ -127,8 +128,8 @@ private fun TopicBody(
             )
             when (item.topic_tag) {
                 2 -> TopicTag(isHot = true)
-
                 1 -> TopicTag(isHot = false)
+                3 -> TopicTag(tagType = TopicTagType.Boiling)
             }
         }
         Text(

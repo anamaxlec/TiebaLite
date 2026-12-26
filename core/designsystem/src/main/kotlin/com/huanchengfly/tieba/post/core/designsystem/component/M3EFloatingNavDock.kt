@@ -397,8 +397,8 @@ fun M3EFloatingNavDock(
                 ) + fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
             ) {
                 contextualAction?.let { action ->
-                    val fabContainer = action.containerColor ?: MaterialTheme.colorScheme.primaryContainer
-                    val fabContent = action.contentColor ?: MaterialTheme.colorScheme.onPrimaryContainer
+                    val fabContainer = action.containerColor ?: MaterialTheme.colorScheme.tertiaryContainer
+                    val fabContent = action.contentColor ?: MaterialTheme.colorScheme.onTertiaryContainer
                     val haptic = LocalHapticFeedback.current
                     val fabInteractionSource = remember { MutableInteractionSource() }
                     val isFabPressed by fabInteractionSource.collectIsPressedAsState()

@@ -70,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -96,6 +97,7 @@ import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.core.designsystem.component.LocalM3EFloatingDockClearance
 import com.huanchengfly.tieba.post.core.designsystem.component.LocalM3EFloatingDockState
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
+import com.huanchengfly.tieba.post.core.designsystem.util.isDarkScheme
 import com.huanchengfly.tieba.post.ui.models.LikedForum
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.MainDestination
@@ -120,9 +122,9 @@ private enum class AggregateTab(val labelRes: Int) {
 private const val TabStripHeightDp = 50f
 private const val MaxFlowPinnedPills = 24
 private const val InitialPillsHeightEstimateDp = 164f
-private const val WaveAmplitudeDp = 20f
-private const val MaxStaggerSpan = 0.42f
-private const val PillSinkDistanceDp = 38f
+private const val WaveAmplitudeDp = 16f
+private const val MaxStaggerSpan = 0.34f
+private const val PillSinkDistanceDp = 12f
 
 /**
  * Tab 1 — Re:Source-style aggregate home.
@@ -312,13 +314,13 @@ fun AggregateHomePage(
             .background(canvasColor)
             .nestedScroll(collapseConnection),
     ) {
-        val statusBarTopPx = WindowInsets.statusBars.getTop(LocalDensity.current)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(canvasColor),
         ) {
-            // 1) Header content layer (clipped only for the pill zone so layout follows height)
+            // Header content layer (pill zone strictly clipped to its own visibleHeight so no pill
+            // pixel can ever paint outside the pill region or behind the tab strip text)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -360,6 +362,10 @@ fun AggregateHomePage(
                     )
                 }
 
+                // Wave curtain anchored on the top edge of the foreground sticky tab strip:
+                // drawn in its drawWithContent BEFORE tab content so tab labels sit on solid canvasColor.
+                val wavePrimary = MaterialTheme.colorScheme.primary
+                val waveTertiary = MaterialTheme.colorScheme.tertiary
                 AggregateTracklessTabs(
                     tabs = tabs,
                     pagerState = pagerState,
@@ -371,95 +377,75 @@ fun AggregateHomePage(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(TabStripHeightDp.dp),
+                        .height(TabStripHeightDp.dp)
+                        .drawWithContent {
+                            if (!reduceMotion) {
+                                val p = collapseFraction.coerceIn(0f, 1f)
+                                val envelope = if (p <= 0f || p >= 1f) 0f else sin(p * PI).toFloat()
+                                if (envelope > 0.002f) {
+                                    val w = size.width.coerceAtLeast(1f)
+                                    val h = size.height
+                                    val amp = WaveAmplitudeDp.dp.toPx() * envelope
+                                    // Anchor baseline right on the tab strip's top edge (y=0); crest rises up to
+                                    // 14~18dp into the shrinking pill zone above, never dipping into the tab row.
+                                    val crestBaseY = 0.5.dp.toPx()
+                                    val troughMaxY = 0.5.dp.toPx()
+                                    val phase = p * 7.2f
+                                    val primaryCycles = 1.25f
+                                    val secondaryCycles = 2.8f
+
+                                    fun crestY(x: Float): Float {
+                                        val nx = x / w
+                                        val wave = 0.64f * sin((2f * PI.toFloat() * primaryCycles) * nx + phase) +
+                                            0.36f * sin((2f * PI.toFloat() * secondaryCycles) * nx - phase * 1.3f + 0.9f)
+                                        return (crestBaseY - amp * wave).coerceAtMost(troughMaxY)
+                                    }
+
+                                    val wavePath = Path()
+                                    val ridgePath = Path()
+                                    val steps = 96
+                                    for (i in 0..steps) {
+                                        val x = w * (i.toFloat() / steps)
+                                        val y = crestY(x)
+                                        if (i == 0) {
+                                            wavePath.moveTo(x, y)
+                                            ridgePath.moveTo(x, y)
+                                        } else {
+                                            wavePath.lineTo(x, y)
+                                            ridgePath.lineTo(x, y)
+                                        }
+                                    }
+                                    wavePath.lineTo(w, h)
+                                    wavePath.lineTo(0f, h)
+                                    wavePath.close()
+
+                                    // Solid tide sheet (identical to tab strip / canvas surface color)
+                                    drawPath(path = wavePath, color = canvasColor)
+
+                                    val ridgeAlpha = (0.32f * envelope).coerceIn(0f, 0.32f)
+                                    if (ridgeAlpha > 0.002f) {
+                                        val ribbonBrush = Brush.horizontalGradient(
+                                            colors = listOf(wavePrimary, waveTertiary, wavePrimary),
+                                        )
+                                        drawPath(
+                                            path = ridgePath,
+                                            brush = ribbonBrush,
+                                            alpha = 0.10f * envelope / 0.32f,
+                                            style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round),
+                                        )
+                                        drawPath(
+                                            path = ridgePath,
+                                            brush = ribbonBrush,
+                                            alpha = ridgeAlpha,
+                                            style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round),
+                                        )
+                                    }
+                                }
+                            }
+                            drawContent()
+                        },
                 )
             }
-
-            // 2) Foreground organic tidal wave curtain — NOT clipped to the shrinking pill zone,
-            //    drawn above pills so pills genuinely sink behind a rising opaque tide sheet.
-            //    Pure draw modifier (no pointerInput), never intercepts touches.
-            val waveCrestColor = MaterialTheme.colorScheme.primary
-            Spacer(
-                modifier = Modifier
-                    .matchParentSize()
-                    .drawWithContent {
-                        drawContent()
-                        if (reduceMotion) return@drawWithContent
-                        val p = collapseFraction.coerceIn(0f, 1f)
-                        if (p <= 0.001f || p >= 0.999f) return@drawWithContent
-                        val envelope = sin(p * PI).toFloat()
-                        if (envelope <= 0.002f) return@drawWithContent
-
-                        val w = size.width
-                        val h = size.height
-                        val maxAmp = WaveAmplitudeDp.dp.toPx()
-                        val amp = maxAmp * envelope
-                        val junctionY = (statusBarTopPx + fullPillsHeightPx * (1f - p)).coerceIn(statusBarTopPx.toFloat(), h)
-                        // Crest baseline sits above the tab strip junction so the opaque tide body
-                        // overlaps the bottom of the pill zone (true swallowing), never paints on tabs.
-                        val waveDepth = 72.dp.toPx() * envelope
-                        val crestBaseY = (junctionY - waveDepth).coerceAtLeast(statusBarTopPx + 6.dp.toPx())
-                        val phase = p * 6.4f
-                        val primaryCycles = 1.35f
-                        val secondaryCycles = 3.1f
-
-                        fun crestY(x: Float): Float {
-                            val nx = x / w.coerceAtLeast(1f)
-                            val primary = sin((2f * PI.toFloat() * primaryCycles) * nx + phase)
-                            val secondary = sin((2f * PI.toFloat() * secondaryCycles) * nx - phase * 1.45f + 0.8f)
-                            return crestBaseY - amp * (0.76f * primary + 0.24f * secondary)
-                        }
-
-                        val wavePath = Path()
-                        val meniscusPath = Path()
-                        val ridgePath = Path()
-                        val innerContourPath = Path()
-                        val steps = 96
-                        val bottomY = junctionY + 2.dp.toPx()
-
-                        fun traceCrestInto(path: Path, yOffset: Float) {
-                            for (i in 0..steps) {
-                                val x = w * (i.toFloat() / steps)
-                                val y = crestY(x) + yOffset
-                                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                            }
-                        }
-
-                        traceCrestInto(meniscusPath, -5.dp.toPx())
-                        meniscusPath.lineTo(w, bottomY)
-                        meniscusPath.lineTo(0f, bottomY)
-                        meniscusPath.close()
-
-                        traceCrestInto(wavePath, 0f)
-                        wavePath.lineTo(w, bottomY)
-                        wavePath.lineTo(0f, bottomY)
-                        wavePath.close()
-
-                        traceCrestInto(ridgePath, 0f)
-                        traceCrestInto(innerContourPath, 10.dp.toPx())
-
-                        // Translucent leading water lip
-                        drawPath(path = meniscusPath, color = waveCrestColor.copy(alpha = 0.08f * envelope))
-                        // Opaque tide body (canvas surface color) merging cleanly into the tab strip
-                        drawPath(path = wavePath, color = canvasColor)
-                        // Soft ambient crest glow + crisp ridge line + inner wave-face contour
-                        drawPath(
-                            path = ridgePath,
-                            color = waveCrestColor.copy(alpha = 0.13f * envelope),
-                            style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round),
-                        )
-                        drawPath(
-                            path = ridgePath,
-                            color = waveCrestColor.copy(alpha = 0.32f * envelope),
-                            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round),
-                        )
-                        drawPath(
-                            path = innerContourPath,
-                            color = waveCrestColor.copy(alpha = 0.11f * envelope),
-                            style = Stroke(width = 1.3.dp.toPx(), cap = StrokeCap.Round),
-                        )
-                    },
-            )
         }
 
         HorizontalPager(
@@ -548,28 +534,22 @@ private fun PinnedPillFlowRow(
                     } else {
                         val denom = (itemsCount - 1).coerceAtLeast(1).toFloat()
                         // Bottom rows / rightmost pills get swallowed first -> ripple travels up-left.
-                        // Uniform phase span (1 - MaxStaggerSpan) ensures every pill completes its full
-                        // sink cycle and finishes cleanly by collapseFraction = 1.
                         val normalizedPos = index.coerceIn(0, itemsCount - 1).toFloat() / denom
                         val delay = (1f - normalizedPos) * MaxStaggerSpan
                         val span = (1f - MaxStaggerSpan).coerceAtLeast(0.1f)
                         val t = ((rawF - delay) / span).coerceIn(0f, 1f)
-                        val sinkT = ((t - 0.12f) / 0.88f).coerceIn(0f, 1f)
+                        // Gentle sink capped at 12dp, completed by t=0.65
+                        val sinkT = (t / 0.65f).coerceIn(0f, 1f)
                         val sinkEase = sinkT * sinkT * (3f - 2f * sinkT)
-                        // Initial gentle buoyant lift in the first 15% before being pulled under
-                        val lift = if (t < 0.15f) sin((t / 0.15f) * PI).toFloat() * 6.dp.toPx() else 0f
-                        // Spring overshoot buoyancy when rebounding past 0f
-                        val reboundLift = if (rawF < 0f) {
-                            (rawF / 0.06f) * (4.dp.toPx()) * normalizedPos
-                        } else 0f
-                        translationY = sinkEase * PillSinkDistanceDp.dp.toPx() - lift + reboundLift
-                        val s = lerp(1f, 0.76f, sinkEase)
+                        translationY = sinkEase * PillSinkDistanceDp.dp.toPx()
+                        val s = lerp(1f, 0.80f, sinkEase)
                         scaleX = s
                         scaleY = s
                         val tiltDir = if (index % 2 == 0) -1f else 1f
-                        rotationZ = tiltDir * 2.6f * sin(t * PI).toFloat()
-                        // Keep crisp until partially swallowed behind wave, then dissolve
-                        val fadeT = ((t - 0.38f) / 0.62f).coerceIn(0f, 1f)
+                        rotationZ = tiltDir * 1.8f * sin(t * PI).toFloat()
+                        // Dissolve early (fully transparent by t=0.52, after sinking <11dp) so no pill
+                        // ever lingers near the clip boundary or approaches the tab labels.
+                        val fadeT = ((t - 0.16f) / 0.36f).coerceIn(0f, 1f)
                         val fadeEase = fadeT * fadeT * (3f - 2f * fadeT)
                         alpha = (1f - fadeEase).coerceIn(0f, 1f)
                     }
@@ -683,7 +663,16 @@ private fun PinnedForumPill(
     onClick: () -> Unit,
 ) {
     val levelNum = forum.level.filter { it.isDigit() }.toIntOrNull() ?: 1
-    val levelColor = Color(ColorUtils.getIconColorByLevel(levelNum))
+    val isDark = MaterialTheme.colorScheme.isDarkScheme
+    val (levelBg, levelFg) = when (levelNum) {
+        in 1..4 -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        in 5..8 -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+        in 9..11 -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+        else -> {
+            if (isDark) Color(0xFF4A3508) to Color(0xFFF5D17A)
+            else Color(0xFFF7E3B5) to Color(0xFF5C4100)
+        }
+    }
 
     Surface(
         onClick = onClick,
@@ -713,7 +702,7 @@ private fun PinnedForumPill(
             )
             Surface(
                 shape = CircleShape,
-                color = levelColor.copy(alpha = 0.16f),
+                color = levelBg,
                 shadowElevation = 0.dp,
             ) {
                 Text(
@@ -721,7 +710,7 @@ private fun PinnedForumPill(
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = levelColor,
+                    color = levelFg,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }

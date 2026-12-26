@@ -277,11 +277,8 @@ class UserProfileRepository @Inject constructor(
                         id = it.thread_id,
                         firstPostId = it.post_id,
                         author = author,
-                        content = buildThreadContent(
-                            it.title,
-                            it.abstractText,
-                            isGood = it.good_types == 1
-                        ),
+                        content = buildThreadContent(it.title, it.abstractText, isGood = false),
+                        isGood = it.good_types == 1,
                         title = it.title,
                         isTop = it.top_types == 1,
                         lastTimeMill = DateTimeUtils.fixTimestamp(it.create_time.toLong()),

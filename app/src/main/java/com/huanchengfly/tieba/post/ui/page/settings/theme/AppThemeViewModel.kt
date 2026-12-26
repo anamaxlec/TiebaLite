@@ -178,7 +178,10 @@ class AppThemeViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 pickedBuiltInTheme = translucentTheme,
-                builtInThemes = it.builtInThemes.toMutableList().apply { this[0] = translucentTheme }
+                builtInThemes = it.builtInThemes.toMutableList().apply {
+                    val idx = indexOfFirst { t -> t.theme == Theme.TRANSLUCENT }
+                    if (idx >= 0) this[idx] = translucentTheme
+                }
             )
         }
     }
@@ -186,7 +189,16 @@ class AppThemeViewModel @Inject constructor(
     companion object {
 
         private fun ThemeSettings.getBuiltInThemes(context: Context): List<BuiltInTheme> {
-            return Theme.entries.mapNotNull { theme ->
+            val orderedThemes = listOf(
+                Theme.DYNAMIC,
+                Theme.BLUE,
+                Theme.GREEN,
+                Theme.PURPLE,
+                Theme.ORANGE,
+                Theme.PINK,
+                Theme.TRANSLUCENT,
+            )
+            return orderedThemes.mapNotNull { theme ->
                 when (theme) {
                     Theme.TRANSLUCENT -> TranslucentTheme(settings = this, context = context)
 

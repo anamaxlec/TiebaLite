@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="theme_blue">清新蓝</string>
-    <string name="theme_green">翡翠绿</string>
-    <string name="theme_orange">落日橘</string>
-    <string name="theme_pink">梅洛粉</string>
-    <string name="theme_purple">紫罗兰</string>
-    <string name="theme_dynamic">动态</string>
+    <string name="theme_blue">海盐靛蓝 × 暖琥珀</string>
+    <string name="theme_green">青提鼠尾草 × 蜜桃陶土</string>
+    <string name="theme_orange">落日暖橘 × 清泉青碧</string>
+    <string name="theme_pink">梅洛粉 × 薄荷青瓷</string>
+    <string name="theme_purple">鸢尾暮紫 × 珊瑚柔粉</string>
+    <string name="theme_dynamic">动态取色</string>
     <string name="theme_translucent">透明</string>
 
     <string name="variant_expressive">表现力</string>

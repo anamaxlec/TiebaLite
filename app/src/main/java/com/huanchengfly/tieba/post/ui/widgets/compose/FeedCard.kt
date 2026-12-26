@@ -310,7 +310,7 @@ fun ForumInfoChip(
         modifier = modifier
             .height(IntrinsicSize.Min)
             .clip(CircleShape)
-            .background(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f))
+            .background(color = MaterialTheme.colorScheme.secondaryContainer)
             .clickable(onClick = onClick)
             .padding(start = 3.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -325,7 +325,7 @@ fun ForumInfoChip(
         }
         Text(
             text = stringResource(id = R.string.title_forum_name, forumName),
-            color = MaterialTheme.colorScheme.onTertiaryContainer,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
             maxLines = 1,
             style = MaterialTheme.typography.bodySmall,
         )
@@ -563,7 +563,24 @@ fun FeedCard(
                 extraKey = thread.id,
                 desc = remember { DateTimeUtils.getRelativeTimeString(context, thread.lastTimeMill) },
                 onClick = { onClickUser(thread) },
-                content = dislikeAction
+                content = {
+                    if (thread.isGood) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(end = 6.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.tip_good),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                    dislikeAction?.invoke(this)
+                }
             )
         },
         content = {
@@ -619,7 +636,11 @@ fun FeedCard(
                         val userName = thread.author.name
                         TiebaUtil.shareThread(context, thread.title, thread.id, userName)
                     },
-                    onReplyClicked = { onClickReply(thread) },
+                    onReplyClicked = if (LocalHabitSettings.current.hideReply) {
+                        null
+                    } else {
+                        { onClickReply(thread) }
+                    },
                     onAgreeClicked = { onLike(thread) }
                 )
             }

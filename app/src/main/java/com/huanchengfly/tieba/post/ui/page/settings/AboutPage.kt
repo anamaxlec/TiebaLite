@@ -63,7 +63,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private const val URL_PROJECT_GITHUB = "https://github.com/0ranko0P/TiebaLite"
+private const val URL_PROJECT_GITHUB = "https://github.com/anamaxlec/TiebaLite-M3E"
+private const val URL_UPSTREAM_GITHUB = "https://github.com/0ranko0P/TiebaLite"
 
 @Composable
 fun AboutPage(
@@ -113,6 +114,15 @@ fun AboutPage(
                 onClick = onHomePageClicked,
                 title = { Text(text = stringResource(R.string.about_source_code)) },
                 summary = { Text(text = URL_PROJECT_GITHUB) },
+                icon = { Icon(TbIcons.GitHub, contentDescription = null) },
+            )
+
+            preference(
+                onClick = {
+                    TiebaWebView.launchCustomTab(context, Uri.parse(URL_UPSTREAM_GITHUB))
+                },
+                title = { Text(text = "上游项目致谢") },
+                summary = { Text(text = "基于上游 0ranko0P/TiebaLite 深度重构") },
                 icon = { Icon(TbIcons.GitHub, contentDescription = null) },
             )
 
@@ -170,17 +180,26 @@ private fun AboutHeroCard(
 
             Spacer(modifier = Modifier.height(M3ESpacing.Xs))
 
-            Image(
-                painter = painterResource(R.drawable.ic_splash_text),
-                contentDescription = null,
-                modifier = Modifier.size(240.dp, 88.dp),
-                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
+            Text(
+                text = "TiebaLite M3E",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
             )
 
             Text(
                 text = stringResource(R.string.welcome_intro_subtitle),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+
+            Text(
+                text = "基于上游 0ranko0P/TiebaLite 深度重构",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.tertiary,
+                fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
             )
 

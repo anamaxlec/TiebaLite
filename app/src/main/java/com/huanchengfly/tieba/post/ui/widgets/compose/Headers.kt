@@ -224,11 +224,11 @@ fun SharedTransitionUserName(
         if (isLz) {
             Text(
                 text = stringResource(id = R.string.tip_lz),
-                color = MaterialTheme.colorScheme.tertiary,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
-                    .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                    .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(4.dp))
                     .padding(horizontal = 4.dp, vertical = 1.dp),
                 style = LocalTextStyle.current,
             )
