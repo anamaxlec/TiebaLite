@@ -18,6 +18,7 @@ import com.huanchengfly.tieba.post.core.data.model.settings.ImageLoadType
 import com.huanchengfly.tieba.post.core.data.model.settings.Settings
 import com.huanchengfly.tieba.post.core.data.model.settings.WaterType
 import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceIconTone
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SettingsSegmentedPrefsScope
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.preference
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.toggleablePreference
@@ -46,19 +47,22 @@ fun HabitSettingsPage(
                     WaterType.USER_NAME to R.string.title_image_watermark_user_name,
                     WaterType.FORUM_NAME to R.string.title_image_watermark_forum_name
                 ),
-                leadingIcon = Icons.AutoMirrored.Outlined.BrandingWatermark
+                leadingIcon = Icons.AutoMirrored.Outlined.BrandingWatermark,
+                iconTone = PreferenceIconTone.Secondary,
             )
 
             toggleablePreference(
                 property = HabitSettings::hideMedia,
                 title = R.string.title_hide_media,
-                leadingIcon = Icons.Rounded.UnfoldLess
+                leadingIcon = Icons.Rounded.UnfoldLess,
+                iconTone = PreferenceIconTone.Primary,
             )
 
             toggleablePreference(
                 property = HabitSettings::videoAutoplay,
                 title = R.string.settings_video_autoplay,
                 leadingIcon = TbIcons.Autoplay,
+                iconTone = PreferenceIconTone.Primary,
                 enabled = !currentPreference.hideMedia,
             )
         }
@@ -71,7 +75,8 @@ fun HabitSettingsPage(
             toggleablePreference(
                 property = HabitSettings::showBothName,
                 title = R.string.title_show_both_username_and_nickname,
-                leadingIcon = Icons.Outlined.Verified
+                leadingIcon = Icons.Outlined.Verified,
+                iconTone = PreferenceIconTone.Primary,
             )
 
             preference(
@@ -79,6 +84,7 @@ fun HabitSettingsPage(
                 summary = R.string.tip_sticky_header,
                 onClick = onStickyHeaderClicked,
                 leadingIcon = TbIcons.PageHeader,
+                iconTone = PreferenceIconTone.Primary,
                 trailingIcon = TbIcons.KeyboardArrowRight,
             )
 
@@ -88,6 +94,7 @@ fun HabitSettingsPage(
                 property = HabitSettings::collectedDesc,
                 title = R.string.settings_collect_thread_desc_sort,
                 leadingIcon = Icons.AutoMirrored.Rounded.Sort,
+                iconTone = PreferenceIconTone.Primary,
                 summaryOn = R.string.tip_collect_thread_desc_sort_on,
                 summaryOff = R.string.tip_collect_thread_desc_sort
             )
@@ -100,7 +107,8 @@ fun HabitSettingsPage(
                 property = HabitSettings::hideReplyWarning,
                 title = R.string.title_hide_reply_warning,
                 enabled = !currentPreference.hideReply,
-                leadingIcon = Icons.Outlined.SecurityUpdateWarning
+                leadingIcon = Icons.Outlined.SecurityUpdateWarning,
+                iconTone = PreferenceIconTone.Error,
             )
         }
     }
@@ -115,7 +123,8 @@ fun SettingsSegmentedPrefsScope<HabitSettings>.imageLoadPreference() {
             ImageLoadType.SMART_LOAD to R.string.title_image_load_type_smart_load,
             ImageLoadType.ALL_ORIGIN to R.string.title_image_load_type_all_origin,
         ),
-        leadingIcon = Icons.Outlined.PhotoSizeSelectActual
+        leadingIcon = Icons.Outlined.PhotoSizeSelectActual,
+        iconTone = PreferenceIconTone.Secondary,
     )
 }
 
@@ -127,7 +136,8 @@ fun SettingsSegmentedPrefsScope<HabitSettings>.forumSortPreference() {
             ForumSortType.BY_REPLY to R.string.title_sort_by_reply,
             ForumSortType.BY_SEND to R.string.title_sort_by_send,
         ),
-        leadingIcon = Icons.Outlined.CalendarViewDay
+        leadingIcon = Icons.Outlined.CalendarViewDay,
+        iconTone = PreferenceIconTone.Primary,
     )
 }
 
@@ -136,6 +146,7 @@ fun SettingsSegmentedPrefsScope<HabitSettings>.collectSeeLzPreference() {
         property = HabitSettings::collectedDesc,
         title = R.string.settings_collect_thread_see_lz,
         leadingIcon = Icons.Outlined.StarOutline,
+        iconTone = PreferenceIconTone.Primary,
         summaryOn = R.string.tip_collect_thread_see_lz_on,
         summaryOff = R.string.tip_collect_thread_see_lz
     )
@@ -145,6 +156,7 @@ fun SettingsSegmentedPrefsScope<HabitSettings>.hideReplyPreference() {
     toggleablePreference(
         property = HabitSettings::hideReply,
         title = R.string.title_hide_reply,
-        leadingIcon = Icons.Outlined.SpeakerNotesOff
+        leadingIcon = Icons.Outlined.SpeakerNotesOff,
+        iconTone = PreferenceIconTone.Secondary,
     )
 }

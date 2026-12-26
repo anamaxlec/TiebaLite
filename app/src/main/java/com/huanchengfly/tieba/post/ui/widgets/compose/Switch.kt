@@ -5,7 +5,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchColors
@@ -18,10 +19,9 @@ import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.flow.filterIsInstance
 
 /**
+ * Material 3 Expressive Switch with icon thumb (check / close) and haptic feedback.
  *
- * Material 3 Switch with hardcoded icon thumb.
- *
- * For thumb customization, use official one instead.
+ * For full thumb customization, use the official [Switch] instead.
  *
  * @param checked whether or not this switch is checked
  * @param onCheckedChange called when this switch is clicked. If `null`, then this switch will not
@@ -57,13 +57,11 @@ fun Switch(
         onCheckedChange = onCheckedChange,
         modifier = modifier,
         thumbContent = {
-            if (checked) {
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(SwitchDefaults.IconSize),
-                )
-            }
+            Icon(
+                imageVector = if (checked) Icons.Rounded.Check else Icons.Rounded.Close,
+                contentDescription = null,
+                modifier = Modifier.size(SwitchDefaults.IconSize),
+            )
         },
         enabled = enabled,
         colors = colors,

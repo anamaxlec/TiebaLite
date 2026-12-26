@@ -1,10 +1,12 @@
 package com.huanchengfly.tieba.post.ui.page.user.followlist
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.TipsAndUpdates
@@ -23,13 +26,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ListItemElevation
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -44,9 +43,9 @@ import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -55,25 +54,30 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.CommonUiEvent
 import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
 import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingPillContainer
+import com.huanchengfly.tieba.post.core.ui.component.M3EMediumTopAppBar
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
 import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
 import com.huanchengfly.tieba.post.ui.models.user.ConcernType
 import com.huanchengfly.tieba.post.ui.models.user.FollowUser
 import com.huanchengfly.tieba.post.ui.page.user.followlist.FollowListViewModel.Companion.FollowListFilter
 import com.huanchengfly.tieba.post.ui.page.user.followlist.FollowListViewModel.Companion.FollowListVmFactory
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
-import com.huanchengfly.tieba.post.ui.widgets.compose.FloatingTab
-import com.huanchengfly.tieba.post.ui.widgets.compose.FloatingTabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.MoreMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
-import com.huanchengfly.tieba.post.ui.widgets.compose.containerWidthFraction
-import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedListItemColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
@@ -130,11 +134,9 @@ fun FollowListPage(
 
     MyScaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(text = stringResource(id = R.string.title_follow_list))
-                },
-                navigationIcon = { BackNavigationIcon(onBackPressed = onBack) },
+            M3EMediumTopAppBar(
+                title = stringResource(id = R.string.title_follow_list),
+                onBack = onBack,
                 actions = {
                     ClickMenu(
                         menuContent = {
@@ -164,7 +166,7 @@ fun FollowListPage(
             )
         },
         snackbarHostState = snackbarHostState,
-        backgroundColor = MaterialTheme.colorScheme.background,
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
     ) { contentPaddings ->
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         val filter = uiState.filter
@@ -232,22 +234,28 @@ fun FollowListFilter(
             FollowListFilter.Mutual to TbIcons.PartnerHeart,
         )
     }
-    FloatingTabRow(
+
+    M3EFloatingPillContainer(
         modifier = modifier.padding(bottom = FloatingToolbarDefaults.ScreenOffset / 2),
-        color = MaterialTheme.colorScheme.surfaceBright,
     ) {
-        filters.fastForEach { (it, icon) ->
-            FloatingTab(
-                selected = filter === it,
+        filters.fastForEach { (item, icon) ->
+            val selected = filter === item
+            M3EPillTag(
+                text = stringResource(id = item.contentDescription),
+                leadingIcon = icon,
                 onClick = {
-                    if (filter != it) onFilterChange(it)
+                    if (filter != item) onFilterChange(item)
                 },
-                icon = {
-                    AnimatedVisibility(visible = filter === it) {
-                        Icon(imageVector = icon, contentDescription = null)
-                    }
+                containerColor = if (selected) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
                 },
-                content = { Text(text = stringResource(id = it.contentDescription)) }
+                contentColor = if (selected) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
             )
         }
     }
@@ -256,20 +264,31 @@ fun FollowListFilter(
 @NonRestartableComposable
 @Composable
 fun FollowListTipsItem(modifier: Modifier = Modifier, tips: String) {
-    Column(
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Sm),
+        shape = RoundedCornerShape(M3ERadius.Card),
+        color = MaterialTheme.colorScheme.m3eCardContainer,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
-        Icon(
-            imageVector = Icons.Rounded.TipsAndUpdates,
-            contentDescription = null,
-            modifier = Modifier.size(22.dp),
-        )
-        Text(
-            text = tips,
-            modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.bodySmall
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = M3ESpacing.CardPadding, vertical = M3ESpacing.Md),
+            horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.TipsAndUpdates,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+            )
+            Text(
+                text = tips,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
     }
 }
 
@@ -287,16 +306,10 @@ private fun FollowList(
     onClick: (FollowUser) -> Unit = {},
     onFollowActionClicked: ((FollowUser) -> Unit)? = null,
 ) {
-    val listItemColors = SegmentedListItemColors
-    val listItemElevation = ListItemElevation(Dp.Hairline, Dp.Hairline)
-    val listItemContentPadding = PaddingValues(10.dp) // ListItem.InteractiveListStartPadding
-    val listItemWidthFraction by containerWidthFraction()
-
     SwipeUpLazyLoadColumn(
         modifier = Modifier.fillMaxSize() then modifier,
         state = state,
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(1.5.dp),
         isLoading = isLoading(),
         onLazyLoad = onLazyLoad,
         bottomIndicator = {},
@@ -313,55 +326,64 @@ private fun FollowList(
                 modifier = Modifier
                     .fillMaxWidth()
                     .onNotNull(scrollBehavior?.state) { stickyHeaderBackground(it, colors, state) }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Sm),
             ) {
                 Text(
                     text = stringResource(id = R.string.text_follow_list_count, totalFollowNum),
-                    color = MaterialTheme.colorScheme.tertiary,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.labelLarge
                 )
             }
         }
 
         itemsIndexed(items = data, key = { _, it -> it.uid }) { index, user ->
-            SegmentedListItem(
-                onClick = {
-                    onClick(user)
-                },
-                shapes = ListItemDefaults.segmentedShapes(index, count = data.size),
+            val position = M3EGroupPosition.of(index = index, count = data.size)
+            val containerColor = MaterialTheme.colorScheme.m3eGroupedItemContainer
+            Surface(
                 modifier = Modifier
-                    .fillMaxWidth(listItemWidthFraction)
-                    .padding(horizontal = 16.dp),
-                leadingContent = {
-                    Avatar(data = user.avatar, size = Sizes.Small)
-                },
-                trailingContent = onFollowActionClicked?.let { {
-                    UserFollowButton(
-                        concernType = user.concernType,
-                        onClick = { onFollowActionClicked(user) }
-                    )
-                } },
-                verticalAlignment = Alignment.CenterVertically,
-                colors = listItemColors,
-                elevation = listItemElevation,
-                contentPadding = listItemContentPadding,
+                    .animateItem()
+                    .fillMaxWidth()
+                    .padding(horizontal = M3ESpacing.ScreenHorizontal)
+                    .padding(bottom = if (index < data.lastIndex) M3ESpacing.GroupItemGap else 0.dp),
+                shape = m3eGroupedShape(position),
+                color = containerColor,
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onClick(user) }
+                        .padding(horizontal = M3ESpacing.CardPadding, vertical = M3ESpacing.Md),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
                 ) {
-                    Text(
-                        text = user.displayName,
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 2,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    user.intro?.let {
+                    Avatar(data = user.avatar, size = Sizes.Small)
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
-                            text = it,
-                            maxLines = 1,
+                            text = user.displayName,
                             overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        user.intro?.let {
+                            Text(
+                                text = it,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+
+                    onFollowActionClicked?.let {
+                        UserFollowButton(
+                            concernType = user.concernType,
+                            onClick = { onFollowActionClicked(user) }
                         )
                     }
                 }
@@ -380,13 +402,14 @@ fun UserFollowButton(
         onClick = onClick,
         modifier = modifier,
         enabled = concernType != ConcernType.UPDATING,
+        shape = CircleShape,
         colors = if (concernType <= ConcernType.NONE) {
             ButtonDefaults.buttonColors()
         } else {
             ButtonDefaults.filledTonalButtonColors()
         },
         elevation = null,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
     ) {
         if (concernType != ConcernType.UPDATING) {
             Text(
@@ -400,7 +423,7 @@ fun UserFollowButton(
                 style = MaterialTheme.typography.labelMedium,
             )
         } else {
-            CircularProgressIndicator(modifier = Modifier.size(Sizes.Tiny))
+            CircularProgressIndicator(modifier = Modifier.size(Sizes.Tiny), strokeWidth = 2.dp)
         }
     }
 }

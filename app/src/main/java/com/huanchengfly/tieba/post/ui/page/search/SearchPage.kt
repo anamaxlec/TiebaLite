@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,16 +27,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -53,19 +49,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
-import androidx.compose.ui.util.fastForEachIndexed
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
@@ -73,9 +67,17 @@ import com.huanchengfly.tieba.post.arch.CommonUiEvent
 import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
 import com.huanchengfly.tieba.post.arch.isOverlapping
 import com.huanchengfly.tieba.post.arch.isScrolling
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.ui.animation.localSharedBounds
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedButtonGroup
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption
+import com.huanchengfly.tieba.post.core.ui.component.M3EMediumTopAppBar
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.ui.SearchToolbarSharedBoundsKey
 import com.huanchengfly.tieba.post.ui.models.search.SearchForum
@@ -89,11 +91,6 @@ import com.huanchengfly.tieba.post.ui.page.search.thread.SearchThreadSortType
 import com.huanchengfly.tieba.post.ui.page.search.user.SearchUserPage
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlurScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
-import com.huanchengfly.tieba.post.ui.widgets.compose.FancyAnimatedIndicatorWithModifier
-import com.huanchengfly.tieba.post.ui.widgets.compose.SearchBox
-import com.huanchengfly.tieba.post.ui.widgets.compose.TabClickMenu
-import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.preference.Options
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberPagerListStates
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSnackbarHostState
 import kotlinx.collections.immutable.persistentMapOf
@@ -157,7 +154,7 @@ fun SearchPage(
                 // attach ScrollBehavior connection
                 val modifier = Modifier.nestedScroll(scrollBehaviors[page.ordinal].nestedScrollConnection)
                 val listState = listStates[page.ordinal]
-                when(page) {
+                when (page) {
                     SearchPages.Forum -> SearchForumPage(modifier, keyword, contentPadding, listState) {
                         navigator.navigate(it)
                     }
@@ -211,6 +208,7 @@ fun SearchPage(
     }
 
     BlurScaffold(
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
         topHazeBlock = {
             blurEnabled = isKeywordNotEmpty && scrollBehaviors.isOverlapping(pagerState) || pagerState.isScrolling
         },
@@ -218,20 +216,18 @@ fun SearchPage(
             blurEnabled = isKeywordNotEmpty || pagerState.isScrolling
         },
         topBar = {
-            TopAppBar(
-                modifier = Modifier,
-                title = {
-                    SearchTopBar(
-                        modifier = Modifier
-                            .padding(start = Dp.Hairline, top = 8.dp, end = 18.dp, bottom = 8.dp)
-                            .localSharedBounds(key = SearchToolbarSharedBoundsKey, zIndexInOverlay = 2.0f),
-                        keyword = inputKeyword,
-                        onKeywordChange = {
-                            inputKeyword = it
-                            viewModel.onKeywordInputChanged(keyword = it.trim())
-                        },
-                        onKeywordSubmit = onKeywordSubmit
-                    ) {
+            Column {
+                SearchTopBar(
+                    modifier = Modifier
+                        .padding(horizontal = M3ESpacing.Md, vertical = M3ESpacing.Sm)
+                        .localSharedBounds(key = SearchToolbarSharedBoundsKey, zIndexInOverlay = 2.0f),
+                    keyword = inputKeyword,
+                    onKeywordChange = {
+                        inputKeyword = it
+                        viewModel.onKeywordInputChanged(keyword = it.trim())
+                    },
+                    onKeywordSubmit = onKeywordSubmit,
+                    onBack = {
                         coroutineScope.launch { // Clear SearchBox for transition animation
                             keyboardController?.hide()
                             if (isKeywordNotEmpty && isInputKeywordNotEmpty) {
@@ -241,14 +237,14 @@ fun SearchPage(
                             navigator.navigateUp()
                         }
                     }
-                },
-                scrollBehavior = scrollBehaviors[pagerState.currentPage]
-            ) {
+                )
+
                 AnimatedVisibility(
                     visible = isInputKeywordNotEmpty && isKeywordNotEmpty && !showSuggestion,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
                     SearchTabRow(
+                        modifier = Modifier.padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Xs),
                         pagerState = pagerState,
                         pages = pages,
                         sortTypes = sortTypes,
@@ -268,6 +264,7 @@ fun SearchPage(
             ) {
                 val history by viewModel.searchHistories.collectAsStateWithLifecycle()
                 SearchHistoryList(
+                    modifier = Modifier.fillMaxWidth(),
                     history = history,
                     onHistoryClick = onKeywordSubmit,
                     expanded = { isSearchHistoryExpanded },
@@ -316,33 +313,47 @@ private fun SearchSuggestionList(
     onItemClick: (String) -> Unit = {},
 ) {
     LazyColumn(
-        modifier = modifier.padding(horizontal = 16.dp), // Align with search bar
-        contentPadding = contentPadding
+        modifier = modifier,
+        contentPadding = PaddingValues(
+            start = M3ESpacing.ScreenHorizontal,
+            end = M3ESpacing.ScreenHorizontal,
+            top = contentPadding.calculateTopPadding() + M3ESpacing.Sm,
+            bottom = M3ESpacing.Xxl,
+        ),
+        verticalArrangement = Arrangement.spacedBy(M3ESpacing.GroupItemGap),
     ) {
         suggestion.forum?.let { forum ->
             item(key = forum.id, contentType = 0) {
-                SearchForumItem(forum, transitionKey = forum.id.toString(), onClick = onForumClick)
+                com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedSection(title = null) {
+                    SearchForumItem(
+                        forum = forum,
+                        transitionKey = forum.id.toString(),
+                        onClick = onForumClick,
+                        modifier = Modifier.animateItem(),
+                    )
+                }
             }
         }
 
-        items(items = suggestion.suggestions, key = { it }) {
+        items(items = suggestion.suggestions, key = { it }) { suggestionText ->
             Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .fillMaxWidth()
                     .animateItem()
-                    .clickable {
-                        onItemClick(it)
-                    }
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .clickable { onItemClick(suggestionText) }
+                    .padding(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Md)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Search,
-                    contentDescription = stringResource(id = R.string.desc_search_sug, it),
+                    contentDescription = stringResource(id = R.string.desc_search_sug, suggestionText),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 Text(
-                    text = it,
-                    style = MaterialTheme.typography.titleSmall,
+                    text = suggestionText,
+                    style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -355,12 +366,12 @@ private fun SearchTabRow(
     modifier: Modifier = Modifier,
     pagerState: PagerState,
     pages: List<SearchPages>,
-    sortTypes: Options<Int>,
+    sortTypes: Map<Int, Int>,
     @SearchThreadSortType selectedSortType: Int,
     onSelectSortType: (Int) -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val tabTextStyle = MaterialTheme.typography.labelLarge.copy(letterSpacing = 2.sp)
+    var sortMenuExpanded by remember { mutableStateOf(false) }
 
     val onTabClicked: (index: Int) -> Unit = remember { { index ->
         coroutineScope.launch {
@@ -372,43 +383,85 @@ private fun SearchTabRow(
         }
     } }
 
-    SecondaryTabRow(
-        selectedTabIndex = pagerState.currentPage,
-        indicator = {
-            FancyAnimatedIndicatorWithModifier(index = pagerState.currentPage)
-        },
-        divider = {},
-        containerColor = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.primary,
-        modifier = modifier.width(75.dp * pages.size),
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
-        pages.fastForEachIndexed { index, item ->
-            val selected = pagerState.currentPage == index
-
-            if (item == SearchPages.Thread) {
-                TabClickMenu(
-                    selected = selected,
-                    onClick = { onTabClicked(index) },
-                    text = {
-                        Text(text = stringResource(item.titleRes), style = tabTextStyle)
-                    },
-                    menuContent = {
-                        ListPickerMenuItems(
-                            items = sortTypes,
-                            picked = selectedSortType,
-                            onItemPicked = onSelectSortType
-                        )
-                    },
-                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        M3EConnectedButtonGroup(
+            options = pages.mapIndexed { index, page ->
+                M3EConnectedOption(
+                    value = index,
+                    label = stringResource(page.titleRes),
                 )
-            } else {
-                Tab(
-                    text = {
-                        Text(text = stringResource(item.titleRes), style = tabTextStyle)
-                    },
-                    selected = selected,
-                    onClick = { onTabClicked(index) },
-                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            selectedValue = pagerState.currentPage,
+            onSelect = onTabClicked,
+        )
+
+        if (pagerState.currentPage == SearchPages.Thread.ordinal) {
+            androidx.compose.material3.Surface(
+                onClick = { sortMenuExpanded = true },
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = M3ESpacing.Md, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Xs),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.TrendingUp,
+                        contentDescription = stringResource(R.string.title_search_order_new),
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = stringResource(sortTypes[selectedSortType] ?: R.string.title_search_order_new),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+            }
+            SortPickerMenu(
+                expanded = sortMenuExpanded,
+                onDismissRequest = { sortMenuExpanded = false },
+                items = sortTypes,
+                picked = selectedSortType,
+                onItemPicked = {
+                    onSelectSortType(it)
+                    sortMenuExpanded = false
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SortPickerMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    items: Map<Int, Int>,
+    picked: Int,
+    onItemPicked: (Int) -> Unit,
+) {
+    androidx.compose.material3.DropdownMenuPopup(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+    ) {
+        androidx.compose.material3.DropdownMenuGroup(
+            shapes = androidx.compose.material3.MenuDefaults.groupShapes(),
+            containerColor = MaterialTheme.colorScheme.m3eFloatingContainer,
+        ) {
+            items.forEach { (option, titleRes) ->
+                val selected = option == picked
+                androidx.compose.material3.CheckableDropdownMenuItem(
+                    checked = selected,
+                    onCheckedChange = { if (it) onItemPicked(option) },
+                    text = { Text(text = stringResource(titleRes)) },
+                    shapes = androidx.compose.material3.MenuDefaults.itemShapes(),
+                    contentPadding = androidx.compose.material3.MenuDefaults.DropdownMenuSelectableItemContentPadding,
                 )
             }
         }
@@ -432,52 +485,69 @@ fun SearchHistoryList(
             .fillMaxHeight()
             .verticalScroll(rememberScrollState())
             .then(modifier)
+            .padding(horizontal = M3ESpacing.ScreenHorizontal),
+        verticalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(id = R.string.title_search_history),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelLarge
-            )
-            if (history.isNotEmpty()) {
-                Text(
-                    text = stringResource(id = R.string.button_clear_all),
-                    modifier = Modifier.clickableNoIndication(onClick = onClear),
-                    color = MaterialTheme.colorScheme.secondary,
-                    style = MaterialTheme.typography.labelMedium
-                )
-            }
-        }
-
-        FlowRow(
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .animateContentSize(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            val maxItemViewSize = if (!expanded() && hasMore) 6 else history.size
-            val historyBackground = MaterialTheme.colorScheme.secondaryContainer
-
-            for (i in 0 until maxItemViewSize) {
-                val searchHistory = history[i]
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = historyBackground,
-                ) {
-                    Text(
-                        text = searchHistory,
-                        modifier = Modifier
-                            .combinedClickable(
-                                onClick = { onHistoryClick(searchHistory) },
-                                onLongClick = { onDelete(searchHistory) }
-                            )
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.bodyMedium
+        SearchSectionHeader(
+            title = stringResource(id = R.string.title_search_history),
+            modifier = Modifier.padding(top = M3ESpacing.Sm),
+            action = if (history.isNotEmpty()) {
+                {
+                    M3EPillTag(
+                        text = stringResource(id = R.string.button_clear_all),
+                        onClick = onClear,
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        leadingIcon = Icons.Rounded.ExpandLess,
                     )
+                }
+            } else {
+                null
+            },
+        )
+
+        if (history.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier.animateContentSize(),
+                horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+                verticalArrangement = Arrangement.spacedBy(M3ESpacing.Sm)
+            ) {
+                val maxItemViewSize = if (!expanded() && hasMore) 6 else history.size
+                val historyBackground = MaterialTheme.colorScheme.m3eFloatingContainer
+
+                for (i in 0 until maxItemViewSize) {
+                    val searchHistory = history[i]
+                    androidx.compose.material3.Surface(
+                        shape = CircleShape,
+                        color = historyBackground,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        border = androidx.compose.foundation.BorderStroke(
+                            0.5.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f),
+                        ),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Xs),
+                            modifier = Modifier
+                                .combinedClickable(
+                                    onClick = { onHistoryClick(searchHistory) },
+                                    onLongClick = { onDelete(searchHistory) }
+                                )
+                                .padding(start = M3ESpacing.Md, end = M3ESpacing.Md, top = 8.dp, bottom = 8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.History,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = searchHistory,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -485,32 +555,54 @@ fun SearchHistoryList(
         if (hasMore) {
             TextButton(
                 onClick = onToggleExpand,
-                contentPadding = ButtonDefaults.TextButtonWithIconContentPadding
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Sm),
             ) {
                 Icon(
                     imageVector = if (expanded()) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(18.dp)
                 )
                 Text(
                     text = if (expanded()) {
                         stringResource(id = R.string.button_expand_less_history)
                     } else {
                         stringResource(id = R.string.button_expand_more_history)
-                    }
+                    },
+                    modifier = Modifier.padding(start = M3ESpacing.Xs),
+                    fontWeight = FontWeight.Medium,
                 )
             }
         } else if (history.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
+            androidx.compose.material3.Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.m3eCardContainer,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             ) {
-                Text(
-                    text = stringResource(id = R.string.title_empty),
-                    fontSize = 16.sp
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = M3ESpacing.Xxl),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null,
+                            modifier = Modifier.size(32.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = stringResource(id = R.string.title_empty),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                }
             }
         }
     }
@@ -524,45 +616,19 @@ private fun SearchTopBar(
     onKeywordSubmit: (String) -> Unit = {},
     onBack: () -> Unit = {},
 ) {
-    SearchBox(
+    M3ESearchField(
         keyword = keyword,
         onKeywordChange = onKeywordChange,
         modifier = modifier.fillMaxWidth(),
         onKeywordSubmit = onKeywordSubmit,
+        onBack = onBack,
         placeholder = {
             Text(
                 text = stringResource(id = R.string.hint_search),
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium,
             )
         },
-        prependIcon = {
-            Icon(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(onClick = onBack),
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = stringResource(id = R.string.button_back)
-            )
-        }
     )
-}
-
-@Preview("SearchBox")
-@Composable
-private fun PreviewSearchBox() {
-    var keyword by remember { mutableStateOf("") }
-    TiebaLiteTheme {
-        Surface(
-            modifier = Modifier
-                .height(TopAppBarDefaults.TopAppBarExpandedHeight)
-                .padding(vertical = 8.dp, horizontal = 16.dp)
-        ) {
-            SearchTopBar(
-                keyword = keyword,
-                onKeywordChange = { keyword = it }
-            )
-        }
-    }
 }
 
 @Preview("SearchHistoryList")
@@ -570,26 +636,11 @@ private fun PreviewSearchBox() {
 private fun PreviewSearchHistoryList() {
     TiebaLiteTheme {
         var expanded by remember { mutableStateOf(false) }
-        Surface {
-            SearchHistoryList(
-                history = (0..20).map { if (it % 2 == 0) "记录$it" else "搜索记录$it" },
-                onHistoryClick = {},
-                expanded = { expanded },
-                onToggleExpand = { expanded = !expanded },
-            )
-        }
-    }
-}
-
-@Preview("SearchSuggestionList", backgroundColor = 0xFFFFFFFF)
-@Composable
-private fun SearchSuggestionListPreview() = TiebaLiteTheme {
-    Surface {
-        SearchSuggestionList(
-            suggestion = SearchSuggestion(
-                forum = SearchForum(name = "吃瓜吧", slogan = "Test"),
-                suggestions = listOf("1", "2", "3")
-            )
+        SearchHistoryList(
+            history = (0..20).map { if (it % 2 == 0) "记录$it" else "搜索记录$it" },
+            onHistoryClick = {},
+            expanded = { expanded },
+            onToggleExpand = { expanded = !expanded },
         )
     }
 }

@@ -34,11 +34,12 @@ import com.huanchengfly.tieba.post.core.data.model.settings.NavigationLabel
 import com.huanchengfly.tieba.post.core.data.model.settings.Settings
 import com.huanchengfly.tieba.post.core.data.model.settings.UISettings
 import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
+import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceIconTone
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SettingsSegmentedPrefsScope
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.preference
 import com.huanchengfly.tieba.post.utils.AppIconUtil
-import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil
 import kotlinx.collections.immutable.persistentMapOf
 
 @Composable
@@ -60,6 +61,7 @@ fun UISettingsPage(
             preference(
                 title = R.string.title_custom_font_size,
                 leadingIcon = Icons.Outlined.FontDownload,
+                iconTone = PreferenceIconTone.Primary,
                 trailingIcon = TbIcons.KeyboardArrowRight,
                 onClick = onNavigateAppFont,
             )
@@ -72,6 +74,7 @@ fun UISettingsPage(
                 property = UISettings::reduceMotion,
                 title = R.string.title_reduce_motion,
                 leadingIcon = Icons.Outlined.AutoAwesomeMotion,
+                iconTone = PreferenceIconTone.Primary,
             )
         }
 
@@ -83,7 +86,8 @@ fun UISettingsPage(
                 title = R.string.title_settings_dark_amoled,
                 summary = R.string.summary_dark_amoled,
                 enabled = currentPreference.darkPreference != DarkPreference.DISABLED,
-                leadingIcon = Icons.Outlined.Contrast
+                leadingIcon = Icons.Outlined.Contrast,
+                iconTone = PreferenceIconTone.Tertiary,
             )
 
             darkImagePreference()
@@ -94,6 +98,7 @@ fun UISettingsPage(
                 value = currentPreference.appIcon,
                 title = context.getString(R.string.settings_app_icon),
                 leadingIcon = Icons.Outlined.Apps,
+                iconTone = PreferenceIconTone.Secondary,
                 options = persistentMapOf(
                     LauncherIcons.NEW_ICON to context.getString(R.string.icon_new),
                     LauncherIcons.NEW_ICON_INVERT to context.getString(R.string.icon_new_invert),
@@ -128,8 +133,8 @@ fun UISettingsPage(
                         }
                     },
                     title = R.string.title_settings_use_themed_icon,
-                    // enabled = uiSettings.appIcon.supportThemedIcon(),
                     leadingIcon = Icons.Outlined.ColorLens,
+                    iconTone = PreferenceIconTone.Secondary,
                     summary = R.string.tip_themed_icon_unsupported.takeIf {
                         !currentPreference.appIcon.supportThemedIcon()
                     }
@@ -144,9 +149,10 @@ fun UISettingsPage(
                 summary = R.string.summary_nav_floating,
                 leadingIcon = if (currentPreference.bottomNavFloating) {
                     Icons.Outlined.Houseboat
-                } else  {
+                } else {
                     Icons.Outlined.House
-                }
+                },
+                iconTone = PreferenceIconTone.Primary,
             )
 
             listPref(
@@ -157,6 +163,7 @@ fun UISettingsPage(
                     NavigationLabel.SELECTED -> Icons.AutoMirrored.Outlined.LabelImportant
                     NavigationLabel.NONE -> Icons.AutoMirrored.Outlined.LabelOff
                 },
+                iconTone = PreferenceIconTone.Primary,
                 options = persistentMapOf(
                     NavigationLabel.ALWAYS to R.string.title_nav_label_always,
                     NavigationLabel.SELECTED to R.string.title_nav_label_selected,
@@ -169,13 +176,15 @@ fun UISettingsPage(
             toggleablePreference(
                 property = UISettings::showHistoryInHome,
                 title = R.string.settings_home_page_show_history_forum,
-                leadingIcon = Icons.Outlined.WatchLater
+                leadingIcon = Icons.Outlined.WatchLater,
+                iconTone = PreferenceIconTone.Primary,
             )
 
             toggleablePreference(
                 property = UISettings::hideExplore,
                 title = R.string.title_hide_explore,
                 leadingIcon = toyFansIcon.imageVector,
+                iconTone = PreferenceIconTone.Primary,
             )
         }
     }
@@ -186,6 +195,7 @@ fun SettingsSegmentedPrefsScope<UISettings>.darkImagePreference() {
         property = UISettings::darkenImage,
         title = R.string.settings_image_darken_when_night_mode,
         leadingIcon = Icons.Outlined.NightsStay,
+        iconTone = PreferenceIconTone.Tertiary,
         enabled = currentPreference.darkPreference != DarkPreference.DISABLED
     )
 }
@@ -195,6 +205,7 @@ fun SettingsSegmentedPrefsScope<UISettings>.darkThemeModePreference() {
         property = UISettings::darkPreference,
         title = R.string.title_settings_night_mode,
         leadingIcon = Icons.Outlined.DarkMode,
+        iconTone = PreferenceIconTone.Tertiary,
         options = persistentMapOf(
             DarkPreference.ALWAYS to R.string.summary_night_mode_always,
             DarkPreference.DISABLED to R.string.summary_night_mode_disabled,
@@ -214,7 +225,8 @@ fun SettingsSegmentedPrefsScope<UISettings>.forumListPreference() {
             Icons.Outlined.ViewAgenda
         } else {
             Icons.Outlined.ViewColumn
-        }
+        },
+        iconTone = PreferenceIconTone.Primary,
     )
 }
 
@@ -224,5 +236,6 @@ fun SettingsSegmentedPrefsScope<UISettings>.reduceEffectPreference() {
         property = UISettings::reduceEffect,
         title = R.string.title_reduce_effect,
         leadingIcon = Icons.Outlined.BlurOn,
+        iconTone = PreferenceIconTone.Primary,
     )
 }

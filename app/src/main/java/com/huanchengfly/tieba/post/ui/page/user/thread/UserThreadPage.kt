@@ -1,14 +1,14 @@
 package com.huanchengfly.tieba.post.ui.page.user.thread
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,6 +27,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.ui.models.Author
 import com.huanchengfly.tieba.post.ui.models.SimpleForum
@@ -76,21 +79,31 @@ fun UserThreadPage(
             SwipeUpLazyLoadColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = lazyListState,
+                contentPadding = PaddingValues(
+                    start = M3ESpacing.ScreenHorizontal,
+                    end = M3ESpacing.ScreenHorizontal,
+                    top = M3ESpacing.Sm,
+                    bottom = M3ESpacing.Xxl,
+                ),
+                verticalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
                 isLoading = uiState.isLoadingMore,
                 onLazyLoad = viewModel::onLoadMore.takeIf { hasMore },
                 bottomIndicator = defaultBottomIndicator,
             ) {
-                itemsIndexed(data, key = { _, it -> it.id }, ThreadContentType) { i, thread ->
-                    Column {
+                itemsIndexed(data, key = { _, it -> it.id }, ThreadContentType) { _, thread ->
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateItem(),
+                        shape = RoundedCornerShape(M3ERadius.Card),
+                        color = MaterialTheme.colorScheme.m3eCardContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ) {
                         UserThread(
                             thread = thread,
                             onClick = threadClickListeners.onClicked,
                             onClickForum = threadClickListeners.onForumClicked,
                         )
-
-                        if (i < data.lastIndex) {
-                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                        }
                     }
                 }
             }

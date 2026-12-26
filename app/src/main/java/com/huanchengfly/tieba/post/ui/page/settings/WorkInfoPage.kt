@@ -3,6 +3,7 @@ package com.huanchengfly.tieba.post.ui.page.settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,14 +16,12 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,18 +31,23 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.fastForEachIndexed
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedCard
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedColumn
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedSection
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedButtonGroup
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption
+import com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar
+import com.huanchengfly.tieba.post.core.ui.component.m3eScreenContentPadding
 import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.CenterAlignedTopAppBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.FancyAnimatedIndicatorWithModifier
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.StrongBox
 import com.huanchengfly.tieba.post.workers.NewMessageWorker
@@ -56,7 +60,6 @@ fun WorkInfoPage(
     onBack: () -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     val workers = remember {
         listOf(OKSignWorker.TAG, NewMessageWorker.TAG)
@@ -65,53 +68,50 @@ fun WorkInfoPage(
 
     MyScaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                titleRes = R.string.title_settings_worker,
-                navigationIcon = { BackNavigationIcon(onBackPressed = onBack) },
-                scrollBehavior = scrollBehavior
-            ) {
-                PrimaryTabRow(
-                    selectedTabIndex = pagerState.currentPage,
-                    indicator = {
-                        FancyAnimatedIndicatorWithModifier(pagerState.currentPage)
-                    },
-                    containerColor = Color.Transparent // Use Toolbar color
-                ) {
-                    workers.fastForEachIndexed { index, tag ->
-                        Tab(
-                            text = {
-                                Text(text = tag, letterSpacing = 0.75.sp)
-                            },
-                            selected = pagerState.currentPage == index,
-                            onClick = {
-                                coroutineScope.launch { pagerState.animateScrollToPage(index) }
-                            },
-                            unselectedContentColor = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            }
+            M3ETopAppBar(
+                title = stringResource(R.string.title_settings_worker),
+                onBack = onBack,
+            )
         },
     ) { paddingValues ->
-        HorizontalPager(
-            state = pagerState,
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            contentPadding = paddingValues,
-            beyondViewportPageCount = 1,
-            verticalAlignment = Alignment.Top,
-            userScrollEnabled = false
-        ) { i ->
-            val contentModifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp)
+                .padding(paddingValues),
+        ) {
+            M3EConnectedButtonGroup(
+                options = workers.map { tag -> M3EConnectedOption(value = tag, label = tag) },
+                selectedValue = workers[pagerState.currentPage],
+                onSelect = { tag ->
+                    val index = workers.indexOf(tag)
+                    if (index >= 0) {
+                        coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                    }
+                },
+                modifier = Modifier.padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Sm),
+                fillWidth = true,
+            )
 
-            when (workers[i]) {
-                OKSignWorker.TAG -> OkSignWorkerContent(modifier = contentModifier, viewModel)
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .weight(1f),
+                beyondViewportPageCount = 1,
+                verticalAlignment = Alignment.Top,
+                userScrollEnabled = false
+            ) { i ->
+                val contentModifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = M3ESpacing.ScreenHorizontal)
+                    .padding(top = M3ESpacing.Sm, bottom = M3ESpacing.Xxl)
 
-                NewMessageWorker.TAG -> NewMessageWorkerContent(modifier = contentModifier, viewModel)
+                when (workers[i]) {
+                    OKSignWorker.TAG -> OkSignWorkerContent(modifier = contentModifier, viewModel)
+
+                    NewMessageWorker.TAG -> NewMessageWorkerContent(modifier = contentModifier, viewModel)
+                }
             }
         }
     }
@@ -122,10 +122,13 @@ private fun OkSignWorkerContent(modifier: Modifier = Modifier, vm: WorkInfoViewM
     val periodic by vm.oKSignPeriodic.collectAsState()
     val expedited by vm.oKSignExpedited.collectAsState()
 
-    Column(modifier = modifier) {
-        WorkInfoItem(title = "Periodic", workInfoData = periodic)
-        WorkInfoItem(title = "Expedited", workInfoData = expedited)
-    }
+    WorkInfoSection(
+        modifier = modifier,
+        items = listOf(
+            WorkInfoEntry(title = "Periodic", data = periodic, icon = Icons.Rounded.Schedule),
+            WorkInfoEntry(title = "Expedited", data = expedited, icon = Icons.Rounded.Timer),
+        ),
+    )
 }
 
 @Composable
@@ -133,35 +136,73 @@ private fun NewMessageWorkerContent(modifier: Modifier = Modifier, vm: WorkInfoV
     val periodic by vm.newMessagePeriodic.collectAsState()
     val oneShot by vm.newMessageOneShot.collectAsState()
 
-    Column(modifier = modifier) {
-        WorkInfoItem(title = "Periodic", workInfoData = periodic)
-        WorkInfoItem(title = "OneShot", workInfoData = oneShot)
+    WorkInfoSection(
+        modifier = modifier,
+        items = listOf(
+            WorkInfoEntry(title = "Periodic", data = periodic, icon = Icons.Rounded.Schedule),
+            WorkInfoEntry(title = "OneShot", data = oneShot, icon = Icons.Rounded.Timer),
+        ),
+    )
+}
+
+private data class WorkInfoEntry(
+    val title: String,
+    val data: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+)
+
+@Composable
+private fun WorkInfoSection(
+    modifier: Modifier = Modifier,
+    items: List<WorkInfoEntry>,
+) {
+    M3EGroupedSection(modifier = modifier, title = "WorkManager") {
+        items.forEachIndexed { index, entry ->
+            WorkInfoItem(
+                position = M3EGroupPosition.of(index = index, count = items.size),
+                entry = entry,
+            )
+        }
     }
 }
 
 @Composable
 private fun WorkInfoItem(
-    modifier: Modifier = Modifier,
-    title: String,
-    workInfoData: String
+    position: M3EGroupPosition,
+    entry: WorkInfoEntry,
 ) {
     var collapse by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier,
+    M3EGroupedCard(
+        position = position,
+        containerColor = MaterialTheme.colorScheme.m3eGroupedItemContainer,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            horizontal = M3ESpacing.CardPadding,
+            vertical = M3ESpacing.Sm,
+        ),
     ) {
         StrongBox(
-            modifier = Modifier.minimumInteractiveComponentSize(),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             val rotate by animateFloatAsState(targetValue = if (collapse) 180f else 0f)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = entry.icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(end = M3ESpacing.Md),
+                )
                 Text(
-                    text = title,
+                    text = entry.title,
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                 )
 
-                if (workInfoData.length > 20) {
+                if (entry.data.length > 20) {
                     IconButton(onClick = { collapse = !collapse }) {
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowUp,
@@ -176,12 +217,14 @@ private fun WorkInfoItem(
         AnimatedVisibility(visible = !collapse) {
             SelectionContainer {
                 Text(
-                    text = workInfoData,
+                    text = entry.data,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onNotNull(workInfoData) { horizontalScroll(rememberScrollState()) },
+                        .padding(top = M3ESpacing.Xs)
+                        .onNotNull(entry.data) { horizontalScroll(rememberScrollState()) },
                     softWrap = false,
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

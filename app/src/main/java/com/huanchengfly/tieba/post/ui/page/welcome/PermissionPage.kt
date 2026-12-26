@@ -25,6 +25,7 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.data.model.settings.PrivacySettings
 import com.huanchengfly.tieba.post.core.data.model.settings.Settings
 import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
 import com.huanchengfly.tieba.post.core.ui.util.PermissionUtils.askPermission
 import com.huanchengfly.tieba.post.core.ui.util.PermissionUtils.onDenied
 import com.huanchengfly.tieba.post.core.ui.util.PermissionUtils.onGranted
@@ -52,16 +53,20 @@ private fun SegmentedPrefsScope.permissionPreference(
 ) {
     customPreference { shapes ->
         SegmentedPreference(
-            title = info.name,
-            summary = info.description,
+            title = { Text(text = stringResource(info.name)) },
+            summary = { Text(text = stringResource(info.description)) },
             shapes = shapes,
-            leadingIcon = info.icon,
+            leadingIcon = {
+                com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceLeadingIcon(
+                    imageVector = info.icon,
+                    tone = com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceIconTone.Primary,
+                )
+            },
             trailingContent = {
-                Text(
+                M3EPillTag(
                     text = stringResource(R.string.button_grant),
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Medium,
-                    style = ButtonDefaults.textStyleFor(ButtonDefaults.MediumContainerHeight)
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 )
             },
             onClick = { onRequest(info) }
@@ -108,7 +113,6 @@ fun PermissionPage(
         SegmentedPrefsScreen(
             settings = settings,
             initialValue = PrivacySettings(),
-            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             if (!permissionEssential.isNullOrEmpty()) {
                 group(title = R.string.title_permission_essential, titleVerticalPadding = PermissionTitleVerticalPadding) {

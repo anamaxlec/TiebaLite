@@ -112,12 +112,23 @@ import com.huanchengfly.tieba.post.components.imageProcessor.ImageProcessor
 import com.huanchengfly.tieba.post.core.database.model.UserProfile
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.HeightSizeClasses
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.WidthSizeClasses
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedSection
+import com.huanchengfly.tieba.post.core.designsystem.component.M3ESegmentedSwitchItem
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
 import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.ui.FloatProducer
 import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
 import com.huanchengfly.tieba.post.core.ui.animation.animateEnterExit
 import com.huanchengfly.tieba.post.core.ui.component.Chip
+import com.huanchengfly.tieba.post.core.ui.component.M3ECircularWavyProgress
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedButtonGroup
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
+import com.huanchengfly.tieba.post.core.ui.component.M3EStatItem
+import com.huanchengfly.tieba.post.core.ui.component.M3EStatPillBar
 import com.huanchengfly.tieba.post.core.ui.component.PositiveButton
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowHeightCompact
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowWidthCompact
@@ -139,6 +150,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingAvatarTopAppBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.FancyAnimatedIndicatorWithModifier
@@ -494,15 +506,15 @@ private fun UserProfileTopAppBar(
                 strokeWidth = 2.5.dp
             )
         } else if (onActionClicked != null) {
-            TextButton(onClick = onActionClicked) {
-                Text(
-                    text = when {
-                        isSelf -> stringResource(id = R.string.menu_edit_info)
-                        isFollowing -> stringResource(id = R.string.button_unfollow)
-                        else -> stringResource(id = R.string.button_follow)
-                    }
-                )
-            }
+            M3EPillActionButton(
+                text = when {
+                    isSelf -> stringResource(id = R.string.menu_edit_info)
+                    isFollowing -> stringResource(id = R.string.button_unfollow)
+                    else -> stringResource(id = R.string.button_follow)
+                },
+                onClick = onActionClicked,
+                tonal = isSelf || isFollowing,
+            )
         }
 
         ClickMenu(
@@ -576,6 +588,40 @@ private fun UserProfileTopAppBar(
 }
 
 @Composable
+private fun M3EPillActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tonal: Boolean = false,
+) {
+    val containerColor = if (tonal) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+    val contentColor = if (tonal) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        MaterialTheme.colorScheme.onPrimary
+    }
+    androidx.compose.material3.Surface(
+        onClick = onClick,
+        modifier = modifier.padding(end = M3ESpacing.Xs),
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Sm),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 private fun UserProfileTabRow(
     tabs: List<TabWithTitle>,
     pagerState: PagerState,
@@ -583,36 +629,29 @@ private fun UserProfileTabRow(
     modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val colorScheme = MaterialTheme.colorScheme
 
-    PrimaryTabRow(
-        selectedTabIndex = pagerState.currentPage,
-        modifier = modifier,
-        indicator = {
-            FancyAnimatedIndicatorWithModifier(pagerState.currentPage)
-        },
-        containerColor = Color.Transparent,
-        contentColor = colorScheme.primary,
-        divider = { // visible when collapsed
-            HorizontalDivider(modifier = Modifier.graphicsLayer { alpha = collapseFraction() })
-        },
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Xs),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        tabs.fastForEachIndexed { i, (_, title) ->
-            Tab(
-                selected = pagerState.currentPage == i,
-                onClick = {
-                    coroutineScope.launch {
-                        if (abs(pagerState.currentPage - i) > 1) {
-                            pagerState.scrollToPage(i)
-                        } else {
-                            pagerState.animateScrollToPage(i)
-                        }
+        M3EConnectedButtonGroup(
+            options = tabs.mapIndexed { index, (_, title) ->
+                M3EConnectedOption(value = index, label = title)
+            },
+            selectedValue = pagerState.currentPage,
+            onSelect = { index ->
+                coroutineScope.launch {
+                    if (abs(pagerState.currentPage - index) > 1) {
+                        pagerState.scrollToPage(index)
+                    } else {
+                        pagerState.animateScrollToPage(index)
                     }
-                },
-                text = { Text(text = title) },
-                unselectedContentColor = colorScheme.onSurface
-            )
-        }
+                }
+            },
+        )
     }
 }
 
@@ -703,42 +742,17 @@ private fun Username(
     )
 }
 
-@Composable
-private fun StatText(modifier: Modifier = Modifier, title: String, num: String) {
-    Column (
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(text = title, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-        Text(text = num, color = LocalContentColor.current, fontWeight = FontWeight.Bold)
-    }
-}
-
 /**
  * 显示吧主认证, 大神认证
  * */
 @Composable
 private fun VerifiedText(modifier: Modifier = Modifier, verify: String) {
-    Row(
+    M3EPillTag(
         modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        val tintColor = MaterialTheme.colorScheme.primary
-        Icon(
-            imageVector = Icons.Rounded.Verified,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-            tint = tintColor,
-        )
-        Text(
-            text = verify,
-            style = MaterialTheme.typography.bodyMedium,
-            color = tintColor
-        )
-    }
+        text = verify,
+        leadingIcon = Icons.Rounded.Verified,
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+    )
 }
 
 @Composable
@@ -754,12 +768,26 @@ private fun UserProfileDetail(
     val isWindowHeightCompact = isWindowHeightCompact()
     val context = LocalContext.current
 
-    val userStats = remember {
+    val statItems = remember(profile) {
         listOf(
-            R.string.text_stat_follow to profile.follow.getShortNumString(), // 关注
-            R.string.text_stat_fans to profile.fans.getShortNumString(),     // 粉丝
-            R.string.text_stat_agrees to profile.agree.getShortNumString(),  // 赞
-            R.string.text_stat_tbage to context.getString(R.string.text_profile_tb_age, profile.tbAge), // 吧龄
+            M3EStatItem(
+                value = profile.follow.getShortNumString(),
+                label = context.getString(R.string.text_stat_follow),
+                onClick = onNavigateFollowList,
+            ),
+            M3EStatItem(
+                value = profile.fans.getShortNumString(),
+                label = context.getString(R.string.text_stat_fans),
+                onClick = onNavigateFans,
+            ),
+            M3EStatItem(
+                value = profile.agree.getShortNumString(),
+                label = context.getString(R.string.text_stat_agrees),
+            ),
+            M3EStatItem(
+                value = profile.tbAge,
+                label = context.getString(R.string.text_stat_tbage),
+            ),
         )
     }
 
@@ -782,6 +810,7 @@ private fun UserProfileDetail(
         }
 
         Column(
+            modifier = if (landscape) Modifier.fillMaxWidth() else Modifier.fillMaxWidth(0.8f),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = if (landscape) Alignment.CenterHorizontally else Alignment.Start
         ) {
@@ -794,36 +823,11 @@ private fun UserProfileDetail(
                 Username(username = profile.name, transitionKey = transitionKey, block = block)
             }
 
-            ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(
-                        space = 8.dp,
-                        alignment = if (landscape) Alignment.CenterHorizontally else Alignment.Start
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min)
-                        .clipToBounds()
-                        .horizontalScroll(rememberScrollState())
-                ) {
-                    userStats.fastForEachIndexed { i, (titleRes, number) ->
-                        StatText(
-                            modifier = Modifier.block {
-                                when (titleRes) {
-                                    R.string.text_stat_fans -> clickable(onClick = onNavigateFans)
-                                    R.string.text_stat_follow -> clickable(onClick = onNavigateFollowList)
-                                    else -> null
-                                }
-                            },
-                            title = stringResource(id = titleRes),
-                            num = number,
-                        )
-                        if (i != userStats.lastIndex) {
-                            VerticalDivider()
-                        }
-                    }
-                }
-            }
+            M3EStatPillBar(
+                stats = statItems,
+                modifier = Modifier.padding(top = 4.dp),
+                containerColor = MaterialTheme.colorScheme.m3eGroupedItemContainer,
+            )
         }
     }
 }
@@ -916,19 +920,22 @@ private fun UserIntro(
             horizontalArrangement = flowArrangement,
             verticalArrangement = flowArrangement
         ) {
-            Chip(text = profile.sex, invertColor = true)
-            Chip(
+            M3EPillTag(
+                text = profile.sex,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            )
+            M3EPillTag(
                 text = stringResource(id = R.string.text_profile_user_id, profile.tiebaUid),
-                appendIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.ContentCopy,
-                        contentDescription = stringResource(R.string.menu_copy)
-                    )
-                },
-                onClick = { TiebaUtil.copyText(context, profile.tiebaUid) }
+                leadingIcon = Icons.Outlined.ContentCopy,
+                onClick = { TiebaUtil.copyText(context, profile.tiebaUid) },
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
             )
             profile.address?.let {
-                Chip(text = stringResource(id = R.string.text_profile_ip_location, it))
+                M3EPillTag(
+                    text = stringResource(id = R.string.text_profile_ip_location, it),
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                )
             }
         }
     }
@@ -968,19 +975,19 @@ private fun UserProfileDetailPlaceholder(
                 Username(username = username, transitionKey = transitionKey)
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(
-                    space = 8.dp,
-                    alignment = if (landscape) Alignment.CenterHorizontally else Alignment.Start
-                ),
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.m3eGroupedItemContainer,
             ) {
-                repeat(4) {
-                    Box(modifier = Modifier.size(width = 28.dp, height = 40.dp).placeholder())
-                    if (it < 3) {
-                        VerticalDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    repeat(4) {
+                        Box(modifier = Modifier.size(width = 36.dp, height = 36.dp).placeholder())
                     }
                 }
             }
@@ -1143,21 +1150,26 @@ fun SwitchPreference(
     val interactionSource = remember { MutableInteractionSource() }
     SegmentedPreference(
         modifier = modifier,
-        title = title,
+        title = { Text(text = stringResource(title)) },
         onClick = {
             onCheckedChange(!checked)
         },
-        leadingIcon = leadingIcon,
+        leadingIcon = leadingIcon?.let { icon ->
+            { com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceLeadingIcon(imageVector = icon) }
+        },
         trailingContent = {
             Switch(
                 checked = checked,
-                enabled = checked,
+                enabled = true,
                 onCheckedChange = null,
                 interactionSource = interactionSource,
             )
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        summary = summary,
+        colors = ListItemDefaults.colors(
+            containerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent,
+        ),
+        summary = summary?.let { { Text(text = stringResource(it)) } },
         interactionSource = interactionSource,
     )
 }
@@ -1173,7 +1185,7 @@ private fun PermissionSettingDialog(
     // 维护对话框内部的临时状态
     var current by remember { mutableStateOf(initialPermissionList.copy()) }
 
-    AlertDialog(
+    Dialog(
         modifier = modifier,
         dialogState = dialogState,
         dialogProperties = AnyPopDialogProperties(
@@ -1185,45 +1197,8 @@ private fun PermissionSettingDialog(
             val titleRes = if (isLoading) R.string.dialog_ban_requesting else R.string.dialog_ban
             Text(text = stringResource(titleRes))
         },
-        content = {
-            if (isLoading) {
-                CircularProgressIndicator(modifier = Modifier.padding(16.dp))
-                Text(stringResource(id = R.string.dialog_content_wait))
-            }
-
-            AnimatedVisibility(
-                visible = !isLoading,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-                Column {
-                    // 1. 禁止关注
-                    SwitchPreference(
-                        checked = current.follow,
-                        title = R.string.ban_follow,
-                        leadingIcon = Icons.Outlined.Block,
-                        onCheckedChange = { current = current.copy(follow = it) }
-                    )
-                    // 2. 禁止互动
-                    SwitchPreference(
-                        checked = current.interact,
-                        title = R.string.ban_interact,
-                        summary = R.string.ban_interact_summary,
-                        leadingIcon = Icons.Outlined.Block,
-                        onCheckedChange = { current = current.copy(interact = it) }
-                    )
-                    // 3. 禁止私信
-                    SwitchPreference(
-                        checked = current.chat,
-                        title = R.string.ban_chat,
-                        leadingIcon = Icons.Outlined.Block,
-                        onCheckedChange = { current = current.copy(chat = it) }
-                    )
-                }
-            }
-        },
         buttons = {
-            if (isLoading) return@AlertDialog
+            if (isLoading) return@Dialog
 
             DialogNegativeButton(text = stringResource(R.string.button_cancel))
 
@@ -1233,7 +1208,55 @@ private fun PermissionSettingDialog(
                 onClick = { onConfirm(current) }
             )
         },
-    )
+    ) {
+        if (isLoading) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                M3ECircularWavyProgress(modifier = Modifier.size(48.dp))
+                Text(
+                    stringResource(id = R.string.dialog_content_wait),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = !isLoading,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            M3EGroupedSection(
+                modifier = Modifier.padding(horizontal = M3ESpacing.Lg),
+            ) {
+                val items = listOf(
+                    Triple(R.string.ban_follow, null as Int?, { value: Boolean -> current = current.copy(follow = value) }),
+                    Triple(R.string.ban_interact, R.string.ban_interact_summary as Int?, { value: Boolean -> current = current.copy(interact = value) }),
+                    Triple(R.string.ban_chat, null as Int?, { value: Boolean -> current = current.copy(chat = value) }),
+                )
+                val selectedFlags = listOf(current.follow, current.interact, current.chat)
+                items.fastForEachIndexed { index, (titleRes, summaryRes, setter) ->
+                    val checked = selectedFlags[index]
+                    M3ESegmentedSwitchItem(
+                        position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, items.size),
+                        checked = checked,
+                        onCheckedChange = setter,
+                        headlineContent = { Text(text = stringResource(titleRes)) },
+                        supportingContent = summaryRes?.let { { Text(text = stringResource(it)) } },
+                        leadingContent = {
+                            Icon(
+                                imageVector = Icons.Outlined.Block,
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        },
+                    )
+                }
+            }
+        }
+    }
 }
 
 

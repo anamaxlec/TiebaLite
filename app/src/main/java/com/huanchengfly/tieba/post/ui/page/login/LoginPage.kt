@@ -7,6 +7,7 @@ import android.webkit.WebView
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
@@ -22,6 +23,7 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
 import com.huanchengfly.tieba.post.components.TbWebViewClient
 import com.huanchengfly.tieba.post.components.TiebaWebView
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.ui.page.webview.WebviewTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MoreMenuItem
@@ -90,6 +92,7 @@ fun LoginPage(
         },
         snackbarHostState = snackbarHostState,
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
     ) { paddingValues ->
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         StateScreen(

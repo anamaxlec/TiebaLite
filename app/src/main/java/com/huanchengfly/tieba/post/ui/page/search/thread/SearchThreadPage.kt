@@ -1,20 +1,30 @@
 package com.huanchengfly.tieba.post.ui.page.search.thread
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.arch.collectCommonUiEventWithLifecycle
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
@@ -66,10 +76,19 @@ fun SearchThreadPage(
                 if (uiState.hasMore && !uiState.isLoadingMore) viewModel.onLoadMore()
             }
 
+            val data = uiState.data
+            val paddedContentPadding = PaddingValues(
+                start = contentPadding.calculateLeftPadding(LayoutDirection.Ltr) + M3ESpacing.ScreenHorizontal,
+                end = contentPadding.calculateRightPadding(LayoutDirection.Ltr) + M3ESpacing.ScreenHorizontal,
+                top = contentPadding.calculateTopPadding() + M3ESpacing.Sm,
+                bottom = contentPadding.calculateBottomPadding() + M3ESpacing.Xxl,
+            )
+
             SwipeUpLazyLoadColumn(
                 modifier = modifier.fillMaxSize(),
                 state = listState,
-                contentPadding = contentPadding,
+                contentPadding = paddedContentPadding,
+                verticalArrangement = Arrangement.spacedBy(M3ESpacing.GroupItemGap),
                 isLoading = isLoadingMore,
                 onLoad = onLazyLoad,
                 onLazyLoad = onLazyLoad.takeIf { uiState.hasMore },
@@ -77,24 +96,32 @@ fun SearchThreadPage(
                     LoadMoreIndicator(noMore = !uiState.hasMore, onThreshold = it)
                 }
             ) {
-                itemsIndexed(uiState.data, key = { _, it -> it.lazyListKey }) { index, item ->
-                    if (index > 0) {
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                itemsIndexed(data, key = { _, it -> it.lazyListKey }) { index, item ->
+                    val position = M3EGroupPosition.of(index = index, count = data.size)
+                    Box(
+                        modifier = Modifier
+                            .animateItem()
+                            .fillMaxWidth()
+                            .background(
+                                color = MaterialTheme.colorScheme.m3eCardContainer,
+                                shape = m3eGroupedShape(position, outerRadius = M3ERadius.Card, innerRadius = M3ERadius.GroupInner),
+                            )
+                    ) {
+                        SearchThreadItem(
+                            item = item,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                onNavigateThread(Destination.Thread(threadId = it.tid))
+                            },
+                            onValidUserClick = {
+                                val transitionKey = item.lazyListKey.toString()
+                                onNavigateUser(Destination.UserProfile(user = item.author, transitionKey))
+                            },
+                            onForumClick = { (forumName, forumAvatar), transitionKey ->
+                                onNavigateForum(Destination.Forum(forumName, forumAvatar, transitionKey))
+                            }
+                        )
                     }
-
-                    SearchThreadItem(
-                        item = item,
-                        onClick = {
-                            onNavigateThread(Destination.Thread(threadId = it.tid))
-                        },
-                        onValidUserClick = {
-                            val transitionKey = item.lazyListKey.toString()
-                            onNavigateUser(Destination.UserProfile(user = item.author, transitionKey))
-                        },
-                        onForumClick = { (forumName, forumAvatar), transitionKey ->
-                            onNavigateForum(Destination.Forum(forumName, forumAvatar, transitionKey))
-                        }
-                    )
                 }
             }
         }

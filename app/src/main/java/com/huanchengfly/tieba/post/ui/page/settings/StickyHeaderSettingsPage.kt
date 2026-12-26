@@ -22,8 +22,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -43,7 +46,14 @@ import com.google.accompanist.placeholder.PlaceholderHighlight
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.data.model.settings.Settings
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedSection
+import com.huanchengfly.tieba.post.core.designsystem.component.M3ESegmentedItem
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.designsystem.util.isTranslucent
+import com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar
 import com.huanchengfly.tieba.post.ui.models.LikeZero
 import com.huanchengfly.tieba.post.core.data.model.settings.HabitSettings
 import com.huanchengfly.tieba.post.ui.page.settings.theme.UserPostCardWidget
@@ -51,13 +61,10 @@ import com.huanchengfly.tieba.post.ui.page.subposts.PostLikeButton
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadHeader
 import com.huanchengfly.tieba.post.ui.page.thread.Type
 import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarPlaceholder
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.CenterAlignedTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.fade
 import com.huanchengfly.tieba.post.ui.widgets.compose.placeholder
-import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedPreference
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -78,12 +85,12 @@ fun StickyHeaderSettingsPage(habitSettings: Settings<HabitSettings>, onBack: () 
 
     MyScaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                titleRes = R.string.title_settings_sticky_header,
-                navigationIcon = { BackNavigationIcon(onBackPressed = onBack) }
+            M3ETopAppBar(
+                title = stringResource(R.string.title_settings_sticky_header),
+                onBack = onBack,
             )
         },
-        backgroundColor = MaterialTheme.colorScheme.background,
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
     ) { contentPadding ->
         Box(
             modifier = Modifier.fillMaxSize().padding(contentPadding),
@@ -118,29 +125,35 @@ fun StickyHeaderSettingsPage(habitSettings: Settings<HabitSettings>, onBack: () 
 
             Column(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .background(color = MaterialTheme.colorScheme.background)
-                    .padding(top = 64.dp, bottom = 8.dp),
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Md),
+                verticalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
             ) {
                 Text(
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = M3ESpacing.Xs, vertical = M3ESpacing.Xs),
                     text = stringResource(R.string.tip_sticky_header),
-                    style = MaterialTheme.typography.bodyLarge
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
                 )
 
-                RadioPreference(
-                    title = R.string.settings_sticky_header_on,
-                    summary = R.string.summary_sticky_header_on,
-                    selected = selected,
-                    onClick = { onSelectChanged(true) }
-                )
+                M3EGroupedSection {
+                    RadioPreference(
+                        title = R.string.settings_sticky_header_on,
+                        summary = R.string.summary_sticky_header_on,
+                        selected = selected,
+                        onClick = { onSelectChanged(true) },
+                        position = M3EGroupPosition.Top,
+                    )
 
-                RadioPreference(
-                    title = R.string.settings_sticky_header_off,
-                    summary = R.string.summary_sticky_header_off,
-                    selected = !selected,
-                    onClick = { onSelectChanged(false) }
-                )
+                    RadioPreference(
+                        title = R.string.settings_sticky_header_off,
+                        summary = R.string.summary_sticky_header_off,
+                        selected = !selected,
+                        onClick = { onSelectChanged(false) },
+                        position = M3EGroupPosition.Bottom,
+                    )
+                }
             }
         }
 
@@ -166,29 +179,44 @@ fun StickyHeaderSettingsPage(habitSettings: Settings<HabitSettings>, onBack: () 
 private fun RadioPreference(
     selected: Boolean,
     @StringRes title: Int,
+    position: M3EGroupPosition = M3EGroupPosition.Single,
     modifier: Modifier = Modifier,
     @StringRes summary: Int? = null,
     onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    SegmentedPreference(
+    M3ESegmentedItem(
+        position = position,
         modifier = modifier,
-        title = {
-            Text(text = stringResource(id = title))
+        headlineContent = {
+            Text(
+                text = stringResource(id = title),
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            )
         },
-        summary = summary?.let {
+        supportingContent = summary?.let {
             { Text(text = stringResource(id = it)) }
         },
-        leadingIcon = {
+        leadingContent = {
             RadioButton(
                 selected = selected,
                 onClick = null,
                 interactionSource = interactionSource,
             )
         },
-        colors = ListItemDefaults.colors(),
-        interactionSource = interactionSource,
+        trailingContent = if (selected) {
+            {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+        } else {
+            null
+        },
         onClick = onClick,
+        interactionSource = interactionSource,
     )
 }
 
@@ -215,9 +243,9 @@ private fun ThreadColumnWithStickyHeader(
 
     Surface(
         modifier = modifier,
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.background,
-        contentColor = MaterialTheme.colorScheme.onBackground,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.m3eCardContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         shadowElevation = 1.dp,
     ) {
         LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {

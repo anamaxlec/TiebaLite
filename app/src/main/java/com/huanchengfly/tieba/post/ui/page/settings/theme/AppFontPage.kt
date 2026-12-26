@@ -1,14 +1,24 @@
 package com.huanchengfly.tieba.post.ui.page.settings.theme
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
@@ -32,15 +42,19 @@ import androidx.compose.ui.util.fastRoundToInt
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.ui.FloatProducer
-import com.huanchengfly.tieba.post.core.ui.component.NegativeButton
-import com.huanchengfly.tieba.post.core.ui.component.PositiveButton
+import com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar
+import com.huanchengfly.tieba.post.core.ui.component.m3eScreenContentPadding
 import com.huanchengfly.tieba.post.core.ui.util.findActivity
 import com.huanchengfly.tieba.post.core.ui.util.isListDetail
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import androidx.compose.foundation.layout.PaddingValues
 import kotlin.math.abs
 
 private const val FONT_SCALE_MIN = 0.8f
@@ -69,11 +83,9 @@ fun AppFontPage(onBack: () -> Unit, vm: AppFontViewModel = hiltViewModel()) {
     MyScaffold(
         topBar = {
             if (isListDetail()) return@MyScaffold
-            TitleCentredToolbar(
-                title =  stringResource(id = R.string.title_custom_font_size),
-                navigationIcon = {
-                    BackNavigationIcon(onBackPressed = onBack)
-                }
+            M3ETopAppBar(
+                title = stringResource(id = R.string.title_custom_font_size),
+                onBack = onBack,
             )
         },
         content = { paddingValues ->
@@ -104,46 +116,108 @@ private fun AppFontContent(
     onFontScaleChanged: (Float) -> Unit,
     isFontScaleChanged: Boolean,
     onCancel: () -> Unit = {},
-    onSave: () -> Unit  = {}
+    onSave: () -> Unit = {}
 ) {
     if (fontScale < 0f) return // Initializing
 
     val chatTextStyle = MaterialTheme.typography.bodyLarge
     val fontSize = chatTextStyle.fontSize / LocalDensity.current.fontScale * fontScale
+    val previewStyle = MaterialTheme.typography.copy(
+        bodyLarge = chatTextStyle.copy(fontSize = fontSize, lineHeight = fontSize * 1.35f)
+    )
 
-    Column(modifier.padding(18.dp)) {
-        ProvideTextStyle(chatTextStyle) {
-            ChatBubbleText(
-                modifier = Modifier.align(Alignment.End),
-                text = stringResource(id = R.string.bubble_want_change_font_size),
-                fontSize = fontSize
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            ChatBubbleText(
-                modifier = modifier.padding(end = 32.dp),
-                text = stringResource(id = R.string.bubble_change_font_size),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                fontSize = fontSize
-            )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Sm),
+        verticalArrangement = Arrangement.spacedBy(M3ESpacing.Lg),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(M3ERadius.Card),
+            color = MaterialTheme.colorScheme.m3eCardContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            Column(
+                modifier = Modifier.padding(M3ESpacing.Lg),
+                verticalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
+            ) {
+                Text(
+                    text = stringResource(id = R.string.title_custom_font_size),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                MaterialTheme(typography = previewStyle) {
+                    ProvideTextStyle(chatTextStyle) {
+                        ChatBubbleText(
+                            modifier = Modifier.align(Alignment.End),
+                            text = stringResource(id = R.string.bubble_want_change_font_size),
+                            fontSize = fontSize,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Spacer(modifier = Modifier.height(M3ESpacing.Md))
+                        ChatBubbleText(
+                            modifier = Modifier
+                                .fillMaxWidth(0.82f)
+                                .align(Alignment.Start),
+                            text = stringResource(id = R.string.bubble_change_font_size),
+                            containerColor = MaterialTheme.colorScheme.m3eFloatingContainer,
+                            fontSize = fontSize,
+                        )
+                    }
+                }
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(M3ERadius.Card),
+            color = MaterialTheme.colorScheme.m3eCardContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            Column(
+                modifier = Modifier.padding(
+                    start = M3ESpacing.Lg,
+                    end = M3ESpacing.Lg,
+                    top = M3ESpacing.Md,
+                    bottom = M3ESpacing.Xs,
+                ),
+            ) {
+                TextHintSlider(defaultProgress = { fontScale.toProgress() }) {
+                    onFontScaleChanged(it.toFontScale())
+                }
+            }
         }
 
         Spacer(modifier = Modifier.weight(1.0f))
 
-        TextHintSlider(defaultProgress = { fontScale.toProgress() }) {
-            onFontScaleChanged(it.toFontScale())
-        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = M3ESpacing.Lg),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+        ) {
+            OutlinedButton(
+                onClick = onCancel,
+                modifier = Modifier.weight(1f),
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = M3ESpacing.Xl, vertical = M3ESpacing.Md),
+            ) {
+                Text(text = stringResource(id = R.string.button_cancel), fontWeight = FontWeight.SemiBold)
+            }
 
-        Row(modifier = Modifier.padding(top = 12.dp)) {
-
-            NegativeButton(text = stringResource(id = R.string.button_cancel), onClick = onCancel)
-
-            Spacer(modifier = Modifier.weight(1.0f))
-
-            PositiveButton(
-                text = stringResource(id = R.string.button_finish),
+            Button(
+                onClick = onSave,
                 enabled = isFontScaleChanged,
-                onClick = onSave
-            )
+                modifier = Modifier.weight(1f),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(),
+                contentPadding = PaddingValues(horizontal = M3ESpacing.Xl, vertical = M3ESpacing.Md),
+            ) {
+                Text(text = stringResource(id = R.string.button_finish), fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
@@ -157,15 +231,25 @@ private fun TextHintSlider(
     var progress by remember { mutableFloatStateOf(defaultProgress()) }
     val hintText by remember { derivedStateOf { getSizeTextHint(progress) } }
 
-    Column(modifier = modifier) {
-        Text(
-            text = stringResource(id = hintText),
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            color = MaterialTheme.colorScheme.primary,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.height(12.dp))
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(id = R.string.title_custom_font_size),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(id = hintText),
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Spacer(modifier = Modifier.height(M3ESpacing.Xs))
         Slider(
             value = progress,
             onValueChange = {
@@ -188,15 +272,25 @@ private fun ChatBubbleText(
     contentColor: Color = contentColorFor(containerColor),
     fontSize: TextUnit
 ) {
-    Text(
-        text = text,
-        modifier = modifier
-            .background(color = containerColor, shape = MaterialTheme.shapes.medium)
-            .padding(8.dp),
-        color = contentColor,
-        fontSize = fontSize,
-        lineHeight = fontSize * 1.2f
-    )
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(
+            topStart = M3ERadius.Card,
+            topEnd = M3ERadius.Card,
+            bottomEnd = M3ERadius.GroupInner,
+            bottomStart = M3ERadius.Card,
+        ),
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Md),
+            color = contentColor,
+            fontSize = fontSize,
+            lineHeight = fontSize * 1.2f
+        )
+    }
 }
 
 @Preview

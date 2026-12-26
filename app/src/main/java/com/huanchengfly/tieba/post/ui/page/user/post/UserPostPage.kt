@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyListState
@@ -18,8 +19,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -34,6 +35,9 @@ import androidx.compose.ui.util.fastForEach
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
 import com.huanchengfly.tieba.post.core.ui.component.ActionItem
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowWidthCompact
 import com.huanchengfly.tieba.post.core.ui.modifier.onCase
@@ -41,16 +45,14 @@ import com.huanchengfly.tieba.post.ui.models.user.PostContent
 import com.huanchengfly.tieba.post.ui.models.user.PostListItem
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.user.post.UserPostViewModel.Companion.UserPostVmFactory
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
+import com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Card
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultBackToTopFAB
 import com.huanchengfly.tieba.post.ui.widgets.compose.ExtendedFabHeight
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
-import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
-import com.huanchengfly.tieba.post.ui.widgets.compose.cardBottomDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.defaultBottomIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 
@@ -94,19 +96,26 @@ fun UserPostList(
                 modifier = Modifier.fillMaxSize(),
                 state = lazyListState,
                 contentPadding = contentPadding,
+                verticalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
                 isLoading = uiState.isLoadingMore,
                 onLazyLoad = viewModel::onLoadMore.takeIf { uiState.hasMore },
                 bottomIndicator = defaultBottomIndicator,
             ) {
-                itemsIndexed(data, key = { _, it -> it.lazyListKey }) { i, post ->
-                    UserPostItem(
-                        modifier = Modifier.onCase(i < data.lastIndex) {
-                            cardBottomDivider(DividerDefaults.color)
-                        },
-                        post = post,
-                        onPostContentClicked = onPostContentClicked,
-                        onOriginThreadClicked = onOriginThreadClicked
-                    )
+                itemsIndexed(data, key = { _, it -> it.lazyListKey }) { _, post ->
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateItem(),
+                        shape = RoundedCornerShape(M3ERadius.Card),
+                        color = MaterialTheme.colorScheme.m3eCardContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ) {
+                        UserPostItem(
+                            post = post,
+                            onPostContentClicked = onPostContentClicked,
+                            onOriginThreadClicked = onOriginThreadClicked
+                        )
+                    }
                 }
             }
         }
@@ -132,9 +141,9 @@ fun UserPostPage(
 
     MyScaffold(
         topBar = {
-            TopAppBar(
-                titleRes = R.string.text_stat_posts,
-                navigationIcon = { BackNavigationIcon(onBackPressed = onBack) },
+            M3ETopAppBar(
+                title = stringResource(R.string.text_stat_posts),
+                onBack = onBack,
                 actions = {
                     ActionItem(
                         icon = Icons.Rounded.Refresh,

@@ -1,11 +1,17 @@
 package com.huanchengfly.tieba.post.ui.page.threadstore
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -14,23 +20,32 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.CommonUiEvent
 import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
+import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.navigation.Navigator
+import com.huanchengfly.tieba.post.core.ui.component.M3ELargeTopAppBar
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
+import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.ui.models.Author
 import com.huanchengfly.tieba.post.ui.models.ThreadStore
 import com.huanchengfly.tieba.post.ui.page.Destination.Thread
 import com.huanchengfly.tieba.post.ui.page.Destination.UserProfile
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadFrom
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadSortType
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
@@ -38,7 +53,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.SharedTransitionUserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 
 @Composable
@@ -48,13 +62,12 @@ fun ThreadStorePage(
 ) {
     MyScaffold(
         topBar = {
-            TitleCentredToolbar(
+            M3ELargeTopAppBar(
                 title = stringResource(id = R.string.title_my_collect),
-                navigationIcon = {
-                    BackNavigationIcon(onBackPressed = navigator::navigateUp)
-                },
+                onBack = navigator::navigateUp,
             )
         },
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
     ) { contentPadding ->
         val context = LocalContext.current
         val snackbarHostState = LocalSnackbarHostState.current
@@ -62,7 +75,7 @@ fun ThreadStorePage(
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
         viewModel.uiEvent.collectUiEventWithLifecycle { event ->
-            val message = when(event) {
+            val message = when (event) {
                 is ThreadStoreUiEvent -> event.toMessage(context)
 
                 is CommonUiEvent.Toast -> event.message.toString()
@@ -102,15 +115,24 @@ fun ThreadStorePage(
                 )
             }
 
+            val listContentPadding = PaddingValues(
+                start = contentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + M3ESpacing.ScreenHorizontal,
+                end = contentPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + M3ESpacing.ScreenHorizontal,
+                top = M3ESpacing.Sm,
+                bottom = M3ESpacing.Xxl,
+            )
+
             PullToRefreshBox(
                 isRefreshing = uiState.isRefreshing,
                 onRefresh = viewModel::onRefresh,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = contentPadding,
+                contentPadding = listContentPadding,
             ) {
+                val data = uiState.data
                 SwipeUpLazyLoadColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = contentPadding,
+                    contentPadding = listContentPadding,
+                    verticalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
                     isLoading = uiState.isLoadingMore,
                     onLoad = viewModel::onLoadMore,
                     onLazyLoad = viewModel::onLoadMore.takeIf { uiState.hasMore },
@@ -118,8 +140,9 @@ fun ThreadStorePage(
                         LoadMoreIndicator(noMore = !uiState.hasMore, onThreshold = it)
                     }
                 ) {
-                    items(items = uiState.data, key = { it.id }) { info ->
+                    itemsIndexed(items = data, key = { _, it -> it.id }) { _, info ->
                         StoreItem(
+                            modifier = Modifier.animateItem(),
                             info = info,
                             onUserClick = onUserClicked,
                             onClick = onThreadClicked,
@@ -149,48 +172,52 @@ private fun StoreItem(
         onClick = { onClick(info) }
     ) {
         val colorScheme = MaterialTheme.colorScheme
-        Column(
-            modifier = modifier
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Surface(
+            modifier = modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(M3ERadius.Card),
+            color = colorScheme.m3eCardContainer,
+            contentColor = colorScheme.onSurface,
         ) {
-            SharedTransitionUserHeader(
-                user = info.author,
-                extraKey = info.id,
-                desc = if (hasUpdate) {
-                    stringResource(id = R.string.tip_thread_store_update, info.postNo)
-                } else {
-                    null
-                },
-                onClick = { onUserClick(info.author, info.id.toString()) },
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(M3ESpacing.CardPadding),
+                verticalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
             ) {
-                Spacer(Modifier.weight(1.0f))
-
-                Surface (
-                    shape = MaterialTheme.shapes.extraSmall,
-                    color = colorScheme.secondaryContainer,
+                SharedTransitionUserHeader(
+                    user = info.author,
+                    extraKey = info.id,
+                    desc = if (hasUpdate) {
+                        stringResource(id = R.string.tip_thread_store_update, info.postNo)
+                    } else {
+                        null
+                    },
+                    onClick = { onUserClick(info.author, info.id.toString()) },
                 ) {
-                    Text(
+                    Spacer(Modifier.weight(1.0f))
+
+                    M3EPillTag(
                         text = stringResource(id = R.string.title_forum_name, info.forumName),
-                        modifier = Modifier.padding(vertical = 4.dp, horizontal = 12.dp),
-                        style = MaterialTheme.typography.labelSmall,
+                        containerColor = colorScheme.secondaryContainer,
                     )
                 }
-            }
 
-            Text(
-                text = info.title,
-                color = if (info.isDeleted) colorScheme.outlineVariant else colorScheme.onSurface,
-                fontSize = 15.sp,
-                textDecoration = if (info.isDeleted) TextDecoration.LineThrough else null
-            )
-
-            if (info.isDeleted) {
                 Text(
-                    text = stringResource(id = R.string.tip_thread_store_deleted),
-                    fontSize = 12.sp,
-                    color = colorScheme.outlineVariant
+                    text = info.title,
+                    color = if (info.isDeleted) colorScheme.outline else colorScheme.onSurface,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 3,
+                    textDecoration = if (info.isDeleted) TextDecoration.LineThrough else null
                 )
+
+                if (info.isDeleted) {
+                    M3EPillTag(
+                        text = stringResource(id = R.string.tip_thread_store_deleted),
+                        containerColor = colorScheme.errorContainer,
+                    )
+                }
             }
         }
     }

@@ -15,16 +15,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.data.model.settings.Settings
+import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
 import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.ui.page.Destination.Login
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceChevron
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceIconTone
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceLeadingIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedPreference
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.preference
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
@@ -47,20 +50,22 @@ fun AccountManagePage(
         titleRes = R.string.title_account_manage,
         onBack = navigator::navigateUp
     ) {
-        group(verticalPadding = 16.dp) {
+        group(title = R.string.title_account_manage, verticalPadding = 16.dp) {
             if (accounts.size > 1) {
                 listPref(
                     value = account.uid,
                     title = context.getString(R.string.title_switch_account),
                     summary = context.getString(R.string.summary_now_account, accountName),
                     leadingIcon = Icons.Outlined.AccountCircle,
+                    iconTone = PreferenceIconTone.Primary,
                     onValueChange = viewModel::switchAccount,
                     options = accounts,
                 )
             } else {
                 preference(
-                    title = accountName,
-                    icon = Icons.Outlined.AccountCircle,
+                    title = { Text(text = accountName) },
+                    icon = { PreferenceLeadingIcon(Icons.Outlined.AccountCircle, tone = PreferenceIconTone.Primary) },
+                    trailingContent = { PreferenceChevron() },
                 )
             }
 
@@ -68,15 +73,17 @@ fun AccountManagePage(
                 title = R.string.title_new_account,
                 onClick = { navigator.navigate(Login) },
                 leadingIcon = Icons.Outlined.AddCircleOutline,
+                trailingIcon = TbIcons.KeyboardArrowRight,
+                iconTone = PreferenceIconTone.Primary,
             )
 
             customPreference { shapes ->
                 val logoutDialogState = rememberDialogState()
                 SegmentedPreference(
-                    title = R.string.title_exit_account,
+                    title = { Text(text = stringResource(R.string.title_exit_account)) },
                     shapes = shapes,
                     onClick = logoutDialogState::show,
-                    leadingIcon = Icons.AutoMirrored.Outlined.Logout
+                    leadingIcon = { PreferenceLeadingIcon(Icons.AutoMirrored.Outlined.Logout, tone = PreferenceIconTone.Error) },
                 )
 
                 ConfirmDialog(
@@ -92,11 +99,12 @@ fun AccountManagePage(
             }
         }
 
-        group(title = R.string.settings_group_account_expire, titleVerticalPadding = Dp.Hairline) {
+        group(verticalPadding = 8.dp) {
             customPreference {
                 Text(
                     text = stringResource(id = R.string.tip_account_error),
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -110,6 +118,8 @@ fun AccountManagePage(
                     launchUrl(context, navigator, url)
                 },
                 leadingIcon = Icons.Outlined.SupervisedUserCircle,
+                trailingIcon = TbIcons.KeyboardArrowRight,
+                iconTone = PreferenceIconTone.Secondary,
             )
 
             preference(
@@ -117,6 +127,7 @@ fun AccountManagePage(
                 summary = R.string.summary_copy_bduss,
                 onClick = { TiebaUtil.copyText(context, account.bduss, isSensitive = true) },
                 leadingIcon = Icons.Outlined.ContentCopy,
+                iconTone = PreferenceIconTone.Secondary,
             )
 
             customPreference(key = R.string.title_my_tail) { shapes ->
@@ -124,10 +135,11 @@ fun AccountManagePage(
                 val myLittleTail by myLittleTailSettings.collectAsStateWithLifecycle(initialValue = "")
 
                 SegmentedPreference(
-                    title = stringResource(id = R.string.title_my_tail),
-                    summary = myLittleTail.ifEmpty { stringResource(R.string.tip_no_little_tail) },
+                    title = { Text(text = stringResource(id = R.string.title_my_tail)) },
+                    summary = { Text(text = myLittleTail.ifEmpty { stringResource(R.string.tip_no_little_tail) }) },
                     shapes = shapes,
-                    leadingIcon = Icons.Outlined.Edit,
+                    leadingIcon = { PreferenceLeadingIcon(Icons.Outlined.Edit, tone = PreferenceIconTone.Secondary) },
+                    trailingContent = { PreferenceChevron() },
                     onClick = dialogState::show
                 )
 

@@ -4,18 +4,20 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.EditCalendar
-import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +50,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -55,6 +58,9 @@ import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.data.model.HmTime
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EElevation
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowHeightCompact
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowWidthCompact
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialog
@@ -88,7 +94,11 @@ fun DialogScope.DialogPositiveButton(
         },
         modifier = modifier,
         enabled = enabled,
-        content = { Text(text = text, maxLines = 1) }
+        shape = CircleShape,
+        contentPadding = DialogButtonContentPadding,
+        content = {
+            Text(text = text, maxLines = 1, fontWeight = FontWeight.SemiBold)
+        }
     )
 }
 
@@ -104,9 +114,14 @@ fun DialogScope.DialogNegativeButton(
             onClick?.invoke()
         },
         modifier = modifier,
-        content = { Text(text = text, maxLines = 1) }
+        shape = CircleShape,
+        contentPadding = DialogButtonContentPadding,
+        content = { Text(text = text, maxLines = 1, fontWeight = FontWeight.Medium) }
     )
 }
+
+private val DialogButtonContentPadding: PaddingValues =
+    PaddingValues(horizontal = 20.dp, vertical = 10.dp)
 
 @Composable
 fun TimePickerDialog(
@@ -173,8 +188,10 @@ fun AlertDialog(
         onDismiss = onDismiss,
     ) {
         Surface(
-            shape = AlertDialogDefaults.shape,
-            tonalElevation = 6.dp,
+            shape = RoundedCornerShape(M3ERadius.Dialog),
+            color = MaterialTheme.colorScheme.m3eFloatingContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            tonalElevation = M3EElevation.Dialog,
             modifier = Modifier
                 .fillMaxWidth(fraction = dialogAdaptiveFraction)
                 .padding(DefaultDialogMargin),
@@ -183,12 +200,17 @@ fun AlertDialog(
                 modifier = Modifier.padding(vertical = DefaultDialogContentPadding),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                ProvideTextStyle(MaterialTheme.typography.headlineSmall, title)
+                ProvideTextStyle(
+                    MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                    title
+                )
                 Spacer(modifier = Modifier.height(DefaultDialogContentPadding))
 
                 ProvideTextStyle(MaterialTheme.typography.bodyLarge) {
                     content(this)
                 }
+
+                Spacer(modifier = Modifier.height(DefaultDialogContentPadding))
 
                 Row(
                     modifier = Modifier
@@ -378,9 +400,10 @@ fun Dialog(
             modifier = Modifier
                 .fillMaxWidth(fraction = dialogAdaptiveFraction)
                 .padding(DefaultDialogMargin),
-            shape = AlertDialogDefaults.shape,
-            color = MaterialTheme.colorScheme.background,
-            tonalElevation = 6.dp
+            shape = RoundedCornerShape(M3ERadius.Dialog),
+            color = MaterialTheme.colorScheme.m3eFloatingContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            tonalElevation = M3EElevation.Dialog
         ) {
             ConstraintLayout(
                 modifier = Modifier

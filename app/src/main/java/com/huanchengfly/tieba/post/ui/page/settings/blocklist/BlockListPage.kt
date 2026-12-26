@@ -6,17 +6,21 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -31,17 +35,13 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ListItemElevation
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Tab
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.animateFloatingActionButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
@@ -55,15 +55,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
@@ -71,17 +69,21 @@ import com.huanchengfly.tieba.post.arch.isScrolling
 import com.huanchengfly.tieba.post.core.database.model.BlockKeyword
 import com.huanchengfly.tieba.post.core.database.model.BlockUser
 import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.ui.animation.FadedVisibility
 import com.huanchengfly.tieba.post.core.ui.component.DeleteIconButton
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedButtonGroup
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption
+import com.huanchengfly.tieba.post.core.ui.component.M3EMediumTopAppBar
 import com.huanchengfly.tieba.post.core.ui.component.PlainTooltipBox
 import com.huanchengfly.tieba.post.core.ui.util.isListDetail
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.CenterAlignedTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultToggleFloatingActionButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.ExtendedFabHeight
-import com.huanchengfly.tieba.post.ui.widgets.compose.FancyAnimatedIndicatorWithModifier
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedListItemColors
@@ -293,9 +295,12 @@ private fun <T> BlockListScaffold(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val pagerState = rememberPagerState { pages.size }
 
-    val listItemColors = SegmentedListItemColors
-    val listItemElevation = ListItemElevation(Dp.Hairline, Dp.Hairline)
-    val listContentPadding = PaddingValues(start = 8.dp, top = 16.dp, end = 8.dp, bottom = 48.dp + ExtendedFabHeight)
+    val listContentPadding = PaddingValues(
+        start = M3ESpacing.ScreenHorizontal,
+        top = M3ESpacing.Sm,
+        end = M3ESpacing.ScreenHorizontal,
+        bottom = 48.dp + ExtendedFabHeight,
+    )
 
     val selectedItems = remember { mutableStateSetOf<T>() }
     var selectMode by remember { mutableStateOf(false) }
@@ -307,41 +312,31 @@ private fun <T> BlockListScaffold(
     MyScaffold(
         topBar = {
             if (isListDetail()) return@MyScaffold
-            CenterAlignedTopAppBar(
-                titleRes = title,
-                navigationIcon = {
-                    BackNavigationIcon(onBackPressed = onBack)
-                },
-                actions = {
-                    FadedVisibility(visible = selectMode || isUpdating()) {
-                        DeleteIconButton(deleting = isUpdating(), enabled = selectedItems.isNotEmpty()) {
-                            selectMode = false
-                            onSelectItems(selectedItems.toList())
-                            selectedItems.clear()
+            Column {
+                M3EMediumTopAppBar(
+                    title = stringResource(title),
+                    onBack = onBack,
+                    actions = {
+                        FadedVisibility(visible = selectMode || isUpdating()) {
+                            DeleteIconButton(deleting = isUpdating(), enabled = selectedItems.isNotEmpty()) {
+                                selectMode = false
+                                onSelectItems(selectedItems.toList())
+                                selectedItems.clear()
+                            }
                         }
-                    }
-                },
-                scrollBehavior = scrollBehavior
-            ) {
-                if (pagerState.pageCount <= 1) return@CenterAlignedTopAppBar
-                AnimatedVisibility(visible = !selectMode) {
-                    PrimaryTabRow(
-                        selectedTabIndex = pagerState.currentPage,
-                        indicator = {
-                            FancyAnimatedIndicatorWithModifier(pagerState.currentPage)
-                        },
-                        containerColor = Color.Transparent,
-                    ) {
-                        pages.fastForEachIndexed { i, page ->
-                            Tab(
-                                selected = pagerState.currentPage == i,
-                                onClick = {
-                                    coroutineScope.launch { pagerState.animateScrollToPage(i) }
-                                },
-                                text = { Text(text = stringResource(id = page.title)) },
-                                unselectedContentColor = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                    },
+                    scrollBehavior = scrollBehavior,
+                )
+                if (pagerState.pageCount > 1) {
+                    AnimatedVisibility(visible = !selectMode) {
+                        M3EConnectedButtonGroup(
+                            options = pages.map { M3EConnectedOption(value = it, label = stringResource(id = it.title)) },
+                            selectedValue = pages[pagerState.currentPage],
+                            onSelect = { page ->
+                                coroutineScope.launch { pagerState.animateScrollToPage(pages.indexOf(page)) }
+                            },
+                            modifier = Modifier.padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Xs),
+                        )
                     }
                 }
             }
@@ -371,39 +366,59 @@ private fun <T> BlockListScaffold(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = contentPadding + listContentPadding,
-                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                    verticalArrangement = Arrangement.spacedBy(M3ESpacing.GroupItemGap),
                 ) {
                     itemsIndexed(items, key = itemKeyProvider) { i, item ->
                         val interactionSource = remember { MutableInteractionSource() }
                         val selected = selectedItems.contains(item)
-                        SegmentedListItem(
-                            selected = selected,
-                            onClick = {
-                                if (selectMode) {
-                                    if (selected) selectedItems -= item else selectedItems += item
-                                }
-                            },
-                            shapes = ListItemDefaults.segmentedShapes(i, count = items.size),
+                        val position = M3EGroupPosition.of(index = i, count = items.size)
+                        val containerColor = if (selected) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.m3eGroupedItemContainer
+                        }
+                        Surface(
                             modifier = Modifier
-                                .minimumInteractiveComponentSize()
+                                .fillMaxWidth()
                                 .animateItem(fadeInSpec = null, fadeOutSpec = null),
-                            trailingContent = {
+                            shape = m3eGroupedShape(position),
+                            color = containerColor,
+                            contentColor = if (selected) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 56.dp)
+                                    .combinedClickable(
+                                        interactionSource = interactionSource,
+                                        indication = ripple(),
+                                        onClick = {
+                                            if (selectMode) {
+                                                if (selected) selectedItems -= item else selectedItems += item
+                                            }
+                                        },
+                                        onLongClick = {
+                                            if (!isUpdating() && !selectMode) {
+                                                selectedItems += item
+                                                selectMode = true
+                                            }
+                                        },
+                                    )
+                                    .padding(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Md),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    itemContent(item)
+                                }
                                 if (selectMode) {
                                     Checkbox(selected, onCheckedChange = null, interactionSource = interactionSource)
                                 }
-                            },
-                            verticalAlignment = Alignment.CenterVertically,
-                            onLongClick = {
-                                if (!isUpdating() && !selectMode) {
-                                    selectedItems += item
-                                    selectMode = true
-                                }
-                            },
-                            colors = listItemColors,
-                            elevation = listItemElevation,
-                            interactionSource = interactionSource,
-                            content = { itemContent(item) },
-                        )
+                            }
+                        }
                     }
                 }
             }

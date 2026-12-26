@@ -11,6 +11,7 @@ import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,9 +25,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.components.TiebaWebView.Companion.dumpWebViewVersion
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceChevron
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceIconTone
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceLeadingIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceLeadingIconContainer
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedPreference
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.preference
 import com.huanchengfly.tieba.post.utils.ImageCacheUtil
@@ -60,8 +66,14 @@ fun MoreSettingsPage(
                     }
                 },
                 icon = {
-                    Icon(ImageVector.vectorResource(id = R.drawable.ic_chrome), contentDescription = null)
+                    PreferenceLeadingIconContainer(
+                        containerColor = PreferenceIconTone.Primary.containerColor(),
+                        contentColor = PreferenceIconTone.Primary.contentColor(),
+                    ) {
+                        Icon(ImageVector.vectorResource(id = R.drawable.ic_chrome), contentDescription = null, modifier = Modifier.size(22.dp))
+                    }
                 },
+                trailingContent = { PreferenceChevron() },
             )
 
             preference(
@@ -99,10 +111,10 @@ private fun ImageCachePreference(modifier: Modifier = Modifier, shapes: ListItem
 
     SegmentedPreference(
         modifier = modifier,
-        title = stringResource(id = R.string.title_clear_picture_cache),
+        title = { Text(text = stringResource(id = R.string.title_clear_picture_cache)) },
         shapes = shapes,
-        leadingIcon = Icons.Rounded.DeleteForever,
-        summary = cacheSize ?: stringResource(id = R.string.text_loading),
+        leadingIcon = { PreferenceLeadingIcon(imageVector = Icons.Rounded.DeleteForever, tone = PreferenceIconTone.Error) },
+        summary = { Text(text = cacheSize ?: stringResource(id = R.string.text_loading)) },
         onClick = {
             coroutineScope.launch {
                 snackbarHostState.showSnackbar(

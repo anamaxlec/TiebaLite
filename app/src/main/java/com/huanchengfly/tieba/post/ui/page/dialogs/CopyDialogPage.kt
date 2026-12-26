@@ -20,7 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CopyAll
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.Surface
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -48,7 +48,9 @@ import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
 import com.huanchengfly.tieba.post.core.ui.component.PlainTooltipBox
 import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
+import com.huanchengfly.tieba.post.core.ui.component.M3EMediumTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.ExtendedFabHeight
 import com.huanchengfly.tieba.post.ui.widgets.compose.ToolbarToFabGap
 import com.huanchengfly.tieba.post.utils.TiebaUtil
@@ -66,23 +68,13 @@ fun CopyTextDialogPage(
     )
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.m3ePageCanvas,
         topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(text = stringResource(id = R.string.menu_copy))
-                        Text(
-                            text = stringResource(id = R.string.tip_copy_text),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                },
-                navigationIcon = {
-                    BackNavigationIcon(onBackPressed = onBack)
-                },
-                scrollBehavior = scrollBehavior
+            M3EMediumTopAppBar(
+                title = stringResource(id = R.string.menu_copy),
+                subtitle = stringResource(id = R.string.tip_copy_text),
+                onBack = onBack,
+                scrollBehavior = scrollBehavior,
             )
         },
         bottomBar = {
@@ -149,18 +141,28 @@ fun CopyTextDialogPage(
                 }
             }
 
-            SelectionContainer(
+            Surface(
                 modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
                     .nestedScroll(connection = scrollBehavior.nestedScrollConnection)
-                    .nestedScroll(connection = toolbarScrollBehavior)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp)
+                    .nestedScroll(connection = toolbarScrollBehavior),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.m3eCardContainer,
+                contentColor = MaterialTheme.colorScheme.onSurface,
             ) {
-                Text(
-                    text = text,
-                    modifier = Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.bodyLarge
-                )
+                SelectionContainer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        text = text,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
             }
         }
     }

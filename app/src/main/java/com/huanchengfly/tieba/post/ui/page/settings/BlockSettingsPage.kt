@@ -9,14 +9,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SaveAlt
+import androidx.compose.material.icons.rounded.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.HideSource
@@ -24,15 +28,11 @@ import androidx.compose.material.icons.outlined.NoAccounts
 import androidx.compose.material.icons.outlined.VideocamOff
 import androidx.compose.material.icons.sharp.Restore
 import androidx.compose.material.icons.sharp.SaveAs
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ButtonShapes
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ShapeDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,7 +47,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
@@ -58,15 +61,23 @@ import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
 import com.huanchengfly.tieba.post.core.data.model.settings.BlockBackupMetadata
 import com.huanchengfly.tieba.post.core.data.model.settings.BlockSettings
 import com.huanchengfly.tieba.post.core.data.model.settings.Settings
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedCard
+import com.huanchengfly.tieba.post.core.designsystem.component.M3ESegmentedItem
 import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
+import com.huanchengfly.tieba.post.core.ui.component.M3ELoadingIndicator
 import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
 import com.huanchengfly.tieba.post.ui.widgets.compose.AlertDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.StrongBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeToDismissSnackbarHost
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialogProperties
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.DirectionState
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceIconTone
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.preference
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSnackbarHostState
@@ -114,14 +125,16 @@ fun BlockSettingsPage(
             toggleablePreference(
                 property = BlockSettings::hideBlocked,
                 title = R.string.settings_hide_blocked_content,
-                leadingIcon = Icons.Outlined.HideSource
+                leadingIcon = Icons.Outlined.HideSource,
+                iconTone = PreferenceIconTone.Secondary,
             )
 
             toggleablePreference(
                 property = BlockSettings::blockVideo,
                 title = R.string.settings_block_video,
                 summary = R.string.settings_block_video_summary,
-                leadingIcon = Icons.Outlined.VideocamOff
+                leadingIcon = Icons.Outlined.VideocamOff,
+                iconTone = PreferenceIconTone.Secondary,
             )
         }
 
@@ -129,6 +142,7 @@ fun BlockSettingsPage(
             preference(
                 title = R.string.settings_block_forum,
                 leadingIcon = Icons.Outlined.Forum,
+                iconTone = PreferenceIconTone.Primary,
                 trailingIcon = TbIcons.KeyboardArrowRight,
                 onClick = onNavigateForumBlock,
             )
@@ -136,6 +150,7 @@ fun BlockSettingsPage(
             preference(
                 title = R.string.settings_block_user,
                 leadingIcon = Icons.Outlined.NoAccounts,
+                iconTone = PreferenceIconTone.Primary,
                 trailingIcon = TbIcons.KeyboardArrowRight,
                 onClick = onNavigateUserBlock
             )
@@ -143,13 +158,14 @@ fun BlockSettingsPage(
             preference(
                 title = R.string.settings_block_keyword,
                 leadingIcon = Icons.Outlined.Block,
+                iconTone = PreferenceIconTone.Primary,
                 trailingIcon = TbIcons.KeyboardArrowRight,
                 onClick = onNavigateKeywordBlock,
             )
 
             customPreference {
                 BlockRuleBackupPreference(
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.animateItem(),
                     onBackup = viewModel::onBackup,
                     onRestore = { uri ->
                         viewModel.onRestoreFilePicked(uri)
@@ -200,50 +216,76 @@ private fun BlockRuleBackupPreference(
         if (uri != null) onRestore(uri)
     }
 
-    val options = listOf(
-        R.string.button_backup to Icons.Sharp.SaveAs,
-        R.string.button_restore to Icons.Sharp.Restore,
-    )
+    val colorScheme = MaterialTheme.colorScheme
 
-    val shapes = remember {
-        val shape = ShapeDefaults.ExtraSmall
-        val overrideCorner = ShapeDefaults.Large.bottomStart
-        listOf(
-            ButtonShapes(shape = shape.copy(bottomStart = overrideCorner), pressedShape = shape),
-            ButtonShapes(shape = shape.copy(bottomEnd = overrideCorner), pressedShape = shape)
-        )
-    }
-
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    M3EGroupedCard(
+        position = M3EGroupPosition.Single,
+        modifier = modifier,
+        containerColor = colorScheme.m3eGroupedItemContainer,
+        contentPadding = PaddingValues(M3ESpacing.Md),
     ) {
-        options.fastForEachIndexed { index, (label, icon) ->
-            Button(
-                onClick = {
-                    when (label) {
-                        R.string.button_backup -> Date().let { date ->
-                            saveTimestamp = date.time
-                            val name = BlockRuleBackupUtil.getBackupFileName(date)
-                            saveLauncher.launch(name)
-                        }
-
-                        R.string.button_restore -> restoreLauncher.launch(arrayOf("*/*"))
-                    }
-                },
-                modifier = Modifier.weight(1.0f),
-                shapes = shapes[index],
-                contentPadding = ButtonDefaults.MediumContentPadding,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+        ) {
+            M3EBackupActionButton(
+                modifier = Modifier.weight(1f),
+                text = stringResource(R.string.button_backup),
+                icon = Icons.Rounded.SaveAlt,
+                containerColor = colorScheme.secondaryContainer,
+                contentColor = colorScheme.onSecondaryContainer,
             ) {
-                Icon(icon, contentDescription = null)
-
-                Spacer(modifier = Modifier.width(16.dp))
-
-                Text(
-                    text = stringResource(label),
-                    style = MaterialTheme.typography.titleMedium
-                )
+                Date().let { date ->
+                    saveTimestamp = date.time
+                    val name = BlockRuleBackupUtil.getBackupFileName(date)
+                    saveLauncher.launch(name)
+                }
             }
+
+            M3EBackupActionButton(
+                modifier = Modifier.weight(1f),
+                text = stringResource(R.string.button_restore),
+                icon = Icons.Rounded.SettingsBackupRestore,
+                containerColor = colorScheme.tertiaryContainer,
+                contentColor = colorScheme.onTertiaryContainer,
+            ) {
+                restoreLauncher.launch(arrayOf("*/*"))
+            }
+        }
+    }
+}
+
+@Composable
+private fun M3EBackupActionButton(
+    text: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(modifier = Modifier.width(M3ESpacing.Sm))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -258,7 +300,10 @@ private fun BlockRuleList(
     rules: List<SelectableRule>,
 ) {
     Column(
-        modifier = modifier.padding(start = 4.dp, end = 20.dp)
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = M3ESpacing.Sm),
+        verticalArrangement = Arrangement.spacedBy(M3ESpacing.Xs),
     ) {
         val timestamp = remember(metadata.timestamp) {
             val backupDate = Date(metadata.timestamp)
@@ -267,27 +312,31 @@ private fun BlockRuleList(
 
         Text(
             text = stringResource(R.string.dialog_content_rule_restore_to, timestamp),
-            modifier = Modifier.padding(horizontal = 12.dp)
+            modifier = Modifier.padding(horizontal = M3ESpacing.Xs, vertical = M3ESpacing.Xs),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        rules.fastForEach { (title, ruleCount, checkedState) ->
-            if (ruleCount > 0) {
-                val (checked, setChecked) = checkedState
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+        val visibleRules = rules.filter { (_, ruleCount, _) -> ruleCount > 0 }
+        visibleRules.fastForEachIndexed { index, (title, ruleCount, checkedState) ->
+            val (checked, setChecked) = checkedState
+            val position = M3EGroupPosition.of(index = index, count = visibleRules.size)
+            M3ESegmentedItem(
+                position = position,
+                headlineContent = { Text(text = stringResource(title)) },
+                trailingContent = {
+                    Text(
+                        text = stringResource(R.string.summary_rules_count, ruleCount),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                leadingContent = {
                     Checkbox(checked = checked, onCheckedChange = setChecked)
-
-                    Text(text = stringResource(title), modifier = Modifier.weight(1.0f))
-
-                    Text(text = stringResource(R.string.summary_rules_count, ruleCount))
-                }
-            }
+                },
+                onClick = { setChecked(!checked) },
+            )
         }
-
-        Spacer(modifier = Modifier.height(8.dp))
     }
 }
 
@@ -336,13 +385,12 @@ private fun BlockRuleRestoreDialog(
                         val enabled by remember {
                             computedStateOf { restoreForum.value || restoreKeyword.value || restoreUser.value }
                         }
-                        Button(
-                            onClick = {
-                                onRestoreClicked(restoreForum.value, restoreKeyword.value, restoreUser.value)
-                            },
+                        DialogPositiveButton(
+                            text = stringResource(R.string.button_sure),
                             enabled = enabled,
-                            content = { Text(text = stringResource(R.string.button_sure)) }
-                        )
+                        ) {
+                            onRestoreClicked(restoreForum.value, restoreKeyword.value, restoreUser.value)
+                        }
                     }
                 }
             }
@@ -355,13 +403,16 @@ private fun BlockRuleRestoreDialog(
             )
         } else if (uiState.loading) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = M3ESpacing.Lg),
+                horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Lg),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LoadingIndicator(modifier = Modifier.padding(start = 32.dp))
+                M3ELoadingIndicator()
                 Text(
-                    text = stringResource(if (metadata == null) R.string.title_loading_data else R.string.dialog_content_wait)
+                    text = stringResource(if (metadata == null) R.string.title_loading_data else R.string.dialog_content_wait),
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
         } else if (metadata != null)  {

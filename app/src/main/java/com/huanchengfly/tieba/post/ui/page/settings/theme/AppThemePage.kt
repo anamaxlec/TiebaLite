@@ -52,12 +52,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -101,6 +104,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -120,15 +124,21 @@ import com.huanchengfly.tieba.post.activities.TranslucentThemeActivity
 import com.huanchengfly.tieba.post.core.data.model.settings.Theme
 import com.huanchengfly.tieba.post.core.database.model.Account
 import com.huanchengfly.tieba.post.core.designsystem.component.NavigationDrawerItem
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaBlue
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.designsystem.theme.colorscheme.BlueColorScheme
 import com.huanchengfly.tieba.post.core.designsystem.theme.colorscheme.GreenColorScheme
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
 import com.huanchengfly.tieba.post.core.designsystem.util.isDarkScheme
 import com.huanchengfly.tieba.post.core.designsystem.util.isTranslucent
 import com.huanchengfly.tieba.post.core.ui.animation.FadedVisibility
 import com.huanchengfly.tieba.post.core.ui.component.ActionItem
 import com.huanchengfly.tieba.post.core.ui.component.ChipText
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedButtonGroup
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption
+import com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowHeightCompact
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowWidthCompact
 import com.huanchengfly.tieba.post.core.ui.modifier.animateBackground
@@ -145,14 +155,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
-import com.huanchengfly.tieba.post.ui.widgets.compose.FilledTonalBackNavigation
-import com.huanchengfly.tieba.post.ui.widgets.compose.FloatingTab
-import com.huanchengfly.tieba.post.ui.widgets.compose.FloatingTabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.RoundedSlider
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.StrongBox
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialogProperties
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.ColorPickerDialog
@@ -163,8 +169,9 @@ import com.huanchengfly.tieba.post.utils.StringUtil
 import kotlinx.coroutines.launch
 import java.io.File
 
-private val ThemePanelShape = RoundedCornerShape(16.dp)
+private val ThemePanelShape = RoundedCornerShape(24.dp)
 private val ThemeItemMargin = 12.dp
+
 
 private enum class ThemePage(val nameRes: Int) {
     Featured(nameRes = R.string.theme_tab_featured),
@@ -206,8 +213,15 @@ private fun AppThemeSaveDialog(
 
                     DialogNegativeButton(text = stringResource(R.string.button_cancel))
 
-                    Button(onClick = onSaveClicked) {
-                        Text(text = stringResource(R.string.button_save_profile), maxLines = 1)
+                    Button(
+                        onClick = onSaveClicked,
+                        shape = CircleShape,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.button_save_profile),
+                            maxLines = 1,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
             }
@@ -278,28 +292,51 @@ fun AppThemePage(
         }
     }
 
+    val initialized by remember { computedStateOf { uiState.builtInThemes.isNotEmpty() } }
+
     MyScaffold(
         topBar = {
-            TitleCentredToolbar(
-                modifier = Modifier.padding(horizontal = 8.dp),
-                title = stringResource(id = R.string.title_theme),
-                navigationIcon = { FilledTonalBackNavigation(onBackPressed = onBack) },
-                actions = {
-                    val themeChanged by when (pagerState.currentTheme) {
-                        ThemePage.Featured -> viewModel.isBuiltInThemeChanged.collectAsStateWithLifecycle()
-                        ThemePage.Custom -> viewModel.isCustomThemeChanged.collectAsStateWithLifecycle()
-                    }
+            Column {
+                M3ETopAppBar(
+                    title = stringResource(id = R.string.title_theme),
+                    onBack = onBack,
+                    actions = {
+                        val themeChanged by when (pagerState.currentTheme) {
+                            ThemePage.Featured -> viewModel.isBuiltInThemeChanged.collectAsStateWithLifecycle()
+                            ThemePage.Custom -> viewModel.isCustomThemeChanged.collectAsStateWithLifecycle()
+                        }
 
-                    FadedVisibility(visible = themeChanged) {
-                        ActionItem(
-                            icon = Icons.Rounded.Save,
-                            contentDescription = R.string.button_save_profile,
-                            onClick = onSaveThemeClicked
-                        )
-                    }
-                    BackHandler(enabled = themeChanged, onBack = saveThemeDialogState::show)
+                        FadedVisibility(visible = themeChanged) {
+                            ActionItem(
+                                icon = Icons.Rounded.Save,
+                                contentDescription = R.string.button_save_profile,
+                                onClick = onSaveThemeClicked
+                            )
+                        }
+                        BackHandler(enabled = themeChanged, onBack = saveThemeDialogState::show)
+                    },
+                )
+
+                AnimatedVisibility(
+                    visible = initialized,
+                    enter = fadeIn() + slideInVertically { it },
+                ) {
+                    M3EConnectedButtonGroup(
+                        options = ThemePage.entries.map { page ->
+                            M3EConnectedOption(
+                                value = page,
+                                label = stringResource(id = page.nameRes),
+                                icon = if (page == ThemePage.Featured) Icons.Rounded.Favorite else Icons.Rounded.Palette,
+                            )
+                        },
+                        selectedValue = pagerState.currentTheme,
+                        onSelect = { page ->
+                            coroutineScope.launch { pagerState.animateScrollToPage(page = page.ordinal) }
+                        },
+                        modifier = Modifier.padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Xs),
+                    )
                 }
-            )
+            }
         },
         bottomBar = { // Use Transparent navigation bar here
             Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
@@ -309,12 +346,11 @@ fun AppThemePage(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(contentPadding)
-                .padding(16.dp),
+                .padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Sm),
             verticalArrangement = Arrangement.spacedBy(ThemeItemMargin),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             val defaultTheme = remember { BuiltInTheme(Theme.BLUE, BlueColorScheme) }
-            val initialized by remember { computedStateOf { uiState.builtInThemes.isNotEmpty() } }
             var isDarkMode by remember { mutableStateOf(currentScheme.isDarkScheme) }
 
             Box(
@@ -385,23 +421,6 @@ fun AppThemePage(
                 }
             }
 
-            FloatingTabRow {
-                ThemePage.entries.forEachIndexed { i, page ->
-                    FloatingTab(
-                        selected = pagerState.currentPage == i,
-                        onClick = {
-                            coroutineScope.launch { pagerState.animateScrollToPage(page = i) }
-                        },
-                        icon = {
-                            val icon = if (page == ThemePage.Featured) Icons.Rounded.Favorite else Icons.Rounded.Palette
-                            AnimatedVisibility(visible = pagerState.currentPage == i) {
-                                Icon(imageVector = icon, contentDescription = null)
-                            }
-                        },
-                        content = { Text(text = stringResource(id = page.nameRes)) }
-                    )
-                }
-            }
         }
     }
 }
@@ -504,7 +523,11 @@ private fun SlidersWidgetRow(
             checked = isDarkMode(),
             onCheckedChange = { onDarkModeChanged() },
             thumbContent = {
-                if (isDarkMode()) Icon(Icons.Filled.DarkMode, contentDescription = null)
+                Icon(
+                    imageVector = if (isDarkMode()) Icons.Rounded.Check else Icons.Rounded.Close,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
             }
         )
 
@@ -540,7 +563,7 @@ fun UserPostCardWidget(modifier: Modifier = Modifier, account: Account?, postTex
     CompositionLocalProvider(LocalContentColor provides colorScheme.onSurface) {
         Column(
             modifier = modifier
-                .animateBackground(color = colorScheme.surface, shape = MaterialTheme.shapes.small)
+                .animateBackground(color = colorScheme.m3eCardContainer, shape = MaterialTheme.shapes.large)
                 .padding(all = ThemeItemMargin)
                 .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessLow))
         ) {
@@ -578,7 +601,7 @@ private fun CompactNavigationDrawer(modifier: Modifier = Modifier) {
 
     Column(
         modifier = modifier
-            .animateBackground(color = MaterialTheme.colorScheme.surface, shape = ThemePanelShape)
+            .animateBackground(color = MaterialTheme.colorScheme.m3eCardContainer, shape = ThemePanelShape)
             .padding(16.dp)
     ) {
         navItems.fastForEachIndexed { index, navigationItem ->
@@ -646,7 +669,7 @@ private fun ThemedWidgetPanel(
         modifier = modifier
             .onCase(condition = !isTranslucentTheme) {
                 animateBackground(
-                    color = colorScheme.surfaceColorAtElevation(4.dp),
+                    color = colorScheme.surfaceContainerHigh,
                     shape = ThemePanelShape,
                     animationSpec = spring(stiffness = Spring.StiffnessVeryLow)
                 )
@@ -715,12 +738,12 @@ private fun ThemeItem(
                         .padding(1.dp)
                         .border(
                             width = 1.5.dp,
-                            color = colorScheme.surfaceColorAtElevation(4.dp),
+                            color = colorScheme.surfaceContainerLow,
                             shape = shape
                         )
                 }
                 .clip(shape = shape)
-                .background(color = colorScheme.surfaceBright)
+                .background(color = colorScheme.surfaceContainerHighest)
                 .clickable(onClick = onClick)
                 .padding(all = 8.dp)
                 .clip(shape = CircleShape),
@@ -828,7 +851,8 @@ private fun GeneralThemePickerRow(
     Surface(
         modifier = modifier,
         shape = ThemePanelShape,
-        tonalElevation = 4.dp,
+        color = MaterialTheme.colorScheme.m3eFloatingContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         LazyRow(
             modifier = Modifier.padding(all = 16.dp),
@@ -867,7 +891,7 @@ private fun VariantThemePickerRow(
     onColorPickerClicked: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val background = colorScheme.surfaceColorAtElevation(4.dp)
+    val background = colorScheme.m3eFloatingContainer
 
     Surface(
         modifier = modifier,

@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,12 +25,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.core.data.model.HmTime
 import com.huanchengfly.tieba.post.core.data.model.settings.Settings
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
 import com.huanchengfly.tieba.post.ui.widgets.compose.TimePickerDialog
@@ -42,7 +44,7 @@ import kotlin.reflect.KProperty1
 import kotlin.reflect.full.instanceParameter
 import kotlin.reflect.full.memberFunctions
 
-interface SegmentedPrefsScope{
+interface SegmentedPrefsScope {
 
     /**
      * Adds a custom preference to the [SegmentedPrefsScreen].
@@ -76,6 +78,7 @@ interface SegmentedPrefsScope{
         icon: ImageVector? = null,
         trailingIcon: ImageVector? = null,
         enabled: Boolean = true,
+        iconTone: PreferenceIconTone = PreferenceIconTone.Secondary,
     )
 
     /**
@@ -103,6 +106,7 @@ interface SegmentedPrefsScope{
         useSelectedAsSummary: Boolean = summary == null,
         optionsIconSupplier: (@Composable (T) -> Unit)? = null,
         leadingIcon: ImageVector? = null,
+        iconTone: PreferenceIconTone = PreferenceIconTone.Secondary,
     )
 
     /**
@@ -116,7 +120,7 @@ interface SegmentedPrefsScope{
      * @param summary Used to give some more information about what this preference is for
      * @param dialogTitle optional title of the time picker dialog.
      * @param enabled controls the enabled state of this pref. When `false`, this component will
-     *   not respond to user input, and it will appear visually disabled.
+     *   not respond to user input.
      *
      * @see [androidx.compose.material3.TimePicker]
      */
@@ -128,6 +132,7 @@ interface SegmentedPrefsScope{
         dialogTitle: @Composable (() -> Unit)? = null,
         leadingIcon: ImageVector? = null,
         enabled: Boolean = true,
+        iconTone: PreferenceIconTone = PreferenceIconTone.Secondary,
     )
 
     /**
@@ -145,7 +150,7 @@ interface SegmentedPrefsScope{
     )
 }
 
-interface SettingsSegmentedPrefsScope<T>: SegmentedPrefsScope {
+interface SettingsSegmentedPrefsScope<T> : SegmentedPrefsScope {
 
     val currentPreference: T
 
@@ -157,7 +162,7 @@ interface SettingsSegmentedPrefsScope<T>: SegmentedPrefsScope {
      * @param summary used to give some more information about what this preference is for
      * @param leadingIcon an optional composable representing the item's icon.
      * @param enabled controls the enabled state of this pref. When `false`, this component will
-     *   not respond to user input, and it will appear visually disabled.
+     *   not respond to user input.
      */
     fun toggleablePreference(
         property: KProperty1<T, Boolean>,
@@ -166,6 +171,7 @@ interface SettingsSegmentedPrefsScope<T>: SegmentedPrefsScope {
         leadingIcon: ImageVector? = null,
         enabled: Boolean = true,
         onCheckedChange: ((Boolean) -> Unit)? = null,
+        iconTone: PreferenceIconTone = PreferenceIconTone.Secondary,
     )
 
     /**
@@ -182,7 +188,7 @@ interface SettingsSegmentedPrefsScope<T>: SegmentedPrefsScope {
      * @param useSelectedAsSummary set true to use the current selected option description as [summary]
      * @param leadingIcon optional leading icon to be drawn at the beginning of the preference.
      * @param enabled controls the enabled state of this list pref. When `false`, this component will
-     *   not respond to user input, and it will appear visually disabled.
+     *   not respond to user input.
      * @param onValueChanged callback to be invoked when user selected new option in [options]
      */
     fun <K> listPref(
@@ -195,25 +201,26 @@ interface SettingsSegmentedPrefsScope<T>: SegmentedPrefsScope {
         leadingIcon: ImageVector? = null,
         enabled: Boolean = true,
         onValueChanged: ((K) -> Unit)? = null,
+        iconTone: PreferenceIconTone = PreferenceIconTone.Secondary,
     )
 }
 
 private sealed interface ItemType {
 
-    data object Custom: ItemType
+    data object Custom : ItemType
 
     data object Clickable : ItemType
 
-    data object Toggleable: ItemType
+    data object Toggleable : ItemType
 
-    data object GroupHeader: ItemType
+    data object GroupHeader : ItemType
 
-    data object GroupEnd: ItemType
+    data object GroupEnd : ItemType
 }
 
 private open class SegmentedPrefsScopeImpl(
     lazyListScope: LazyListScope,
-): SegmentedPrefsScope, LazyListScope by lazyListScope {
+) : SegmentedPrefsScope, LazyListScope by lazyListScope {
 
     /** For ListItemShapes type tracking, see [segmentedShapes] */
     protected val itemTypes: MutableList<ItemType> = mutableListOf()
@@ -265,13 +272,14 @@ private open class SegmentedPrefsScopeImpl(
         icon: ImageVector?,
         trailingIcon: ImageVector?,
         enabled: Boolean,
+        iconTone: PreferenceIconTone,
     ) {
         preference(
             onClick = onClick,
-            title = { Text(text = title) },
-            summary = summary?.let { { Text(text = it) } },
+            title = { Text(text = title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            summary = summary?.let { { Text(text = it, maxLines = 3, overflow = TextOverflow.Ellipsis) } },
             icon = icon?.let { imageVector ->
-                { Icon(imageVector, contentDescription = null) }
+                { PreferenceLeadingIcon(imageVector = imageVector, tone = iconTone) }
             },
             trailingContent = trailingIcon?.let { imageVector ->
                 { Icon(imageVector, contentDescription = null) }
@@ -289,6 +297,7 @@ private open class SegmentedPrefsScopeImpl(
         useSelectedAsSummary: Boolean,
         optionsIconSupplier: (@Composable (T) -> Unit)?,
         leadingIcon: ImageVector?,
+        iconTone: PreferenceIconTone,
     ) {
         prefsItem(key = title, contentType = ItemType.Clickable) { shapes ->
             SegmentedListPreference(
@@ -299,6 +308,7 @@ private open class SegmentedPrefsScopeImpl(
                 optionsIconSupplier = optionsIconSupplier,
                 useSelectedAsSummary = useSelectedAsSummary,
                 leadingIcon = leadingIcon,
+                leadingIconTone = iconTone,
                 shapes = shapes,
                 onValueChange = onValueChange
             )
@@ -308,11 +318,12 @@ private open class SegmentedPrefsScopeImpl(
     override fun timePreference(
         time: HmTime,
         onTimeChange: (HmTime) -> Unit,
-        title: @Composable (() -> Unit),
+        title: @Composable () -> Unit,
         summary: @Composable (() -> Unit)?,
         dialogTitle: @Composable (() -> Unit)?,
         leadingIcon: ImageVector?,
-        enabled: Boolean
+        enabled: Boolean,
+        iconTone: PreferenceIconTone,
     ) {
         prefsItem(contentType = ItemType.Clickable) { shapes ->
             val dialogState = rememberDialogState()
@@ -320,7 +331,10 @@ private open class SegmentedPrefsScopeImpl(
             SegmentedPreference(
                 title = title,
                 shapes = shapes,
-                leadingIcon = leadingIcon?.let { { Icon(imageVector = it, contentDescription = null) } },
+                leadingIcon = leadingIcon?.let {
+                    { PreferenceLeadingIcon(imageVector = it, tone = iconTone) }
+                },
+                trailingContent = { PreferenceChevron() },
                 summary = summary,
                 enabled = enabled,
                 onClick = dialogState::show
@@ -355,9 +369,18 @@ private open class SegmentedPrefsScopeImpl(
                     text = stringResource(title),
                     modifier = Modifier
                         .onCase(verticalPadding > Dp.Hairline) { padding(top = verticalPadding) }
-                        .padding(horizontal = 8.dp, vertical = titleVerticalPadding),
+                        .padding(
+                            start = M3ESpacing.ScreenHorizontal + M3ESpacing.Xs,
+                            end = M3ESpacing.ScreenHorizontal + M3ESpacing.Xs,
+                            top = if (titleVerticalPadding > M3ESpacing.Sm) {
+                                titleVerticalPadding - M3ESpacing.Sm
+                            } else {
+                                M3ESpacing.Sm
+                            },
+                            bottom = M3ESpacing.Sm,
+                        ),
                     color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.titleSmall,
                 )
             }
@@ -380,20 +403,23 @@ private open class SegmentedPrefsScopeImpl(
     protected fun segmentedShapes(index: Int): ListItemShapes {
         val count = itemTypes.size
         val isFirstItem = index == 0 ||
-                itemTypes.getOrNull(index - 1)?.let { it is ItemType.GroupHeader || it is ItemType.GroupEnd } == true
+                itemTypes.getOrNull(index - 1)
+                    ?.let { it is ItemType.GroupHeader || it is ItemType.GroupEnd } == true
 
         val isLastItem = index + 1 == count ||
-                itemTypes.getOrNull(index + 1)?.let { it is ItemType.GroupHeader || it is ItemType.GroupEnd } == true
+                itemTypes.getOrNull(index + 1)
+                    ?.let { it is ItemType.GroupHeader || it is ItemType.GroupEnd } == true
 
-        return when {
-            isFirstItem && isLastItem -> ListItemDefaults.shapes().run { copy(shape = selectedShape) }
+        val position = when {
+            isFirstItem && isLastItem -> M3EGroupPosition.Single
 
-            isFirstItem -> ListItemDefaults.segmentedShapes(index = 0, count = count)
+            isFirstItem -> M3EGroupPosition.Top
 
-            isLastItem -> ListItemDefaults.segmentedShapes(index = index, count = index + 1)
+            isLastItem -> M3EGroupPosition.Bottom
 
-            else -> ListItemDefaults.segmentedShapes(index, count)
+            else -> M3EGroupPosition.Middle
         }
+        return m3eListItemShapes(position)
     }
 }
 
@@ -401,7 +427,7 @@ private class SettingsSegmentedPrefsScopeImpl<T>(
     lazyListScope: LazyListScope,
     private val state: State<T>,
     private val saver: SettingsSaver<T>,
-): SettingsSegmentedPrefsScope<T>, SegmentedPrefsScopeImpl(lazyListScope) {
+) : SettingsSegmentedPrefsScope<T>, SegmentedPrefsScopeImpl(lazyListScope) {
 
     override val currentPreference: T
         get() = state.value
@@ -413,12 +439,13 @@ private class SettingsSegmentedPrefsScopeImpl<T>(
         leadingIcon: ImageVector?,
         enabled: Boolean,
         onCheckedChange: ((Boolean) -> Unit)?,
+        iconTone: PreferenceIconTone,
     ) {
         prefsItem(key = title, contentType = ItemType.Toggleable) { shapes ->
             val checked = property.get(this@SettingsSegmentedPrefsScopeImpl.currentPreference)
             val interactionSource = remember { MutableInteractionSource() }
             SegmentedPreference(
-                title = title,
+                title = { Text(text = stringResource(title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 onClick = {
                     val newCheckedState = !checked
                     this@SettingsSegmentedPrefsScopeImpl.saver.update(property, newCheckedState)
@@ -426,7 +453,9 @@ private class SettingsSegmentedPrefsScopeImpl<T>(
                 },
                 shapes = shapes,
                 enabled = enabled,
-                leadingIcon = leadingIcon,
+                leadingIcon = leadingIcon?.let {
+                    { PreferenceLeadingIcon(imageVector = it, tone = iconTone) }
+                },
                 trailingContent = {
                     Switch(
                         checked = checked,
@@ -435,7 +464,9 @@ private class SettingsSegmentedPrefsScopeImpl<T>(
                         interactionSource = interactionSource,
                     )
                 },
-                summary = summary,
+                summary = summary?.let {
+                    { Text(text = stringResource(it), maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                },
                 interactionSource = interactionSource,
             )
         }
@@ -451,6 +482,7 @@ private class SettingsSegmentedPrefsScopeImpl<T>(
         leadingIcon: ImageVector?,
         enabled: Boolean,
         onValueChanged: ((K) -> Unit)?,
+        iconTone: PreferenceIconTone,
     ) {
         prefsItem(key = title, contentType = ItemType.Clickable) { shapes ->
             val context = LocalContext.current
@@ -466,6 +498,7 @@ private class SettingsSegmentedPrefsScopeImpl<T>(
                 optionsIconSupplier = optionsIconSupplier,
                 useSelectedAsSummary = useSelectedAsSummary,
                 leadingIcon = leadingIcon,
+                leadingIconTone = iconTone,
                 shapes = shapes,
                 enabled = enabled,
                 onValueChange = { newOption ->
@@ -484,15 +517,16 @@ fun SegmentedPrefsScope.preference(
     leadingIcon: ImageVector? = null,
     trailingIcon: ImageVector? = null,
     enabled: Boolean = true,
+    iconTone: PreferenceIconTone = PreferenceIconTone.Secondary,
 ) =
     preference(
         onClick = onClick,
-        title = { Text(text = stringResource(id = title)) },
+        title = { Text(text = stringResource(id = title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
         summary = summary?.let {
-            { Text(text = stringResource(id = it)) }
+            { Text(text = stringResource(id = it), maxLines = 3, overflow = TextOverflow.Ellipsis) }
         },
         icon = leadingIcon?.let { imageVector ->
-            { Icon(imageVector, contentDescription = null) }
+            { PreferenceLeadingIcon(imageVector = imageVector, tone = iconTone) }
         },
         trailingContent = trailingIcon?.let { imageVector ->
             { Icon(imageVector, contentDescription = null) }
@@ -507,6 +541,7 @@ fun <T> SettingsSegmentedPrefsScope<T>.toggleablePreference(
     summaryOff: Int,
     leadingIcon: ImageVector? = null,
     enabled: Boolean = true,
+    iconTone: PreferenceIconTone = PreferenceIconTone.Secondary,
 ) =
     toggleablePreference(
         property = property,
@@ -514,7 +549,11 @@ fun <T> SettingsSegmentedPrefsScope<T>.toggleablePreference(
         summary = if (property.get(currentPreference)) summaryOn else summaryOff,
         leadingIcon = leadingIcon,
         enabled = enabled,
+        iconTone = iconTone,
     )
+
+/** Standard M3E gap between adjacent grouped preference rows. */
+val PreferenceGroupItemSpacing: Dp = M3ESpacing.GroupItemGap
 
 @Composable
 fun <T> SegmentedPrefsScreen(
@@ -522,7 +561,7 @@ fun <T> SegmentedPrefsScreen(
     settings: Settings<T>,
     initialValue: T,
     contentPadding: PaddingValues = PaddingValues.Zero,
-    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(2.dp),
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(M3ESpacing.GroupItemGap),
     content: SettingsSegmentedPrefsScope<T>.() -> Unit
 ) {
     val latestContent by rememberUpdatedState(content)
@@ -552,7 +591,7 @@ fun <T> SegmentedPrefsScreen(
 fun SegmentedTextPrefsScreen(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues.Zero,
-    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(2.dp),
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(M3ESpacing.GroupItemGap),
     content: SegmentedPrefsScope.() -> Unit
 ) {
     val latestContent by rememberUpdatedState(content)
@@ -572,7 +611,7 @@ private class SettingsSaver<T>(
 
     private val copyFunc: KFunction<T>
 
-    constructor(initialValue: T, settings: Settings<T>): this(initialValue, settings::save)
+    constructor(initialValue: T, settings: Settings<T>) : this(initialValue, settings::save)
 
     init {
         val kClass = initialValue!!::class
@@ -584,15 +623,17 @@ private class SettingsSaver<T>(
     }
 
     fun <V> update(property: KProperty1<T, V>, value: V) = save { old ->
-        val parameter = copyFunc.parameters.firstOrNull { it.name ==  property.name }
+        val parameter = copyFunc.parameters.firstOrNull { it.name == property.name }
         if (parameter == null) {
             throw IllegalArgumentException("$property not exists in: $copyFunc")
         }
         // Creates a copy of the instance with updated property
         // This is equal to old.copy(property = value)
-        copyFunc.callBy(mapOf(
-            copyFunc.instanceParameter!! to old,
-            parameter to value
-        ))
+        copyFunc.callBy(
+            mapOf(
+                copyFunc.instanceParameter!! to old,
+                parameter to value
+            )
+        )
     }
 }

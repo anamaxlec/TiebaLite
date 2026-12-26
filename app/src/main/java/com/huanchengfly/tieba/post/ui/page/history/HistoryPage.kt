@@ -3,6 +3,7 @@ package com.huanchengfly.tieba.post.ui.page.history
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,22 +32,17 @@ import androidx.compose.material.icons.sharp.Close
 import androidx.compose.material3.ExpandedFullScreenContainedSearchBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ListItemElevation
-import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.SearchBarValue
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Tab
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberContainedSearchBarState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.NonRestartableComposable
@@ -90,6 +86,10 @@ import com.huanchengfly.tieba.post.core.database.model.ForumHistory
 import com.huanchengfly.tieba.post.core.database.model.History
 import com.huanchengfly.tieba.post.core.database.model.ThreadHistory
 import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
 import com.huanchengfly.tieba.post.core.navigation.LocalBackButtonState
 import com.huanchengfly.tieba.post.core.ui.ProvideContentColorTextStyle
 import com.huanchengfly.tieba.post.core.ui.animation.FadedVisibility
@@ -97,6 +97,10 @@ import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
 import com.huanchengfly.tieba.post.core.ui.animation.animateEnterExit
 import com.huanchengfly.tieba.post.core.ui.animation.localSharedBounds
 import com.huanchengfly.tieba.post.core.ui.component.ActionItem
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedButtonGroup
+import com.huanchengfly.tieba.post.core.ui.component.M3EBackButton
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption
+import com.huanchengfly.tieba.post.core.ui.component.M3ELargeTopAppBar
 import com.huanchengfly.tieba.post.core.ui.component.DeleteIconButton
 import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.core.ui.modifier.withNonNull
@@ -111,18 +115,14 @@ import com.huanchengfly.tieba.post.ui.page.user.sharedUserAvatar
 import com.huanchengfly.tieba.post.ui.page.user.sharedUserNickname
 import com.huanchengfly.tieba.post.ui.page.user.sharedUsername
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultBackToTopFAB
 import com.huanchengfly.tieba.post.ui.widgets.compose.ExtendedFabHeight
-import com.huanchengfly.tieba.post.ui.widgets.compose.FancyAnimatedIndicatorWithModifier
 import com.huanchengfly.tieba.post.ui.widgets.compose.MoreMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarPaged
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeaderPlaceholder
-import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedListItemColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberPagerListStates
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSnackbarHostState
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
@@ -179,7 +179,7 @@ fun HistoryPage(
         onNavigateHistory(navKey)
     }
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val isUpdating by viewModel.updating.collectAsStateWithLifecycle()
     val searchBarState = rememberContainedSearchBarState()
 
@@ -193,95 +193,89 @@ fun HistoryPage(
     val listStates = rememberPagerListStates(HistoryType.entries.size)
     val pagerState = rememberPagerState { listStates.size }
 
+    if (searchBarState.isSearching) {
+        val queryString by viewModel.queryString.collectAsStateWithLifecycle()
+        CompositionLocalProvider(
+            LocalSharedTransitionScope provides null,
+            LocalTextStyle provides MaterialTheme.typography.titleMedium,
+        ) {
+            SearchDialog(
+                state = searchBarState,
+                currentPage = pagerState.currentPage,
+                query = { queryString },
+                onQueryChange = viewModel::onQueryChange,
+                onHistoryClicked = onHistoryClicked,
+                pagingDataProvider = {
+                    when (it) {
+                        HistoryType.THREAD -> viewModel.queryThread
+                        HistoryType.FORUM -> viewModel.queryForum
+                        HistoryType.USER -> viewModel.queryUser
+                    }
+                }
+            )
+        }
+    }
+
     MyScaffold(
         topBar = {
-            TopAppBarPaged(
+            Column(
                 modifier = Modifier.withNonNull(sharedTransitionScope) {
                     Modifier.animateEnterExit(LocalNavAnimatedContentScope.current)
-                },
-                title = {
-                    Text(text = stringResource(R.string.title_history))
-                    val queryString by viewModel.queryString.collectAsStateWithLifecycle()
-                    if (searchBarState.isSearching) {
-                        CompositionLocalProvider(
-                            LocalSharedTransitionScope provides null,
-                            LocalTextStyle provides MaterialTheme.typography.titleMedium,
-                        ) {
-                            SearchDialog(
-                                state = searchBarState,
-                                currentPage = pagerState.currentPage,
-                                query = { queryString },
-                                onQueryChange = viewModel::onQueryChange,
-                                onHistoryClicked = onHistoryClicked,
-                                pagingDataProvider = {
-                                    when (it) {
-                                        HistoryType.THREAD -> viewModel.queryThread
-                                        HistoryType.FORUM -> viewModel.queryForum
-                                        HistoryType.USER -> viewModel.queryUser
-                                    }
-                                }
-                            )
-                        }
-                    }
-                },
-                navigationIcon = {
-                    if (LocalBackButtonState.current && sharedTransitionScope?.isTransitionActive != true) {
-                        BackNavigationIcon(onBackPressed = onBack)
-                    } else {
-                        Spacer(modifier = Modifier.minimumInteractiveComponentSize())
-                    }
-                },
-                actions = {
-                    val deleteVisible by remember { computedStateOf { isUpdating || selectMode } }
-                    if (!deleteVisible) {
-                        ActionItem(
-                            icon = TbIcons.Search,
-                            contentDescription = R.string.title_search,
-                        ) {
-                            coroutineScope.launch {
-                                searchBarState.animateToExpanded()
-                            }
-                        }
-                    }
-                    FadedVisibility(visible = deleteVisible) {
-                        DeleteIconButton(deleting = isUpdating, enabled = selectedItems.isNotEmpty()) {
-                            selectMode = false
-                            viewModel.onDelete(selectedItems.toList())
-                            selectedItems.clear()
-                        }
-                    }
-
-                    ClickMenu(
-                        menuContent = {
-                            TextIconMenuItem(
-                                text = stringResource(R.string.button_clear_all),
-                                icon = Icons.Rounded.DeleteSweep,
-                                enabled = !isUpdating,
+                }
+            ) {
+                M3ELargeTopAppBar(
+                    title = stringResource(R.string.title_history),
+                    onBack = onBack.takeIf {
+                        LocalBackButtonState.current && sharedTransitionScope?.isTransitionActive != true
+                    },
+                    actions = {
+                        val deleteVisible by remember { computedStateOf { isUpdating || selectMode } }
+                        if (!deleteVisible) {
+                            ActionItem(
+                                icon = TbIcons.Search,
+                                contentDescription = R.string.title_search,
                             ) {
-                                viewModel.onDeleteAll()
-                                context.toastShort(R.string.toast_clear_success)
-                                onBack()
+                                coroutineScope.launch {
+                                    searchBarState.animateToExpanded()
+                                }
                             }
-                        },
-                        triggerShape = CircleShape,
-                        content = MoreMenuItem,
-                    )
-                },
-                scrollBehavior = scrollBehavior,
-                canScrollBackward = {
-                    sharedTransitionScope?.isTransitionActive != true && listStates[pagerState.currentPage].canScrollBackward
-                },
-                content = {
-                    AnimatedVisibility(visible = !selectMode) {
-                        HistoryTabRow(
-                            selected = HistoryType.entries[pagerState.currentPage],
-                            onTabChanged = {
-                                coroutineScope.launch { pagerState.animateScrollToPage(it.ordinal) }
+                        }
+                        FadedVisibility(visible = deleteVisible) {
+                            DeleteIconButton(deleting = isUpdating, enabled = selectedItems.isNotEmpty()) {
+                                selectMode = false
+                                viewModel.onDelete(selectedItems.toList())
+                                selectedItems.clear()
                             }
+                        }
+
+                        ClickMenu(
+                            menuContent = {
+                                TextIconMenuItem(
+                                    text = stringResource(R.string.button_clear_all),
+                                    icon = Icons.Rounded.DeleteSweep,
+                                    enabled = !isUpdating,
+                                ) {
+                                    viewModel.onDeleteAll()
+                                    context.toastShort(R.string.toast_clear_success)
+                                    onBack()
+                                }
+                            },
+                            triggerShape = CircleShape,
+                            content = MoreMenuItem,
                         )
-                    }
-                },
-            )
+                    },
+                    scrollBehavior = scrollBehavior,
+                )
+
+                AnimatedVisibility(visible = !selectMode) {
+                    HistoryTabRow(
+                        selected = HistoryType.entries[pagerState.currentPage],
+                        onTabChanged = {
+                            coroutineScope.launch { pagerState.animateScrollToPage(it.ordinal) }
+                        }
+                    )
+                }
+            }
         },
         snackbarHostState = snackbarHostState,
         floatingActionButton = {
@@ -343,36 +337,23 @@ private fun HistoryTabRow(
     selected: HistoryType,
     onTabChanged: (HistoryType) -> Unit
 ) {
-    PrimaryTabRow(
-        modifier = modifier,
-        selectedTabIndex = selected.ordinal,
-        indicator = {
-            FancyAnimatedIndicatorWithModifier(selected.ordinal)
-        },
-        containerColor = Color.Transparent,
-    ) {
-        HistoryType.entries.fastForEach { type ->
-            Tab(
-                text = {
-                    Text(
-                        text = stringResource(when (type) {
-                            HistoryType.THREAD -> R.string.title_history_thread
+    M3EConnectedButtonGroup(
+        options = HistoryType.entries.map { type ->
+            M3EConnectedOption(
+                value = type,
+                label = stringResource(when (type) {
+                    HistoryType.THREAD -> R.string.title_history_thread
 
-                            HistoryType.FORUM -> R.string.title_history_forum
+                    HistoryType.FORUM -> R.string.title_history_forum
 
-                            HistoryType.USER -> R.string.title_history_user
-                        }),
-                        letterSpacing = 0.75.sp
-                    )
-                },
-                selected = selected == type,
-                onClick = {
-                    onTabChanged(type)
-                },
-                unselectedContentColor = MaterialTheme.colorScheme.onSurface
+                    HistoryType.USER -> R.string.title_history_user
+                }),
             )
-        }
-    }
+        },
+        selectedValue = selected,
+        onSelect = onTabChanged,
+        modifier = modifier.padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Xs),
+    )
 }
 
 @Composable
@@ -405,7 +386,7 @@ private fun SearchDialog(
                 onExpandedChange = {  },
                 placeholder = { Text(stringResource(R.string.title_search)) },
                 leadingIcon = {
-                    BackNavigationIcon(onBackPressed = closeSearch)
+                    M3EBackButton(onClick = closeSearch)
                 },
                 trailingIcon = {
                     if (query().isNotEmpty()) {
@@ -660,10 +641,15 @@ private fun DateHeader(modifier: Modifier = Modifier, time: String) {
     val isToday = time.length <= 5
     Text(
         text = time,
-        modifier = modifier.padding(vertical = 12.dp),
-        color = if (isToday) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-        fontWeight = FontWeight.Bold,
-        style = MaterialTheme.typography.labelLarge
+        modifier = modifier.padding(
+            start = M3ESpacing.Xs,
+            end = M3ESpacing.Xs,
+            top = M3ESpacing.Md,
+            bottom = M3ESpacing.Sm,
+        ),
+        color = if (isToday) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.SemiBold,
+        style = MaterialTheme.typography.titleSmall
     )
 }
 
@@ -677,15 +663,11 @@ private fun <T : HistoryUiModel> HistoryColumn(
     onClick: (History) -> Unit,
     onLongClick: (History) -> Unit,
 ) {
-    val listItemColors = SegmentedListItemColors
-    val listItemElevation = ListItemElevation(Dp.Hairline, Dp.Hairline)
-    val listItemContentPadding = PaddingValues(10.dp) // ListItem.InteractiveListStartPadding
-
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = state,
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(1.5.dp),
+        verticalArrangement = Arrangement.spacedBy(M3ESpacing.GroupItemGap),
     ) {
         items(
             count = pagedItems.itemCount,
@@ -698,30 +680,51 @@ private fun <T : HistoryUiModel> HistoryColumn(
                 is HistoryUiModel.Item -> item.history.let { history ->
                     val interactionSource = remember { MutableInteractionSource() }
                     val selected = selectedItems.contains(history)
-                    SegmentedListItem(
+                    val position = historyGroupedPosition(index = i, pagedItems = pagedItems)
+                    val shape = m3eGroupedShape(position)
+                    val containerColor = if (selected) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.m3eGroupedItemContainer
+                    }
+                    Surface(
                         selected = selected,
-                        onClick = {
-                            onClick(history)
+                        onClick = { onClick(history) },
+                        modifier = Modifier
+                            .animateItem(fadeInSpec = null, fadeOutSpec = null)
+                            .fillMaxWidth(),
+                        shape = shape,
+                        color = containerColor,
+                        contentColor = if (selected) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
                         },
-                        shapes = historySegmentedShapes(index = i, pagedItems = pagedItems),
-                        modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
-                        verticalAlignment = Alignment.CenterVertically,
-                        onLongClick = {
-                            onLongClick(history)
-                        },
-                        colors = listItemColors,
-                        elevation = listItemElevation,
-                        contentPadding = listItemContentPadding,
-                        interactionSource = interactionSource,
                     ) {
-                        when (history) {
-                            is ThreadHistory -> ThreadItem(item = history, selected = selected)
+                        Box(
+                            modifier = Modifier.combinedClickable(
+                                interactionSource = interactionSource,
+                                indication = ripple(),
+                                onClick = { onClick(history) },
+                                onLongClick = { onLongClick(history) },
+                            )
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(
+                                    horizontal = M3ESpacing.CardPadding,
+                                    vertical = M3ESpacing.Md,
+                                )
+                            ) {
+                                when (history) {
+                                    is ThreadHistory -> ThreadItem(item = history, selected = selected)
 
-                            is ForumHistory -> ForumItem(item = history, selected = selected)
+                                    is ForumHistory -> ForumItem(item = history, selected = selected)
 
-                            is UserHistory -> UserItem(item = history, selected = selected)
+                                    is UserHistory -> UserItem(item = history, selected = selected)
 
-                            else -> throw RuntimeException()
+                                    else -> throw RuntimeException()
+                                }
+                            }
                         }
                     }
                 }
@@ -732,28 +735,33 @@ private fun <T : HistoryUiModel> HistoryColumn(
 
                 null -> UserHeaderPlaceholder(
                     modifier = Modifier
-                        .background(listItemColors.containerColor, ListItemDefaults.shapes().shape)
-                        .padding(listItemContentPadding)
+                        .padding(horizontal = M3ESpacing.CardPadding, vertical = M3ESpacing.Md)
+                        .background(
+                            color = MaterialTheme.colorScheme.m3eGroupedItemContainer,
+                            shape = MaterialTheme.shapes.medium,
+                        )
+                        .padding(M3ESpacing.CardPadding)
                 )
             }
         }
     }
 }
 
-@NonRestartableComposable
 @Composable
-private fun <T: HistoryUiModel> historySegmentedShapes(index: Int, pagedItems: LazyPagingItems<T>): ListItemShapes {
+private fun <T : HistoryUiModel> historyGroupedPosition(index: Int, pagedItems: LazyPagingItems<T>): M3EGroupPosition {
     val count = pagedItems.itemCount
-    val isFirstItem = index > 0 && pagedItems.peek(index - 1) is HistoryUiModel.DateHeader
-    val isLastItem = index + 1 == count || pagedItems.peek(index + 1) is HistoryUiModel.DateHeader
+    val prev = if (index > 0) pagedItems.peek(index - 1) else null
+    val next = if (index + 1 < count) pagedItems.peek(index + 1) else null
+    val isFirstItem = index == 0 || prev is HistoryUiModel.DateHeader || prev == null
+    val isLastItem = index + 1 == count || next is HistoryUiModel.DateHeader || next == null
 
     return when {
-        isFirstItem && isLastItem -> ListItemDefaults.shapes().run { copy(shape = selectedShape) }
+        isFirstItem && isLastItem -> M3EGroupPosition.Single
 
-        isFirstItem -> ListItemDefaults.segmentedShapes(index = 0, count = count)
+        isFirstItem -> M3EGroupPosition.Top
 
-        isLastItem -> ListItemDefaults.segmentedShapes(index = index, count = index + 1)
+        isLastItem -> M3EGroupPosition.Bottom
 
-        else -> ListItemDefaults.segmentedShapes(index, count)
+        else -> M3EGroupPosition.Middle
     }
 }
