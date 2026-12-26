@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -129,7 +130,7 @@ import com.huanchengfly.tieba.post.utils.TiebaUtil
 import dev.chrisbanes.haze.hazeSource
 import kotlin.random.Random
 
-private val FORUM_AVATAR_SIZE = 40.dp
+private val FORUM_AVATAR_SIZE = 26.dp
 
 @Composable
 private fun Header(
@@ -292,41 +293,65 @@ private fun HistoryCard(
     }
 }
 
+@Composable
+private fun ForumCircleAvatar(
+    name: String,
+    avatar: String,
+    modifier: Modifier = Modifier,
+) {
+    if (avatar.isNotBlank()) {
+        Avatar(
+            data = avatar,
+            size = FORUM_AVATAR_SIZE,
+            modifier = modifier,
+        )
+    } else {
+        Surface(
+            modifier = modifier.size(FORUM_AVATAR_SIZE),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            shadowElevation = 0.dp,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = name.trim().firstOrNull()?.toString() ?: "#",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
 @NonRestartableComposable
 @Composable
 private fun ForumItemContent(
     forum: LikedForum,
-    showAvatar: Boolean,
+    showAvatar: Boolean = true,
     position: M3EGroupPosition = M3EGroupPosition.Single,
 ) {
     val levelColor = Color(com.huanchengfly.tieba.post.utils.ColorUtils.getIconColorByLevel(forum.level.filter { it.isDigit() }.toIntOrNull() ?: 1))
     M3ESegmentedItem(
         position = position,
         containerColor = MaterialTheme.colorScheme.m3eCardContainer,
-        contentPadding = PaddingValues(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Md),
-        leadingContent = if (showAvatar) {
-            {
-                Avatar(
-                    data = forum.avatar,
-                    size = FORUM_AVATAR_SIZE,
-                    modifier = Modifier.localSharedBounds(key = ForumAvatarSharedBoundsKey(forum.name, null)),
-                )
-            }
-        } else {
-            null
+        contentPadding = PaddingValues(horizontal = M3ESpacing.Md, vertical = M3ESpacing.Md),
+        leadingContent = {
+            ForumCircleAvatar(
+                name = forum.name,
+                avatar = forum.avatar,
+                modifier = Modifier,
+            )
         },
         headlineContent = {
-            Box {
-                Text(
-                    text = forum.name,
-                    modifier = Modifier.onCase(showAvatar) {
-                        localSharedBounds(key = ForumTitleSharedBoundsKey(forum.name, null))
-                    },
-                    overflow = TextOverflow.MiddleEllipsis,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.titleSmall,
-                )
-            }
+            Text(
+                text = forum.name,
+                modifier = Modifier.localSharedBounds(key = ForumTitleSharedBoundsKey(forum.name, null)),
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 1,
+                style = MaterialTheme.typography.titleSmall,
+            )
         },
         trailingContent = {
             M3EPillTag(
@@ -348,9 +373,7 @@ private fun LazyGridScope.forumItems(
     onUnfollow: (forum: LikedForum) -> Unit,
     onPinnedForumChanged: (forum: LikedForum, isTop: Boolean) -> Unit,
 ) {
-    val contentType: (index: Int) -> Any? = forums.itemContentType {
-        if (showAvatar) ForumType.ListItem else ForumType.GridItem
-    }
+    val contentType: (index: Int) -> Any? = forums.itemContentType { ForumType.ListItem }
 
     items(count = forums.itemCount, key = forums.itemKey { it.id }, contentType = contentType) { index ->
         val context = LocalContext.current
@@ -565,7 +588,7 @@ fun AnimatedContentScope.ForumsPage(
                             forumItems(
                                 forums = pinnedForums,
                                 isTopPinnedForum = true,
-                                showAvatar = listSingle,
+                                showAvatar = true,
                                 listSingle = listSingle,
                                 onClick = onForumClicked,
                                 onUnfollow = onUnfollow,
@@ -584,7 +607,7 @@ fun AnimatedContentScope.ForumsPage(
                         forumItems(
                             forums = forums,
                             isTopPinnedForum = false,
-                            showAvatar = listSingle,
+                            showAvatar = true,
                             listSingle = listSingle,
                             onClick = onForumClicked,
                             onUnfollow = onUnfollow,

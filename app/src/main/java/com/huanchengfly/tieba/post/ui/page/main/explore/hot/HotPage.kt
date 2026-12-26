@@ -207,11 +207,6 @@ fun HotPage(
                                             text = stringResource(id = R.string.tip_more_topic),
                                             fontWeight = FontWeight.Bold
                                         )
-                                        Icon(
-                                            imageVector = TbIcons.KeyboardArrowRight,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
                                     }
                                 }
                             }

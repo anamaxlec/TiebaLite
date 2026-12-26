@@ -1,16 +1,15 @@
 package com.huanchengfly.tieba.post.ui.page.main.home
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,10 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
-import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
@@ -45,7 +41,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,14 +59,13 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -83,16 +77,10 @@ import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.core.designsystem.component.LocalM3EFloatingDockClearance
 import com.huanchengfly.tieba.post.core.designsystem.component.LocalM3EFloatingDockState
-import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
-import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
-import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
-import com.huanchengfly.tieba.post.core.ui.animation.localSharedBounds
-import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.ui.models.LikedForum
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.MainDestination
-import com.huanchengfly.tieba.post.ui.page.main.OnMainNavigationScrollTopEvent
 import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
 import com.huanchengfly.tieba.post.ui.page.main.explore.concern.ConcernPage
 import com.huanchengfly.tieba.post.ui.page.main.explore.createThreadClickListeners
@@ -106,23 +94,23 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private enum class AggregateTab(val labelRes: Int) {
-    Pinned(R.string.title_top_forum),
     Concern(R.string.title_concern),
     Personalized(R.string.title_personalized),
     Hot(R.string.title_hot),
 }
 
-private const val PillSectionHeightDp = 64f
-private const val CollapseTravelDp = 64f
 private const val TabStripHeightDp = 50f
+private const val MaxFlowPinnedPills = 24
+private const val InitialPillsHeightEstimateDp = 150f
 
 /**
  * Tab 1 — Re:Source-style aggregate home.
  *
- * Pinned forum pills (avatar + name + Lv badge) and the 置顶/关注/推荐/热榜 feed live on one shared
- * canvas with no top app bar. Scrolling up collapses the pill strip 1:1 (height + fade + parallax +
- * depth scale) until the trackless tonal tab strip pins cleanly below the status bar.
+ * Pinned "常看贴吧" pills wrap in a FlowRow above a trackless 3-tab feed (关注 / 推荐 / 热榜) with no
+ * top app bar. Scrolling up collapses the FlowRow 1:1 by its measured height until the tab strip
+ * pins cleanly below the status bar.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AggregateHomePage(
     onForumClicked: (LikedForum) -> Unit,
@@ -133,7 +121,7 @@ fun AggregateHomePage(
     viewModel: HomeAggregateViewModel = hiltViewModel(),
 ) {
     val loggedIn = LocalAccount.current != null
-    val context = LocalContext.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val canvasColor = MaterialTheme.colorScheme.m3ePageCanvas
@@ -145,43 +133,32 @@ fun AggregateHomePage(
     val suggestedForums by viewModel.suggestedForums.collectAsStateWithLifecycle()
 
     val tabs = AggregateTab.entries
-    // Default to 推荐 for guests; logged-in users start on 置顶 (falling back to 推荐 when nothing pinned).
-    val pagerState = rememberPagerState(initialPage = if (loggedIn) 0 else 2, pageCount = { tabs.size })
+    // Default: 关注 (index 0) for logged-in users, 推荐 (index 1) for guests.
+    val defaultTab = if (loggedIn) 0 else 1
+    val pagerState = rememberPagerState(initialPage = defaultTab, pageCount = { tabs.size })
+
+    var defaultTabResolved by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(loggedIn, defaultTabResolved) {
+        if (!defaultTabResolved) {
+            defaultTabResolved = true
+            if (pagerState.currentPage != defaultTab && !pagerState.isScrollInProgress) {
+                pagerState.scrollToPage(defaultTab)
+            }
+        }
+    }
+
     val gridStates = remember {
         List(tabs.size) { LazyStaggeredGridState() }
     }
 
-    var defaultTabResolved by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(pinnedForums, loggedIn) {
-        if (!defaultTabResolved && pinnedForumsOrNull != null) {
-            defaultTabResolved = true
-            val target = when {
-                !loggedIn -> 2 // 推荐
-                pinnedForums.isEmpty() -> 2 // 推荐 when nothing pinned
-                else -> 0 // 置顶
-            }
-            if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
-                pagerState.scrollToPage(target)
-            }
-        }
-    }
-
-    // Also re-evaluate 置顶 -> 推荐 fallback later if user unpins everything while sitting on 置顶.
-    LaunchedEffect(pinnedForums, loggedIn, defaultTabResolved) {
-        if (defaultTabResolved && loggedIn && pinnedForums.isEmpty() &&
-            tabs.getOrNull(pagerState.currentPage) == AggregateTab.Pinned
-        ) {
-            pagerState.animateScrollToPage(2)
-        }
-    }
-
     val density = LocalDensity.current
-    val collapseRangePx = with(density) { CollapseTravelDp.dp.toPx() }
+    val initialPillsHeightPx = with(density) { InitialPillsHeightEstimateDp.dp.toPx() }
+    var measuredPillsHeightPx by remember { mutableFloatStateOf(0f) }
+    val fullPillsHeightPx = measuredPillsHeightPx.takeIf { it > 0f } ?: initialPillsHeightPx
 
-    // Fraction lives in snapshot state read only inside layout/graphicsLayer phases (no recomposition).
     var collapseFraction by remember { mutableFloatStateOf(0f) }
     var springJob by remember { mutableStateOf<Job?>(null) }
-    val expressiveSpringExplicit = remember {
+    val collapseSpring = remember {
         spring<Float>(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow,
@@ -198,24 +175,28 @@ fun AggregateHomePage(
                 animate(
                     initialValue = collapseFraction,
                     targetValue = target,
-                    animationSpec = expressiveSpringExplicit,
+                    animationSpec = collapseSpring,
                 ) { value, _ -> collapseFraction = value }
             }
         }
     }
 
-    val collapseConnection = remember(collapseRangePx, coroutineScope) {
+    val collapseConnection = remember(fullPillsHeightPx, coroutineScope) {
         object : NestedScrollConnection {
-            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            override fun onPreScroll(
+                available: androidx.compose.ui.geometry.Offset,
+                source: NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
                 val dy = available.y
                 if (dy == 0f) return androidx.compose.ui.geometry.Offset.Zero
                 springJob?.cancel()
-                // Finger moves up (dy < 0) -> collapse grows; pull down (dy > 0) -> expand.
-                collapseFraction = (collapseFraction - dy / collapseRangePx).coerceIn(0f, 1f)
+                collapseFraction = (collapseFraction - dy / fullPillsHeightPx).coerceIn(0f, 1f)
                 return androidx.compose.ui.geometry.Offset.Zero
             }
 
-            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+            override suspend fun onPreFling(
+                available: androidx.compose.ui.unit.Velocity,
+            ): androidx.compose.ui.unit.Velocity {
                 if (collapseFraction <= 0.001f) return androidx.compose.ui.unit.Velocity.Zero
                 val target = when {
                     available.y < -250f -> 1f
@@ -227,11 +208,7 @@ fun AggregateHomePage(
                     animate(
                         initialValue = collapseFraction,
                         targetValue = target,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow,
-                            visibilityThreshold = 0.002f,
-                        ),
+                        animationSpec = collapseSpring,
                     ) { value, _ -> collapseFraction = value }
                 }
                 return androidx.compose.ui.unit.Velocity.Zero
@@ -251,7 +228,7 @@ fun AggregateHomePage(
         }
     }
 
-    val threadClickListeners = remember(onNavigate) {
+    val threadClickListeners: ThreadClickListeners = remember(onNavigate) {
         createThreadClickListeners(onNavigate)
     }
 
@@ -261,38 +238,37 @@ fun AggregateHomePage(
             .background(canvasColor)
             .nestedScroll(collapseConnection),
     ) {
-        // Status bar + collapsible pills + trackless tab strip share the exact same surface background.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(canvasColor)
                 .statusBarsPadding(),
         ) {
-            val densityLocal = LocalDensity.current
-            val pillFullHeightPx = with(densityLocal) { PillSectionHeightDp.dp.toPx() }
-
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(
-                            constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+                            constraints.copy(minHeight = 0)
                         )
-                        val heightPx = (placeable.height * (1f - collapseFraction)).roundToInt().coerceAtLeast(0)
-                        layout(constraints.maxWidth, heightPx) {
-                            placeable.placeRelative(0, 0)
+                        val fullHeight = placeable.height
+                        if (fullHeight > 0) {
+                            measuredPillsHeightPx = fullHeight.toFloat()
+                        }
+                        val visibleHeight = (fullHeight * (1f - collapseFraction)).roundToInt()
+                            .coerceIn(0, fullHeight)
+                        layout(constraints.maxWidth, visibleHeight) {
+                            val parallaxY = (-fullHeight * 0.24f * collapseFraction).roundToInt()
+                            placeable.placeRelative(0, parallaxY)
                         }
                     }
                     .clipToBounds(),
             ) {
-                PinnedPillRow(
+                PinnedPillFlowRow(
                     loggedIn = loggedIn,
                     pinnedForums = pinnedForums,
                     suggestedForums = suggestedForums,
-                    collapseFraction = collapseFraction,
-                    onForumClick = { forum ->
-                        onForumClicked(forum)
-                    },
+                    onForumClick = onForumClicked,
                     onAddClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
                         onGoToForums()
@@ -300,14 +276,15 @@ fun AggregateHomePage(
                     onLoginClick = onLoginClicked,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(PillSectionHeightDp.dp)
+                        .onSizeChanged { size ->
+                            if (size.height > 0) measuredPillsHeightPx = size.height.toFloat()
+                        }
                         .graphicsLayer {
                             val f = collapseFraction.coerceIn(0f, 1f)
-                            alpha = lerp(1f, 0f, (f * 1.18f).coerceIn(0f, 1f))
-                            val scale = lerp(1f, 0.94f, f)
+                            alpha = 1f - f
+                            val scale = 1f - 0.06f * f
                             scaleX = scale
                             scaleY = scale
-                            translationY = -pillFullHeightPx * 0.28f * f
                         },
                 )
             }
@@ -338,25 +315,8 @@ fun AggregateHomePage(
         ) { index ->
             val listContentPadding = PaddingValues(bottom = dockClearance + 8.dp)
             val gridState = gridStates[index]
-            val navigateDest: (Destination) -> Unit = { dest -> onNavigate(dest) }
 
             when (tabs[index]) {
-                AggregateTab.Pinned -> {
-                    if (loggedIn) {
-                        PinnedFeedPage(
-                            contentPadding = listContentPadding,
-                            threadClickListeners = threadClickListeners,
-                            onGoToForums = onGoToForums,
-                            gridState = gridState,
-                        )
-                    } else {
-                        GuestPromptFeedState(
-                            contentPadding = listContentPadding,
-                            onAction = onLoginClicked,
-                        )
-                    }
-                }
-
                 AggregateTab.Concern -> {
                     if (loggedIn) {
                         ConcernPage(
@@ -392,108 +352,112 @@ fun AggregateHomePage(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PinnedPillRow(
+private fun PinnedPillFlowRow(
     loggedIn: Boolean,
     pinnedForums: List<LikedForum>,
     suggestedForums: List<LikedForum>,
-    collapseFraction: Float,
     onForumClick: (LikedForum) -> Unit,
     onAddClick: () -> Unit,
     onLoginClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyRow(
-        modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+    FlowRow(
+        modifier = modifier.padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         when {
             !loggedIn -> {
-                item(key = "guest_login_pill") {
-                    Surface(
-                        onClick = onLoginClick,
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shadowElevation = 0.dp,
-                        border = null,
-                        modifier = Modifier.height(44.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(start = 12.dp, end = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Person,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = stringResource(R.string.tip_login_for_pin),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-                }
+                GuestLoginPill(onClick = onLoginClick)
+                AddPinPill(onClick = onAddClick)
             }
 
             pinnedForums.isNotEmpty() -> {
-                items(items = pinnedForums, key = { it.id }) { forum ->
+                pinnedForums.take(MaxFlowPinnedPills).forEach { forum ->
                     PinnedForumPill(
                         forum = forum,
                         onClick = { onForumClick(forum) },
                     )
                 }
-                item(key = "add_pin_pill") {
-                    AddPinPill(onClick = onAddClick)
-                }
+                AddPinPill(onClick = onAddClick)
             }
 
             else -> {
-                item(key = "empty_guide_pill") {
-                    Surface(
-                        onClick = onAddClick,
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shadowElevation = 0.dp,
-                        border = null,
-                        modifier = Modifier.height(44.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(start = 14.dp, end = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.PushPin,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
-                            Text(
-                                text = stringResource(R.string.tip_pin_forums_guide),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
-                        }
-                    }
-                }
-                items(items = suggestedForums.take(5), key = { "suggest_${it.id}" }) { forum ->
+                PinnedGuidePill(onClick = onAddClick)
+                suggestedForums.take(5).forEach { forum ->
                     PinnedForumPill(forum = forum, onClick = { onForumClick(forum) })
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun GuestLoginPill(onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 0.dp,
+        border = null,
+        modifier = Modifier.height(44.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Person,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = stringResource(R.string.tip_login_for_pin),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PinnedGuidePill(onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shadowElevation = 0.dp,
+        border = null,
+        modifier = Modifier.height(44.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.PushPin,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            Text(
+                text = stringResource(R.string.tip_pin_forums_guide),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
         }
     }
 }
@@ -527,6 +491,7 @@ private fun PinnedForumPill(
                 text = forum.name,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 116.dp),
@@ -616,7 +581,7 @@ private fun AggregateTracklessTabs(
                     animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                     label = "AggregateTabColor",
                 )
-                val interactionSource = remember { MutableInteractionSource() }
+                val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .weight(1f)

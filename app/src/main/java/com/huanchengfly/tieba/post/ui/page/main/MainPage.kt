@@ -43,7 +43,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
@@ -54,6 +56,8 @@ import androidx.compose.material3.ShortNavigationBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.TopAppBarState
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import androidx.compose.material3.WideNavigationRailState
 import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
@@ -81,6 +85,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.derivedMediaQuery
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.StrokeCap
@@ -285,7 +293,7 @@ fun MainPage(
 
     val messageCount by vm.messageCountFlow.collectAsStateWithLifecycle()
     val userAvatar = account?.run {
-        remember(portrait) { StringUtil.getAvatarUrl(portrait) }
+        remember(portrait) { portrait?.takeIf { it.isNotBlank() }?.let { StringUtil.getAvatarUrl(it) } }
     }
 
     val mainContent: @Composable () -> Unit = {
@@ -577,6 +585,16 @@ private val AvatarBorderWidth: Dp = 1.5.dp
  */
 @Composable
 private fun UserNavigationItemIcon(selected: Boolean, userAvatar: String, modifier: Modifier = Modifier) {
+    var loadFailed by remember(userAvatar) { mutableStateOf(false) }
+    if (userAvatar.isBlank() || loadFailed) {
+        MainDestinationIcon(
+            dest = MainDestination.User,
+            selected = selected,
+            contentDescription = stringResource(MainDestination.User.titleRes),
+        )
+        return
+    }
+    val context = LocalContext.current
     val progressAni = remember { Animatable(0f) }
     val animationSpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
     LaunchedEffect(selected) {
@@ -594,17 +612,24 @@ private fun UserNavigationItemIcon(selected: Boolean, userAvatar: String, modifi
                 drawContent()
             },
     ) {
-        Avatar(
-            data = userAvatar,
+        AsyncImage(
+            model = ImageRequest.Builder(context)
+                .data(userAvatar)
+                .size(96)
+                .build(),
+            onError = { loadFailed = true },
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(Sizes.Tiny)
+                .clip(CircleShape)
                 .graphicsLayer {
                     if (progressAni.value > 0) {
                         val minScale = (Sizes.Tiny - AvatarBorderWidth * 2 - 0.4.dp) / Sizes.Tiny
                         scaleX = lerp(1f, minScale, fraction = progressAni.value)
                         scaleY = scaleX
                     }
-                }
+                },
         )
     }
 }
@@ -615,7 +640,13 @@ private fun MainDestinationIcon(
     selected: Boolean,
     contentDescription: String?,
 ) {
-    if (dest === MainDestination.Forums) {
+    if (dest === MainDestination.User) {
+        Icon(
+            imageVector = if (selected) Icons.Filled.Person else Icons.Outlined.Person,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(Sizes.Tiny),
+        )
+    } else if (dest === MainDestination.Forums) {
         Icon(
             imageVector = if (selected) {
                 Icons.Filled.Forum
