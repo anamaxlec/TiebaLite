@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -52,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -291,7 +294,7 @@ fun SubPostsPage(
                 )
             },
         ) { padding ->
-            val contentPadding = padding.fixedTopBarPadding() + PaddingValues(bottom = 96.dp)
+            val contentPadding = padding.fixedTopBarPadding() + PaddingValues(bottom = 104.dp)
 
             AdaptiveThreadContainer {
             SwipeUpLazyLoadColumn(
@@ -301,6 +304,7 @@ fun SubPostsPage(
                     .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
                 state = lazyListState,
                 contentPadding = contentPadding,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
                 isLoading = isLoadingMore,
                 onLazyLoad = viewModel::onLoadMore.takeIf { hasMore },
                 bottomIndicator = defaultBottomIndicator,
@@ -311,6 +315,7 @@ fun SubPostsPage(
                         Column {
                             PostCard(
                                 post = postItem,
+                                position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single,
                                 clickListeners = PostClickListeners(
                                     onUserClick = {
                                         navigator.navigate(Destination.UserProfile(postItem.author))
@@ -326,11 +331,29 @@ fun SubPostsPage(
                         }
                     }
                 }
+                if (uiState.subPosts.isNotEmpty()) {
+                    item(key = "SubPostsSectionHeader", contentType = "Header") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.title_sub_posts_header, uiState.subPosts.size),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
 
-                items(items = uiState.subPosts, key = { subPost -> subPost.id }) { item ->
+                itemsIndexed(items = uiState.subPosts, key = { _, subPost -> subPost.id }) { index, item ->
                     SubPostItem(
                         item = item,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, uiState.subPosts.size),
+                        modifier = Modifier.padding(horizontal = 0.dp, vertical = 0.dp),
                         threadStickyAvatarState = threadStickyAvatarState,
                         onUserClick = { user ->
                             val transitionKey = item.id.toString()
@@ -425,7 +448,8 @@ private fun SubpostsFAB(
         FloatingActionButton(
             modifier = Modifier.animateFloatingActionButton(visible, alignment = Alignment.Center),
             onClick = if (canReply) onReply else onScrollToTop,
-            shape = CircleShape,
+            elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(defaultElevation = 0.dp, pressedElevation = 0.dp, focusedElevation = 0.dp, hoveredElevation = 0.dp),
+            shape = RoundedCornerShape(16.dp),
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ) {
@@ -438,6 +462,7 @@ private fun SubpostsFAB(
 private fun SubPostItem(
     item: SubPostItemData,
     modifier: Modifier = Modifier,
+    position: com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single,
     threadStickyAvatarState: ThreadStickyAvatarState? = null,
     onUserClick: (UserData) -> Unit = {},
     onAgree: (SubPostItemData) -> Unit = {},
@@ -445,96 +470,126 @@ private fun SubPostItem(
     onMenuCopyClick: ((String) -> Unit)? = null,
     onMenuReportClick: (SubPostItemData) -> Unit = {},
     onMenuDeleteClick: ((SubPostItemData) -> Unit)? = null,
-) =
+) {
+    val context = LocalContext.current
     BlockableContent(
         blocked = item.blocked,
         blockedTip = {
             SubPostBlockedTip(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         },
         hideBlockedContent = false,
-    )
-{
-    val context = LocalContext.current
-
-    LongClickMenu(
-        indication = null,
-        menuContent = {
-            if (onMenuReplyClick != null) {
-                TextMenuItem(text = stringResource(id = R.string.btn_reply)) {
-                    onMenuReplyClick(item)
-                }
-            }
-
-            if (onMenuCopyClick != null) {
-                TextMenuItem(text = stringResource(id = R.string.menu_copy)) {
-                    onMenuCopyClick(item.plainText)
-                }
-            }
-
-            TextMenuItem(text = stringResource(id = R.string.title_report)) {
-                onMenuReportClick(item)
-            }
-
-            if (onMenuDeleteClick != null) {
-                TextMenuItem(text = stringResource(id = R.string.title_delete)) {
-                    onMenuDeleteClick(item)
-                }
-            }
-        }
     ) {
-        var floorHeight by remember { mutableIntStateOf(0) }
+        LongClickMenu(
+            indication = null,
+            menuContent = {
+                if (onMenuReplyClick != null) {
+                    TextMenuItem(text = stringResource(id = R.string.btn_reply)) {
+                        onMenuReplyClick(item)
+                    }
+                }
 
-        androidx.compose.material3.Surface(
-            modifier = modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(M3ERadius.Card),
-            color = MaterialTheme.colorScheme.m3eCardContainer,
+                if (onMenuCopyClick != null) {
+                    TextMenuItem(text = stringResource(id = R.string.menu_copy)) {
+                        onMenuCopyClick(item.plainText)
+                    }
+                }
+
+                TextMenuItem(text = R.string.title_report) {
+                    onMenuReportClick(item)
+                }
+
+                if (onMenuDeleteClick != null) {
+                    TextMenuItem(text = R.string.title_delete) {
+                        onMenuDeleteClick(item)
+                    }
+                }
+            }
         ) {
-        Column(
-            modifier = Modifier
-                .padding(PostContainerPadding)
-                .onSizeChanged { floorHeight = it.height },
-        ) {
+            var floorHeight by remember { mutableIntStateOf(0) }
             val author = item.author
-            UserHeader(
-                modifier = Modifier.fillMaxWidth(),
-                avatar = {
-                    Avatar(
-                        data = author.avatarUrl,
-                        size = ThreadAvatarSize,
-                        modifier = Modifier
-                            .size(ThreadAvatarSize)
-                            .withNonNull(threadStickyAvatarState) {
-                                Modifier.offsetSubPostAvatar(key = item.id, floorHeight)
+            androidx.compose.material3.Surface(
+                modifier = modifier
+                    .padding(horizontal = 8.dp)
+                    .fillMaxWidth(),
+                shape = com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape(
+                    position = position,
+                    outerRadius = 16.dp,
+                    innerRadius = 4.dp,
+                ),
+                color = MaterialTheme.colorScheme.m3eCardContainer,
+                shadowElevation = 0.dp,
+                tonalElevation = 0.dp,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .onSizeChanged { floorHeight = it.height },
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Avatar(
+                            data = author.avatarUrl,
+                            size = ThreadAvatarSize,
+                            modifier = Modifier
+                                .size(ThreadAvatarSize)
+                                .withNonNull(threadStickyAvatarState) {
+                                    Modifier.offsetSubPostAvatar(key = item.id, floorHeight)
+                                }
+                                .sharedUserAvatar(uid = author.id, extraKey = item.id)
+                                .clickableNoIndication(onClick = { onUserClick(author) })
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = item.author.userShowBothName ?: item.author.nameShow,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (author.isLz) {
+                                    Text(
+                                        text = stringResource(id = R.string.tip_lz),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
                             }
-                            .sharedUserAvatar(uid = author.id, extraKey = item.id)
-                            .clickableNoIndication(onClick = { onUserClick(author) })
-                    )
-                },
-                name = {
-                    SharedTransitionUserName(
-                        name = item.author.userShowBothName ?: item.author.nameShow,
-                        userLevel = author.levelId,
-                        isLz = author.isLz,
-                        bawuType = author.bawuType,
-                        extraKey = item.id
-                    )
-                },
-                desc = {
-                    Text(text = remember { getRelativeTimeString(context, item.time) })
-                },
-            ) {
-                PostLikeButton(like = item.like, onClick = { onAgree(item) })
-            }
+                            Text(
+                                text = getRelativeTimeString(context, item.time),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        PostLikeButton(like = item.like, onClick = { onAgree(item) })
+                    }
 
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 44.dp, top = 8.dp)
-            ) {
-                item.content!!.fastForEach { it.Render() }
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 46.dp),
+                    ) {
+                        CompositionLocalProvider(
+                            com.huanchengfly.tieba.post.ui.common.LocalThreadReadingLineHeight provides 22.sp,
+                        ) {
+                            item.content!!.fastForEach { it.Render() }
+                        }
+                    }
+                }
             }
-        }
         }
     }
 }

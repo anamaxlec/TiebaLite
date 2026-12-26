@@ -45,18 +45,18 @@ private fun ActionBtn(
     Row(
         modifier = modifier
             .onNotNull(onClick) { clickableNoIndication(onClick = it) }
-            .padding(vertical = 16.dp),
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(15.dp),
             tint = contentColor
         )
 
-        Text(text, color = contentColor, style = MaterialTheme.typography.bodySmall)
+        Text(text, color = contentColor, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -85,7 +85,7 @@ fun ThreadActionButtonRow(
     val context = LocalContext.current
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         ActionBtn(
             text = context.shortNumString(shares, CoreUiR.string.core_ui_title_share),

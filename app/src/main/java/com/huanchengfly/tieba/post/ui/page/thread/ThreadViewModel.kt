@@ -3,6 +3,7 @@ package com.huanchengfly.tieba.post.ui.page.thread
 import android.content.Context
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.util.fastFilter
@@ -113,6 +114,14 @@ class ThreadViewModel @AssistedInject constructor(
      * @see removeFromCollections
      * */
     private var collectionsJob: Job? = null
+
+    /** Session font scale multiplier for reader comfort (0.85x..1.2x). */
+    var readerFontScale by mutableFloatStateOf(1f)
+        private set
+
+    fun onReaderFontScaleChanged(scale: Float) {
+        readerFontScale = scale.coerceIn(0.85f, 1.2f)
+    }
 
     override val errorHandler = TbLiteExceptionHandler(TAG) { _, e, _ ->
         _uiState.update {

@@ -568,4 +568,10 @@
     <string name="welcome_custom_subtitle">个性化你的贴吧 Lite</string>
     <string name="welcome_completed">一切就绪！</string>
     <string name="welcome_completed_subtitle">接下来，登录您的百度账号，然后开始使用吧</string>
+    <string name="title_thread_command">阅读指挥台</string>
+    <string name="sort_label_send">发帖</string>
+    <string name="sort_label_reply">回复</string>
+    <string name="title_thread_font_size">字号</string>
+    <string name="tip_thread_page_progress">第 %1$d / %2$d 页</string>
+    <string name="tip_thread_read_progress">已读 %1$d%%</string>
 </resources>

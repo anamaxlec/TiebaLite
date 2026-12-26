@@ -85,7 +85,6 @@ fun HabitSettingsPage(
                 onClick = onStickyHeaderClicked,
                 leadingIcon = TbIcons.PageHeader,
                 iconTone = PreferenceIconTone.Primary,
-                trailingIcon = TbIcons.KeyboardArrowRight,
             )
 
             collectSeeLzPreference() // 收藏贴自动只看楼主

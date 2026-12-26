@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
@@ -34,6 +35,9 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
 val PreferenceItemPaddingCompact = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
 
 val PreferenceItemPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+
+/** Trailing padding reserved by Material 3 [Switch] for its built-in minimum touch-target expansion. */
+val PreferenceSwitchTrailingCompensation: Dp = (-3).dp
 
 /** Diameter of the tonal circular leading-icon container used by settings rows. */
 val PreferenceLeadingIconSize = 40.dp

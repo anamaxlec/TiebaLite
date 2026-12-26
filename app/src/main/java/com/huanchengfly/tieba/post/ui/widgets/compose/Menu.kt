@@ -178,6 +178,7 @@ fun ClickMenu(
     triggerShape: Shape? = null,
     onDismiss: (() -> Unit)? = null,
     enabled: Boolean = true,
+    menuModifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     LaunchedEffect(interactionSource) {
@@ -189,7 +190,7 @@ fun ClickMenu(
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .onNotNull(triggerShape) { clip(shape = it) }
             .combinedClickable(
                 interactionSource = interactionSource,
@@ -200,23 +201,25 @@ fun ClickMenu(
     ) {
         content()
 
-        Box {
-            DropdownMenuPopup(
-                expanded = menuState.expanded,
-                onDismissRequest = {
-                    menuState.dismiss()
-                    onDismiss?.invoke()
-                },
-                modifier = modifier,
-                popupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(
-                    dropdownMenuAnchorPosition = MenuAnchorPosition.Below,
-                    offset = menuState.offset.toDpOffset()
-                ),
-            ) {
-                DropdownMenuGroup(
-                    shapes = MenuDefaults.groupShapes(),
+        if (menuState.expanded) {
+            Box {
+                DropdownMenuPopup(
+                    expanded = menuState.expanded,
+                    onDismissRequest = {
+                        menuState.dismiss()
+                        onDismiss?.invoke()
+                    },
+                    modifier = menuModifier,
+                    popupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(
+                        dropdownMenuAnchorPosition = MenuAnchorPosition.Below,
+                        offset = menuState.offset.toDpOffset()
+                    ),
                 ) {
-                    MenuScope(menuState, menuItemContentPadding, onDismiss).menuContent()
+                    DropdownMenuGroup(
+                        shapes = MenuDefaults.groupShapes(),
+                    ) {
+                        MenuScope(menuState, menuItemContentPadding, onDismiss).menuContent()
+                    }
                 }
             }
         }
@@ -262,7 +265,7 @@ fun LongClickMenu(
             DropdownMenuPopup(
                 expanded = menuState.expanded,
                 onDismissRequest = menuState::dismiss,
-                modifier = modifier,
+                modifier = Modifier,
                 popupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(
                     dropdownMenuAnchorPosition = MenuAnchorPosition.Below,
                     offset = menuState.offset.toDpOffset()

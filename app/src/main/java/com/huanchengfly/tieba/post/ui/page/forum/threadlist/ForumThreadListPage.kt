@@ -35,6 +35,7 @@ import com.huanchengfly.tieba.post.arch.collectCommonUiEventWithLifecycle
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.core.navigation.LocalBackButtonState
 import com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedCard
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
@@ -93,11 +94,11 @@ private fun TopThreadItem(
         Surface(
             onClick = onClick,
             modifier = modifier,
-            shape = RoundedCornerShape(M3ERadius.Card),
+            shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.m3eCardContainer,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Md),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
             ) {
@@ -179,7 +180,7 @@ fun ForumThreadList(
                 modifier = modifier.fillMaxSize(),
                 state = listState,
                 contentPadding = contentPadding,
-                verticalArrangement = Arrangement.spacedBy(M3ESpacing.GroupItemGap),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
                 isLoading = uiState.isLoadingMore,
                 onLoad = viewModel::loadMore,
                 onLazyLoad = viewModel::loadMore.takeIf { uiState.hasMore },
@@ -190,7 +191,7 @@ fun ForumThreadList(
                 forumRuleTitle?.let { rule ->
                     if (rule.isNotEmpty()) {
                         item(key = "ForumRule") {
-                            Box(modifier = Modifier.padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Sm)) {
+                            Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                                 TopThreadItem(
                                     title = rule,
                                     onClick = onForumRuleClicked,
@@ -220,31 +221,29 @@ fun LazyListScope.forumThreadList(
     onLikeClicked: (ThreadItem) -> Unit,
     hideBlocked: Boolean = false,
 ) {
+    // Top pinned block and regular feed block each form their own continuous segmented group.
     val topCount = threads.takeWhile { it.isTop }.size
+    val regularCount = threads.size - topCount
     itemsIndexed(threads, key = { _, it -> it.id }, ThreadContentType) { index, thread ->
-        // Top threads are non-blockable, rendered as grouped M3E pinned cards
         if (thread.isTop) {
             TopThreadItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        horizontal = M3ESpacing.ScreenHorizontal,
-                        vertical = if (index == topCount - 1) 6.dp else 0.dp,
+                        start = 8.dp,
+                        end = 8.dp,
+                        bottom = if (index == topCount - 1 && regularCount > 0) 6.dp else 0.dp,
                     ),
                 title = thread.title,
                 onClick = { threadClickListeners.onClicked(thread) },
                 position = M3EGroupPosition.of(index = index, count = topCount),
             )
         } else {
+            val regularIndex = index - topCount
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(
-                        start = M3ESpacing.ScreenHorizontal,
-                        end = M3ESpacing.ScreenHorizontal,
-                        top = if (index == topCount) M3ESpacing.Sm else 4.dp,
-                        bottom = 4.dp,
-                    ),
+                    .padding(start = 8.dp, end = 8.dp),
             ) {
                 BlockableContent(
                     blocked = thread.blocked,
@@ -252,7 +251,13 @@ fun LazyListScope.forumThreadList(
                     hideBlockedContent = hideBlocked,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(M3ERadius.Card))
+                        .clip(
+                            m3eGroupedShape(
+                                position = M3EGroupPosition.of(index = regularIndex, count = regularCount),
+                                outerRadius = 16.dp,
+                                innerRadius = 4.dp,
+                            )
+                        )
                         .background(MaterialTheme.colorScheme.m3eCardContainer),
                 ) {
                     FeedCard(

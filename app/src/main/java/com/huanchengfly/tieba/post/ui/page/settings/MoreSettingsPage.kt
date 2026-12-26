@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.components.TiebaWebView.Companion.dumpWebViewVersion
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
-import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceChevron
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceIconTone
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceLeadingIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceLeadingIconContainer
@@ -73,7 +72,6 @@ fun MoreSettingsPage(
                         Icon(ImageVector.vectorResource(id = R.drawable.ic_chrome), contentDescription = null, modifier = Modifier.size(22.dp))
                     }
                 },
-                trailingContent = { PreferenceChevron() },
             )
 
             preference(

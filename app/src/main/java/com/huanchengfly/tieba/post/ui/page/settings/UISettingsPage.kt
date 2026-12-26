@@ -62,7 +62,6 @@ fun UISettingsPage(
                 title = R.string.title_custom_font_size,
                 leadingIcon = Icons.Outlined.FontDownload,
                 iconTone = PreferenceIconTone.Primary,
-                trailingIcon = TbIcons.KeyboardArrowRight,
                 onClick = onNavigateAppFont,
             )
 

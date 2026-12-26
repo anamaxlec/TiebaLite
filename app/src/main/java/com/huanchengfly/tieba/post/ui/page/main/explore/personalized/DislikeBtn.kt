@@ -59,10 +59,10 @@ fun Dislike(
     selectedReasons: Set<Dislike>,
     onDismiss: () -> Unit,
     onDislikeSelected: (Dislike) -> Unit,
-    onDislikeClicked: () -> Unit
+    onDislikeClicked: () -> Unit,
+    menuState: MenuState = rememberMenuState(),
+    showTrigger: Boolean = true,
 ) {
-    val menuState = rememberMenuState()
-
     DislikeMenu(
         menuContent = {
             val toggleButtonShapes = ToggleButtonShapes(
@@ -117,7 +117,8 @@ fun Dislike(
         },
         menuState = menuState,
         menuShape = MaterialTheme.shapes.small,
-        onDismiss = onDismiss
+        onDismiss = onDismiss,
+        showTrigger = showTrigger,
     ) {
         Box(
             modifier = Modifier.size(40.dp/** SmallIconButtonTokens.ContainerHeight */),
@@ -138,6 +139,7 @@ private fun DislikeMenu(
     menuState: MenuState = rememberMenuState(),
     menuShape: Shape = MenuDefaults.shape,
     onDismiss: (() -> Unit)? = null,
+    showTrigger: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val hazeState = LocalHazeState.current
@@ -151,19 +153,27 @@ private fun DislikeMenu(
     }
 
     Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .combinedClickable(
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                onClick = menuState::show
-            ),
+        modifier = if (showTrigger) {
+            Modifier
+                .clip(CircleShape)
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = menuState::show
+                )
+        } else {
+            Modifier.size(0.dp)
+        },
     ) {
-        content()
+        if (showTrigger) content()
         if (!menuState.expanded) return@Box
 
         Box(
-            modifier = Modifier.offset { menuState.offset.round() }
+            modifier = if (showTrigger) {
+                Modifier.offset { menuState.offset.round() }
+            } else {
+                Modifier.align(Alignment.TopCenter)
+            },
         ) {
             DropdownMenu(
                 expanded = menuState.expanded,

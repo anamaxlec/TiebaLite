@@ -28,7 +28,6 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.data.model.settings.Settings
 import com.huanchengfly.tieba.post.core.data.model.settings.SignConfig
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
-import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceChevron
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceIconTone
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceLeadingIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedPreference
@@ -82,7 +81,6 @@ private fun SegmentedPrefsScope.batteryOpPreference(modifier: Modifier = Modifie
                 leadingIcon = {
                     PreferenceLeadingIcon(Icons.Outlined.BatteryAlert, tone = PreferenceIconTone.Primary)
                 },
-                trailingContent = { PreferenceChevron() },
                 onClick = {
                     if (!context.isIgnoringBatteryOptimizations()) {
                         context.requestIgnoreBatteryOptimizations()

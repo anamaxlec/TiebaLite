@@ -5,6 +5,7 @@ import android.content.pm.verify.domain.DomainVerificationUserState
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ContentPasteSearch
@@ -15,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.getSystemService
@@ -70,7 +72,12 @@ fun SettingsSegmentedPrefsScope<PrivacySettings>.appLinkPreference() = customPre
         trailingContent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { {
             val checked by opensInAppState()
             if (checked != null) {
-                Switch(checked!!, onCheckedChange = null, interactionSource = interactionSource)
+                Switch(
+                checked = checked!!,
+                onCheckedChange = null,
+                modifier = Modifier.offset(x = com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceSwitchTrailingCompensation),
+                interactionSource = interactionSource,
+            )
             }
         } } else {
             null

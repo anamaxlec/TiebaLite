@@ -116,8 +116,8 @@ fun ThreadStorePage(
             }
 
             val listContentPadding = PaddingValues(
-                start = contentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + M3ESpacing.ScreenHorizontal,
-                end = contentPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + M3ESpacing.ScreenHorizontal,
+                start = contentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 8.dp,
+                end = contentPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 8.dp,
                 top = M3ESpacing.Sm,
                 bottom = M3ESpacing.Xxl,
             )
@@ -132,7 +132,7 @@ fun ThreadStorePage(
                 SwipeUpLazyLoadColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = listContentPadding,
-                    verticalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                     isLoading = uiState.isLoadingMore,
                     onLoad = viewModel::onLoadMore,
                     onLazyLoad = viewModel::onLoadMore.takeIf { uiState.hasMore },
@@ -140,8 +140,9 @@ fun ThreadStorePage(
                         LoadMoreIndicator(noMore = !uiState.hasMore, onThreshold = it)
                     }
                 ) {
-                    itemsIndexed(items = data, key = { _, it -> it.id }) { _, info ->
+                    itemsIndexed(items = data, key = { _, it -> it.id }) { index, info ->
                         StoreItem(
+                            position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, data.size),
                             modifier = Modifier.animateItem(),
                             info = info,
                             onUserClick = onUserClicked,
@@ -162,6 +163,7 @@ private fun StoreItem(
     onDelete: (ThreadStore) -> Unit,
     onClick: (ThreadStore) -> Unit,
     modifier: Modifier = Modifier,
+    position: com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single,
 ) {
     val hasUpdate = info.count != 0 && info.postNo != 0
 
@@ -174,15 +176,15 @@ private fun StoreItem(
         val colorScheme = MaterialTheme.colorScheme
         Surface(
             modifier = modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(M3ERadius.Card),
+            shape = com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape(position, outerRadius = 16.dp, innerRadius = 4.dp),
             color = colorScheme.m3eCardContainer,
             contentColor = colorScheme.onSurface,
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(M3ESpacing.CardPadding),
-                verticalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SharedTransitionUserHeader(
                     user = info.author,
@@ -193,14 +195,13 @@ private fun StoreItem(
                         null
                     },
                     onClick = { onUserClick(info.author, info.id.toString()) },
-                ) {
-                    Spacer(Modifier.weight(1.0f))
-
-                    M3EPillTag(
-                        text = stringResource(id = R.string.title_forum_name, info.forumName),
-                        containerColor = colorScheme.secondaryContainer,
-                    )
-                }
+                    content = {
+                        M3EPillTag(
+                            text = stringResource(id = R.string.title_forum_name, info.forumName),
+                            containerColor = colorScheme.secondaryContainer,
+                        )
+                    },
+                )
 
                 Text(
                     text = info.title,

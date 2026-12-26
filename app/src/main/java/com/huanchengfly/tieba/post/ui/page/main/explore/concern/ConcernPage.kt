@@ -59,7 +59,7 @@ fun ConcernPage(
     ) {
         val gridColumns = defaultGridCells()
         val isCardLayout = !gridColumns.isList
-        val itemModifier = Modifier.exploreFeedItemModifier(isCardLayout)
+        
 
         PullToRefreshBox(
             modifier = Modifier.padding(horizontal = 8.dp),
@@ -75,15 +75,18 @@ fun ConcernPage(
                 columns = gridColumns,
                 state = gridState,
                 modifier = modifier.fillMaxSize(),
-                contentPadding = contentPadding + PaddingValues(horizontal = 4.dp, vertical = 8.dp),
-                verticalItemSpacing = if (isCardLayout) 12.dp else 10.dp,
-                horizontalArrangement = Arrangement.spacedBy(if (isCardLayout) 12.dp else 0.dp),
+                contentPadding = contentPadding + PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                verticalItemSpacing = if (isCardLayout) 8.dp else 2.dp,
+                horizontalArrangement = Arrangement.spacedBy(if (isCardLayout) 8.dp else 0.dp),
                 isLoading = { uiState.isLoadingMore },
                 onLazyLoad = viewModel::onLoadMore.takeIf { uiState.hasMore },
             ) {
-                itemsIndexed(uiState.data, key = { _, it -> it.id }, ThreadContentType) { _, thread ->
+                itemsIndexed(uiState.data, key = { _, it -> it.id }, ThreadContentType) { index, thread ->
                     FeedCard(
-                        modifier = itemModifier.padding(horizontal = if (isCardLayout) 0.dp else 8.dp),
+                        modifier = Modifier.exploreFeedItemModifier(
+                            cardLayout = isCardLayout,
+                            position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, uiState.data.size),
+                        ),
                         thread = thread,
                         onClick = threadClickListeners.onClicked,
                         onLike = viewModel::onThreadLikeClicked,

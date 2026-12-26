@@ -57,7 +57,6 @@ import com.huanchengfly.tieba.post.getColorCompat
 import com.huanchengfly.tieba.post.ui.page.welcome.UaWebView
 import com.huanchengfly.tieba.post.ui.widgets.compose.AlertDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
-import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceChevron
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.preference
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import java.text.SimpleDateFormat
@@ -108,7 +107,6 @@ fun AboutPage(
                 onClick = onDisclaimerClicked,
                 title = { Text(text = stringResource(R.string.title_disclaimer)) },
                 icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
-                trailingContent = { PreferenceChevron() },
             )
 
             preference(
@@ -116,7 +114,6 @@ fun AboutPage(
                 title = { Text(text = stringResource(R.string.about_source_code)) },
                 summary = { Text(text = URL_PROJECT_GITHUB) },
                 icon = { Icon(TbIcons.GitHub, contentDescription = null) },
-                trailingContent = { PreferenceChevron() },
             )
 
             preference(
@@ -124,7 +121,6 @@ fun AboutPage(
                 title = { Text(text = stringResource(R.string.about_license)) },
                 summary = { Text(text = "GNU GENERAL PUBLIC LICENSE Version 3") },
                 icon = { Icon(TbIcons.License, contentDescription = null) },
-                trailingContent = { PreferenceChevron() },
             )
         }
     }

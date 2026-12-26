@@ -59,6 +59,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.PaddingValues
@@ -161,8 +163,8 @@ fun TopicDetailPage(
                             ) {
                                 FeedCard(
                                     modifier = Modifier
-                                        .padding(horizontal = 16.dp, vertical = 5.dp)
-                                        .clip(RoundedCornerShape(M3ERadius.Card))
+                                        .padding(horizontal = 8.dp, vertical = 1.dp)
+                                        .clip(m3eGroupedShape(M3EGroupPosition.of(index, uiState.threads.size), outerRadius = 16.dp, innerRadius = 4.dp))
                                         .background(MaterialTheme.colorScheme.m3eCardContainer),
                                     thread = item,
                                     onClick = threadClickListeners.onClicked,

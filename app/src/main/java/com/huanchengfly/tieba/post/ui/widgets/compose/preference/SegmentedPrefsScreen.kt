@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
@@ -334,7 +335,6 @@ private open class SegmentedPrefsScopeImpl(
                 leadingIcon = leadingIcon?.let {
                     { PreferenceLeadingIcon(imageVector = it, tone = iconTone) }
                 },
-                trailingContent = { PreferenceChevron() },
                 summary = summary,
                 enabled = enabled,
                 onClick = dialogState::show
@@ -462,6 +462,7 @@ private class SettingsSegmentedPrefsScopeImpl<T>(
                         enabled = enabled,
                         onCheckedChange = null,
                         interactionSource = interactionSource,
+                        modifier = Modifier.offset(x = PreferenceSwitchTrailingCompensation),
                     )
                 },
                 summary = summary?.let {

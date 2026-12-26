@@ -681,7 +681,7 @@ private fun <T : HistoryUiModel> HistoryColumn(
                     val interactionSource = remember { MutableInteractionSource() }
                     val selected = selectedItems.contains(history)
                     val position = historyGroupedPosition(index = i, pagedItems = pagedItems)
-                    val shape = m3eGroupedShape(position)
+                    val shape = m3eGroupedShape(position, outerRadius = 16.dp, innerRadius = 4.dp)
                     val containerColor = if (selected) {
                         MaterialTheme.colorScheme.secondaryContainer
                     } else {
@@ -711,8 +711,8 @@ private fun <T : HistoryUiModel> HistoryColumn(
                         ) {
                             Box(
                                 modifier = Modifier.padding(
-                                    horizontal = M3ESpacing.CardPadding,
-                                    vertical = M3ESpacing.Md,
+                                    horizontal = 12.dp,
+                                    vertical = 10.dp,
                                 )
                             ) {
                                 when (history) {

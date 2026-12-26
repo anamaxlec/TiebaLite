@@ -2,6 +2,7 @@ package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -125,7 +126,7 @@ val ThreadContentType: (index: Int, item: ThreadItem) -> FeedType by unsafeLazy 
     }
 }
 
-internal val CardHorizontalSpacing = 16.dp
+internal val CardHorizontalSpacing = 10.dp
 
 internal val DefaultCardPaddings = PaddingValues(horizontal = CardHorizontalSpacing)
 
@@ -154,23 +155,31 @@ fun Card(
     content: @Composable ColumnScope.() -> Unit = {},
     action: @Composable (ColumnScope.() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = DefaultCardPaddings,
 ) {
     Column(
         modifier = modifier
             .block {
-                onClick?.let { clickable(onClick = it) }
+                if (onLongClick != null) {
+                    combinedClickable(
+                        onClick = { onClick?.invoke() },
+                        onLongClick = onLongClick,
+                    )
+                } else {
+                    onClick?.let { clickable(onClick = it) }
+                }
             }
             .block {
-                if (action != null) padding(top = 16.dp) else padding(vertical = 16.dp)
+                if (action != null) padding(top = 10.dp) else padding(vertical = 10.dp)
             }
             .padding(contentPadding)
     ) {
         header()
 
         Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(top = 6.dp),
             content = content
         )
 
@@ -215,7 +224,7 @@ fun buildThreadContent(
     if (showTitle) {
         withStyle(
             style = SpanStyle(
-                fontSize = 16.sp, // TypeScaleTokens.BodyLargeSize
+                fontSize = 15.sp, // Compact feed title size
                 fontWeight = FontWeight.Bold
             )
         ) {
@@ -291,9 +300,9 @@ fun ForumInfoChip(
         modifier = modifier
             .height(IntrinsicSize.Min)
             .clip(CircleShape)
-            .background(color = MaterialTheme.colorScheme.tertiaryContainer)
+            .background(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f))
             .clickable(onClick = onClick)
-            .padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+            .padding(start = 3.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ButtonDefaults.IconSpacing),
     ) {
@@ -326,7 +335,7 @@ private fun MediaPlaceholder(
     ) {
         Row(
             modifier = modifier
-                .clip(RoundedCornerShape(M3ERadius.Media))
+                .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .onNotNull(onClick) {
                     clickable(onClick = it)
@@ -382,7 +391,7 @@ fun ThreadMedia(
                     modifier = Modifier
                         .fillMaxWidth(singleMediaFraction)
                         .aspectRatio(ratio = max(videoInfo.item.aspectRatio(), 16f / 9))
-                        .clip(RoundedCornerShape(M3ERadius.Media)),
+                        .clip(RoundedCornerShape(12.dp)),
                     url = videoInfo.item.videoUrl,
                     thumbnailUrl = videoInfo.item.thumbnailUrl,
                     mediaId = videoInfo.item.videoMD5,
@@ -419,12 +428,12 @@ fun ThreadMedia(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(mediaWidthFraction)
-                        .aspectRatio(if (isSinglePhoto) 2f else 3f)
+                        .aspectRatio(if (isSinglePhoto) 2.1f else 3.2f)
                 ) {
                     Row(
                         modifier = Modifier
                             .matchParentSize()
-                            .clip(RoundedCornerShape(M3ERadius.Media)),
+                            .clip(RoundedCornerShape(12.dp)),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         for (index in 0 until min(medias.size, MAX_PHOTO_IN_ROW)) {
@@ -499,7 +508,7 @@ fun OriginThreadCard(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(M3ERadius.Media))
+            .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .onNotNull(onClick) { clickable(onClick = it) }
             .padding(14.dp),
@@ -531,6 +540,7 @@ fun FeedCard(
     onClickForum: ((ThreadItem) -> Unit)? = null, // Parse Null to Hide ForumInfo
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
     cardDivider: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
     dislikeAction: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -551,10 +561,10 @@ fun FeedCard(
                 PbContentText(
                     text = thread.content,
                     modifier = Modifier.fillMaxWidth(),
-                    fontSize = 15.sp,
-                    lineSpacing = 0.8.sp,
+                    fontSize = 14.sp,
+                    lineSpacing = 0.6.sp,
                     overflow = TextOverflow.Ellipsis,
-                    maxLines = 5,
+                    maxLines = 3,
                     style = MaterialTheme.typography.bodyLarge
                 )
             }
@@ -577,7 +587,7 @@ fun FeedCard(
         },
         action = {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(modifier = Modifier.weight(1.0f)) {
@@ -605,6 +615,7 @@ fun FeedCard(
             }
         },
         onClick = { onClick(thread) },
+        onLongClick = onLongClick,
         modifier = modifier
             .onCase(cardDivider) { cardBottomDivider(DividerDefaults.color) },
     )

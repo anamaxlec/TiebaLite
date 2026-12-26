@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AlignVerticalTop
@@ -319,15 +320,18 @@ internal fun StateScreenScope.ThreadContent(
                 }
             }
         ) {
-            val postItemContent: @Composable LazyItemScope.(item: PostData) -> Unit = { post ->
-                PostCard(post, immersiveMode, isCollected = post.id == collectPid, clickListeners)
+            val replyCount = state.data.size + (latestPosts?.size ?: 0)
+            val postItemContent: @Composable LazyItemScope.(index: Int, item: PostData) -> Unit = { index, post ->
+                val pos = if (state.data.isEmpty()) com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single
+                else com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, state.data.size)
+                PostCard(post, immersiveMode, isCollected = post.id == collectPid, clickListeners, position = pos)
             }
 
             item(key = Type.FirstPost.key, contentType = Type.FirstPost) {
                 val firstPost = state.firstPost ?: return@item
                 val isCollected = firstPost.id == collectPid
                 Column {
-                    PostCard(firstPost, immersiveMode, isCollected, clickListeners)
+                    PostCard(firstPost, immersiveMode, isCollected, clickListeners, position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single)
 
                     state.thread?.originThreadInfo?.let { info ->
                         OriginThreadCard(
@@ -370,7 +374,7 @@ internal fun StateScreenScope.ThreadContent(
             }
 
             if (state.sortType == ThreadSortType.BY_DESC && !latestPosts.isNullOrEmpty()) {
-                items(latestPosts, key = { post -> "LatestPost_${post.id}" }, itemContent = postItemContent)
+                itemsIndexed(latestPosts, key = { _, post -> "LatestPost_${post.id}" }) { idx, post -> postItemContent(idx, post) }
                 postTipItem(isDesc = true)    // DESC tip on bottom
             }
 
@@ -391,12 +395,12 @@ internal fun StateScreenScope.ThreadContent(
                     )
                 }
             } else {
-                items(items = state.data, key = { it.id }, contentType = { Type.Post }, postItemContent)
+                itemsIndexed(items = state.data, key = { _, it -> it.id }, contentType = { _, _ -> Type.Post }) { index, post -> postItemContent(index, post) }
             }
 
             if (state.sortType != ThreadSortType.BY_DESC && !latestPosts.isNullOrEmpty()) {
                 postTipItem(isDesc = false)  // ASC Tip on top
-                items(items = latestPosts, key = { post -> "LatestPost_${post.id}" }, itemContent = postItemContent)
+                itemsIndexed(items = latestPosts, key = { _, post -> "LatestPost_${post.id}" }) { idx, post -> postItemContent(idx, post) }
             }
         }
     }
@@ -529,15 +533,15 @@ fun ThreadHeader(
 ) = Row(
     modifier = modifier
         .fillMaxWidth()
-        .padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Sm),
+        .padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
 ) {
     Text(
         text = stringResource(R.string.title_thread_header, replyNum.toString()),
-        style = MaterialTheme.typography.labelLarge,
+        style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.onSurface,
     )
 
     Spacer(modifier = Modifier.weight(1f))
@@ -545,7 +549,7 @@ fun ThreadHeader(
     com.huanchengfly.tieba.post.core.ui.component.M3EPillTag(
         text = stringResource(R.string.title_see_lz),
         onClick = onSeeLzChanged,
-        containerColor = if (isSeeLz) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.m3eElevatedContainer,
+        containerColor = if (isSeeLz) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
         contentColor = if (isSeeLz) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
     )
 

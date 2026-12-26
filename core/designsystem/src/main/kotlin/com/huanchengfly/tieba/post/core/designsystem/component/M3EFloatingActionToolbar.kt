@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FloatingActionButton
@@ -136,8 +138,8 @@ fun M3EFloatingActionToolbar(
             colors = colors,
             contentPadding = contentPadding,
             scrollBehavior = scrollBehavior,
-            expandedShadowElevation = M3EElevation.FloatingBar,
-            collapsedShadowElevation = M3EElevation.FloatingBar,
+            expandedShadowElevation = 0.dp,
+            collapsedShadowElevation = 0.dp,
             content = content,
         )
     } else {
@@ -147,8 +149,8 @@ fun M3EFloatingActionToolbar(
             colors = colors,
             contentPadding = contentPadding,
             scrollBehavior = scrollBehavior,
-            expandedShadowElevation = M3EElevation.FloatingBar,
-            collapsedShadowElevation = M3EElevation.FloatingBar,
+            expandedShadowElevation = 0.dp,
+            collapsedShadowElevation = 0.dp,
             content = content,
         )
     }
@@ -164,29 +166,32 @@ fun M3EFloatingToolbarPrimaryFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     label: String? = null,
-    shape: Shape = SquircleShape.Medium,
+    size: Dp = M3EMetrics.ContextualPrimaryActionSize,
+    shape: Shape = RoundedCornerShape(16.dp),
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
 ) {
     val haptic = LocalHapticFeedback.current
     if (label == null) {
-        FloatingActionButton(
-            onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                onClick()
-            },
-            modifier = modifier.size(M3EMetrics.FloatingFabSize),
-            shape = shape,
-            containerColor = containerColor,
-            contentColor = contentColor,
-            elevation = FloatingActionButtonDefaults.elevation(
-                defaultElevation = M3EElevation.FloatingFab,
-            ),
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(shape)
+                .background(color = containerColor, shape = shape)
+                .clickable(
+                    role = Role.Button,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                        onClick()
+                    },
+                ),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                modifier = Modifier.size(24.dp),
+                tint = contentColor,
+                modifier = Modifier.size(22.dp),
             )
         }
     } else {
@@ -195,11 +200,12 @@ fun M3EFloatingToolbarPrimaryFab(
                 haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
                 onClick()
             },
-            modifier = modifier.height(M3EMetrics.FloatingFabSize),
-            shape = CircleShape,
+            modifier = modifier.height(M3EMetrics.ContextualPrimaryActionSize),
+            shape = RoundedCornerShape(16.dp),
             color = containerColor,
             contentColor = contentColor,
-            shadowElevation = M3EElevation.FloatingFab,
+            shadowElevation = 0.dp,
+            border = null,
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp),

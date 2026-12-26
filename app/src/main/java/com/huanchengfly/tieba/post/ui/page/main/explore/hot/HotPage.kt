@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -131,8 +132,8 @@ fun HotPage(
                 state = gridState,
                 modifier = modifier.fillMaxSize().testColumn(),
                 contentPadding = contentPadding,
-                verticalItemSpacing = if (useCardLayout) 12.dp else 10.dp,
-                horizontalArrangement = Arrangement.spacedBy(if (useCardLayout) 12.dp else 0.dp),
+                verticalItemSpacing = if (useCardLayout) 8.dp else 2.dp,
+                horizontalArrangement = Arrangement.spacedBy(if (useCardLayout) 8.dp else 0.dp),
             ) {
                 if (topicList.isNotEmpty()) {
                     singleLineItem(key = HotType.TopicHeader, contentType = HotType.TopicHeader) {
@@ -253,9 +254,16 @@ fun HotPage(
                     contentType = { _,_ -> HotType.Thread }
                 ) { index, thread ->
                     trace(MacrobenchmarkConstant.TRACE_FEED_CARD) {
+                        val threadIdx = threadList.indexOfFirst { it.id == thread.id }.coerceAtLeast(0)
+                        val pos = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(threadIdx, threadList.size)
                         FeedCard(
                             modifier = Modifier
-                                .padding(horizontal = if (useCardLayout) 0.dp else 8.dp)
+                                .then(
+                                    if (useCardLayout) Modifier.padding(horizontal = 8.dp)
+                                        .clip(RoundedCornerShape(M3ERadius.Card))
+                                        .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow)
+                                    else Modifier.exploreFeedItemModifier(cardLayout = false, position = pos)
+                                )
                                 .onNotNull(itemPlacementSpec) {
                                     animateItem(fadeInSpec = null, placementSpec = it, fadeOutSpec = null)
                                 }

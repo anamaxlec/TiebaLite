@@ -7,13 +7,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
@@ -21,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -28,31 +30,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.core.designsystem.theme.BebasFamily
-import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
-import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
-import com.huanchengfly.tieba.post.core.designsystem.theme.m3eElevatedContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
-import com.huanchengfly.tieba.post.core.ui.component.Chip
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.core.ui.modifier.withNonNull
+import com.huanchengfly.tieba.post.ui.common.LocalThreadReadingLineHeight
 import com.huanchengfly.tieba.post.ui.models.PostData
 import com.huanchengfly.tieba.post.ui.models.SubPostItemData
 import com.huanchengfly.tieba.post.ui.page.subposts.PostLikeButton
@@ -63,18 +60,17 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MenuScope
 import com.huanchengfly.tieba.post.ui.widgets.compose.PbContentText
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
+import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.LocalAccount
 import com.huanchengfly.tieba.post.utils.StringUtil
 
-/** The column left of a floor that holds its author's avatar, floor number and rule. */
-private val Gutter = 46.dp
-internal val ThreadAvatarSize = Sizes.Small
-internal val FloorBadgePaddingTop = 8.dp
+/** Avatar size for clean, badge-free floor headers. */
+internal val ThreadAvatarSize: androidx.compose.ui.unit.Dp = 36.dp
 
-internal val PostContainerPadding = PaddingValues(16.dp)
+@Deprecated("Avatar sticky offsets are now per-row without overlapping floor badges", ReplaceWith("0.dp"))
+internal val FloorBadgePaddingTop = 0.dp
 
-private val SubPostHorizontalPadding = 12.dp
+internal val PostContainerPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
 
 @Immutable
 internal class PostClickListeners(
@@ -116,18 +112,25 @@ private fun PostClickListeners.postMenuItems(
     }
 }
 
+/**
+ * Clean M3E forum reading layout:
+ * - Floor 1 (OP) is a reader-style "front page" surface: wide 8dp outer margins, comfortable 16dp text margins,
+ *   prominent title first, clean author strip (avatar + name + tiny Lz tag, meta line with time · IP),
+ *   soft monospaced-like floor number aligned on the right (`1L`), and ~1.52x reading line height.
+ * - Replies are compact 8dp-margin / 2dp-gap segmented cards (`[position]` = Top/Middle/Bottom/Single)
+ *   with `12.dp x 10.dp` inner padding, `12.dp` inner surface sub-post preview containers, and inline like button.
+ */
 @Composable
 internal fun PostCard(
     post: PostData,
     immersiveMode: Boolean = false,
     isCollected: Boolean = false,
     clickListeners: PostClickListeners,
+    position: M3EGroupPosition = M3EGroupPosition.Single,
 ) {
     val context = LocalContext.current
-    val hasPadding = post.floor > 1 && !immersiveMode
-    val contentIndent = if (hasPadding) Modifier.padding(start = ThreadAvatarSize + 8.dp) else Modifier
+    val isOp = post.floor == 1
     val author = post.author
-    val levelColor = Color(com.huanchengfly.tieba.post.utils.ColorUtils.getIconColorByLevel(author.levelId))
 
     BlockableContent(
         blocked = post.blocked,
@@ -144,114 +147,59 @@ internal fun PostCard(
                 clickListeners.postMenuItems(post, isCollected)
             },
             indication = null,
-            shape = RoundedCornerShape(M3ERadius.Card),
+            shape = if (isOp) RoundedCornerShape(16.dp) else m3eGroupedShape(position, outerRadius = 16.dp, innerRadius = 4.dp),
         ) {
             Surface(
                 modifier = Modifier
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .padding(horizontal = 8.dp, vertical = if (isOp) 2.dp else 0.dp)
                     .fillMaxWidth(),
-                shape = RoundedCornerShape(M3ERadius.Card),
+                shape = if (isOp) {
+                    RoundedCornerShape(16.dp)
+                } else {
+                    m3eGroupedShape(position = position, outerRadius = 16.dp, innerRadius = 4.dp)
+                },
                 color = MaterialTheme.colorScheme.m3eCardContainer,
             ) {
                 var floorHeight by remember { mutableIntStateOf(0) }
                 Column(
                     modifier = Modifier
                         .padding(
-                            horizontal = M3ESpacing.CardPadding,
-                            vertical = if (post.floor == 1) M3ESpacing.Xl else M3ESpacing.Lg,
+                            horizontal = if (isOp) 16.dp else 12.dp,
+                            vertical = if (isOp) 14.dp else 10.dp,
                         )
                         .onSizeChanged { floorHeight = it.height },
-                    verticalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
+                    verticalArrangement = Arrangement.spacedBy(if (isOp) 12.dp else 8.dp),
                 ) {
-                    if (!immersiveMode) {
-                        UserHeader(
-                            modifier = Modifier,
-                            avatar = {
-                                FloorBadge(post = post, floorHeight = floorHeight) {
-                                    clickListeners.onUserClick(post)
-                                }
-                            },
-                            name = {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
-                                ) {
-                                    Text(
-                                        text = author.userShowBothName ?: author.nameShow,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false),
-                                    )
-                                    M3EPillTag(
-                                        text = author.levelId.toString(),
-                                        containerColor = levelColor.copy(alpha = 0.16f),
-                                        contentColor = levelColor,
-                                    )
-                                    if (author.isLz) {
-                                        M3EPillTag(text = stringResource(id = R.string.tip_lz))
-                                    }
-                                    if (!author.bawuType.isNullOrBlank()) {
-                                        M3EPillTag(
-                                            text = author.bawuType,
-                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        )
-                                    }
-                                }
-                            },
-                            desc = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
-                                ) {
-                                    Text(
-                                        text = remember(post.time, post.floor) {
-                                            buildString {
-                                                if (post.time != 0L) {
-                                                    append(com.huanchengfly.tieba.post.utils.DateTimeUtils.getRelativeTimeString(context, post.time))
-                                                }
-                                                if (post.floor > 1) {
-                                                    if (isNotEmpty()) append(" · ")
-                                                    append(post.floor).append("L")
-                                                }
-                                            }
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    if (author.ip.isNotEmpty()) {
-                                        M3EPillTag(
-                                            text = author.ip,
-                                            containerColor = MaterialTheme.colorScheme.m3eElevatedContainer,
-                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            },
-                        ) {
-                            if (post.floor > 1 && clickListeners.onLikeClick != null) {
-                                PostLikeButton(like = post.like) {
-                                    clickListeners.onLikeClick(post)
-                                }
-                            }
+                    if (isOp) {
+                        // Title-first reader front page
+                        if (!post.title.isNullOrEmpty()) {
+                            Text(
+                                text = post.title,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                lineHeight = 29.sp,
+                                letterSpacing = 0.1.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
                         }
                     }
 
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = contentIndent.fillMaxWidth(),
-                    ) {
-                        if (!post.title.isNullOrEmpty() && post.floor == 1) {
-                            Text(
-                                text = post.title,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                                lineHeight = 26.sp,
-                            )
-                        }
+                    if (!immersiveMode) {
+                        PostAuthorRow(
+                            post = post,
+                            isCollected = isCollected,
+                            floorHeight = floorHeight,
+                            onUserClick = { clickListeners.onUserClick(post) },
+                            onLikeClick = clickListeners.onLikeClick?.takeIf { !isOp }?.let {
+                                { clickListeners.onLikeClick(post) }
+                            },
+                        )
+                    }
 
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(if (isOp) 12.dp else 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         AnimatedVisibility(isCollected) {
                             M3EPillTag(
                                 text = stringResource(id = R.string.title_collected_floor),
@@ -261,8 +209,12 @@ internal fun PostCard(
                             )
                         }
 
-                        post.contentRenders.fastForEach {
-                            it.Render()
+                        CompositionLocalProvider(
+                            LocalThreadReadingLineHeight provides if (isOp) 25.sp else 23.sp,
+                        ) {
+                            post.contentRenders.fastForEach {
+                                it.Render()
+                            }
                         }
 
                         if (!post.subPosts.isNullOrEmpty() && !immersiveMode) {
@@ -275,54 +227,115 @@ internal fun PostCard(
     }
 }
 
-/**
- * The avatar with the floor number on a tab across its lower edge.
- */
 @Composable
-private fun FloorBadge(modifier: Modifier = Modifier, post: PostData, floorHeight: Int, onClick: () -> Unit) {
-    val threadStickyAvatarState = if (post.floor > 1) LocalThreadStickyAvatarState.current else null
+private fun PostAuthorRow(
+    post: PostData,
+    isCollected: Boolean,
+    floorHeight: Int,
+    onUserClick: () -> Unit,
+    onLikeClick: (() -> Unit)?,
+) {
+    val context = LocalContext.current
+    val author = post.author
+    val levelColor = Color(com.huanchengfly.tieba.post.utils.ColorUtils.getIconColorByLevel(author.levelId))
+    val isOp = post.floor == 1
+    val threadStickyAvatarState = if (!isOp) LocalThreadStickyAvatarState.current else null
 
-    Box(
-        modifier = modifier
-            .withNonNull(threadStickyAvatarState) {
-                Modifier.offsetAvatar(key = post.id, floorHeight)
-            },
-        contentAlignment = Alignment.BottomCenter,
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(
             modifier = Modifier
                 .size(ThreadAvatarSize)
-                .clickableNoIndication(onClick = onClick),
-            data = StringUtil.getAvatarUrl(post.author.portrait),
-            // It opens the author's profile, so it reads as the author
-            contentDescription = post.author.nameShow.ifEmpty { post.author.name },
+                .withNonNull(threadStickyAvatarState) {
+                    Modifier.offsetAvatar(key = post.id, floorHeight)
+                }
+                .clickableNoIndication(onClick = onUserClick),
+            data = author.avatarUrl.ifEmpty { StringUtil.getAvatarUrl(author.portrait) },
+            contentDescription = author.nameShow.ifEmpty { author.name },
         )
 
-        // Outside the avatar's clip, so it can be wider than the avatar
-        Box(
-            modifier = Modifier
-                .graphicsLayer {
-                    translationY = FloorBadgePaddingTop.toPx()
-                }
-                .widthIn(max = Gutter)
-                .background(MaterialTheme.colorScheme.m3eCardContainer, CircleShape)
-                .padding(2.dp)
-                .background(MaterialTheme.colorScheme.tertiaryContainer, CircleShape)
-                .padding(horizontal = 5.dp),
-            contentAlignment = Alignment.Center,
+        Spacer(modifier = Modifier.width(10.dp))
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            BasicText(
-                text = "${post.floor}L",
-                style = TextStyle(
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                    fontFamily = BebasFamily,
-                    fontSize = 12.sp,
-                    lineHeight = 14.sp,
-                ),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = author.userShowBothName ?: author.nameShow,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (author.isLz) {
+                    Text(
+                        text = stringResource(id = R.string.tip_lz),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                    )
+                } else {
+                    Text(
+                        text = "Lv.${author.levelId}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = levelColor,
+                    )
+                }
+                if (!author.bawuType.isNullOrBlank()) {
+                    Text(
+                        text = author.bawuType,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                }
+            }
+
+            Text(
+                text = buildString {
+                    if (post.time != 0L) {
+                        append(DateTimeUtils.getRelativeTimeString(context, post.time))
+                    }
+                    if (author.ip.isNotEmpty()) {
+                        if (isNotEmpty()) append(" · ")
+                        append(author.ip)
+                    }
+                },
+                style = MaterialTheme.typography.bodySmall,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
+                overflow = TextOverflow.Ellipsis,
             )
         }
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        if (onLikeClick != null) {
+            PostLikeButton(like = post.like, onClick = onLikeClick)
+            Spacer(modifier = Modifier.width(6.dp))
+        }
+
+        Text(
+            text = "${post.floor}L",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.3.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+        )
     }
 }
 
@@ -336,12 +349,14 @@ private fun SubPostContent(
 
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(M3ERadius.Small),
-        color = MaterialTheme.colorScheme.m3eGroupedItemContainer,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             post.subPosts.fastForEach { item ->
                 BlockableContent(
@@ -349,9 +364,7 @@ private fun SubPostContent(
                     blockedTip = {
                         Text(
                             text = stringResource(id = R.string.tip_blocked_sub_post),
-                            modifier = Modifier
-                                .padding(horizontal = SubPostHorizontalPadding)
-                                .fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth(),
                             style = MaterialTheme.typography.labelLarge,
                         )
                     },
@@ -359,7 +372,7 @@ private fun SubPostContent(
                 ) {
                     SubPostItem(
                         subPost = item,
-                        modifier = Modifier.padding(horizontal = SubPostHorizontalPadding),
+                        modifier = Modifier.fillMaxWidth(),
                         onReplyClick = clickListeners.onSubPostReplyClick?.let {
                             { it.invoke(post, item) }
                         },
@@ -376,12 +389,14 @@ private fun SubPostContent(
                 text = stringResource(R.string.open_all_sub_posts, post.subPostNumber),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(6.dp))
                     .clickable {
                         clickListeners.onOpenSubPosts(post, 0)
                     }
-                    .padding(vertical = 2.dp, horizontal = SubPostHorizontalPadding),
+                    .padding(vertical = 2.dp),
                 color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }
@@ -414,11 +429,11 @@ private fun SubPostItem(
     ) {
         PbContentText(
             text = subPost.abstractContent!!,
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier,
             overflow = TextOverflow.Ellipsis,
             maxLines = 4,
-            lineSpacing = 0.4.sp,
-            style = MaterialTheme.typography.bodyMedium,
+            lineSpacing = 1.sp,
+            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 19.sp),
         )
     }
 }

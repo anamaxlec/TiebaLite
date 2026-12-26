@@ -33,10 +33,16 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.PostAdd
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -63,6 +69,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -83,12 +90,13 @@ import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.core.data.model.settings.ForumFAB
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
-import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingActionToolbar
-import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingToolbarAction
+import com.huanchengfly.tieba.post.core.designsystem.component.M3ECapsuleAction
+import com.huanchengfly.tieba.post.core.designsystem.component.M3ECapsuleStatusChip
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EContextualCapsuleBar
 import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingToolbarPrimaryFab
 import com.huanchengfly.tieba.post.core.designsystem.component.m3eFloatingToolbarBottomPadding
-import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EFloatingToolbarScrollBehavior
 import com.huanchengfly.tieba.post.core.ui.component.M3ELinearWavyProgress
 import com.huanchengfly.tieba.post.core.ui.component.M3ESplitActionButton
 import com.huanchengfly.tieba.post.core.ui.component.M3EBackButton
@@ -100,7 +108,6 @@ import com.huanchengfly.tieba.post.core.network.model.protos.FrsTabInfo
 import com.huanchengfly.tieba.post.core.ui.FloatProducer
 import com.huanchengfly.tieba.post.core.ui.animation.localSharedBounds
 import com.huanchengfly.tieba.post.core.ui.component.ActionItem
-import com.huanchengfly.tieba.post.core.ui.component.Chip
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowHeightCompact
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
@@ -225,7 +232,6 @@ fun ForumPage(
     val listStates by rememberUpdatedState(rememberPagerListStates(pagerState.pageCount))
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val scrollOrientationConnection = rememberScrollOrientationConnection()
-    val toolbarScrollBehavior = rememberM3EFloatingToolbarScrollBehavior()
 
     viewModel.uiEvent.collectUiEventWithLifecycle {
         val message = when (it) {
@@ -460,8 +466,7 @@ fun ForumPage(
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(toolbarScrollBehavior),
+                        .fillMaxSize(),
                     flingBehavior = PagerDefaults.flingBehavior(pagerState, snapPositionalThreshold = 0.75f),
                     key = { it },
                     verticalAlignment = Alignment.Top,
@@ -496,37 +501,72 @@ fun ForumPage(
                             !pagerState.isScrolling
                 }
             }
-            M3EFloatingActionToolbar(
-                expanded = toolbarVisible,
-                scrollBehavior = toolbarScrollBehavior,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter),
+            val currentTabIndex = pagerState.currentPage.coerceIn(0, (forumTabs.size - 1).coerceAtLeast(0))
+            val currentTab = forumTabs.getOrNull(currentTabIndex)
+            val currentTabId = currentTab?.tabId ?: TAB_FORUM_LATEST
+            val currentListState = listStates.getOrNull(currentTabIndex)
+            val isScrolledDown = currentListState?.canScrollBackward == true
+            val canSortCurrentTab = currentTabId != TAB_FORUM_GOOD
+            val sortType = forumSortTypes.getOrDefault(currentTabId, defaultSortType)
+            val shortSortLabel = stringResource(
+                if (sortType == com.huanchengfly.tieba.post.core.data.model.settings.ForumSortType.BY_SEND) {
+                    R.string.sort_label_send
+                } else {
+                    R.string.sort_label_reply
+                }
+            )
+            val chipTitle = currentTab?.tabName.orEmpty()
+            val statusText = if (isScrolledDown) {
+                stringResource(R.string.btn_back_to_top)
+            } else if (canSortCurrentTab) {
+                "$chipTitle · $shortSortLabel"
+            } else {
+                chipTitle
+            }
+            val capsuleProgress by remember(currentTabIndex) {
+                derivedStateOf {
+                    val info = currentListState?.layoutInfo ?: return@derivedStateOf 0.08f
+                    val total = info.totalItemsCount
+                    if (total <= 1) 0.08f else (info.visibleItemsInfo.firstOrNull()?.index ?: 0).toFloat() / total.toFloat()
+                }
+            }
+
+            M3EContextualCapsuleBar(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                visible = toolbarVisible,
                 floatingActionButton = {
                     M3EFloatingToolbarPrimaryFab(
                         icon = Icons.Rounded.PostAdd,
                         contentDescription = stringResource(R.string.btn_post),
                         onClick = {
-                            val currentTabId = forumTabs.getOrNull(pagerState.currentPage)?.tabId ?: TAB_FORUM_LATEST
                             viewModel.onFabClicked(ForumFAB.POST, currentTabId)
                         },
                     )
                 },
             ) {
-                M3EFloatingToolbarAction(
+                M3ECapsuleStatusChip(
+                    text = statusText,
+                    progress = if (isScrolledDown) (0.15f + capsuleProgress * 0.85f) else 0.12f,
+                    leadingIcon = if (isScrolledDown) Icons.Rounded.ArrowUpward else null,
+                    onClick = {
+                        if (isScrolledDown) {
+                            viewModel.onFabClicked(ForumFAB.BACK_TO_TOP, currentTabId)
+                        } else {
+                            viewModel.onFabClicked(ForumFAB.REFRESH, currentTabId)
+                        }
+                    },
+                )
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                M3ECapsuleAction(
                     icon = Icons.Rounded.Refresh,
                     contentDescription = stringResource(R.string.btn_refresh),
                     onClick = {
-                        viewModel.onFabClicked(ForumFAB.REFRESH, forumTabs.getOrNull(pagerState.currentPage)?.tabId ?: TAB_FORUM_LATEST)
+                        viewModel.onFabClicked(ForumFAB.REFRESH, currentTabId)
                     },
                 )
-                M3EFloatingToolbarAction(
-                    icon = Icons.Rounded.VerticalAlignTop,
-                    contentDescription = stringResource(R.string.btn_back_to_top),
-                    onClick = {
-                        viewModel.onFabClicked(ForumFAB.BACK_TO_TOP, forumTabs.getOrNull(pagerState.currentPage)?.tabId ?: TAB_FORUM_LATEST)
-                    },
-                )
-                M3EFloatingToolbarAction(
+                M3ECapsuleAction(
                     icon = Icons.Rounded.Search,
                     contentDescription = stringResource(R.string.btn_search_in_forum),
                     onClick = { forumData?.let { navigator.navigate(ForumSearchPost(forumName, it.id)) } },
@@ -644,14 +684,46 @@ private fun ClassifyTabs(
     onSelected: (Int) -> Unit,
 ) {
     LazyRow(
-        modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = 0.dp, bottom = 6.dp),
+        contentPadding = PaddingValues(horizontal = M3ESpacing.ScreenHorizontal),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         items(items = goodClassifies, key = { it.second /* class_id */ }) { (name, id) ->
-            Chip(text = name, invertColor = selectedItem == id) {
-                if (selectedItem != id) {
-                    onSelected(id)
-                }
+            val isSelected = selectedItem == id
+            val bg by androidx.compose.animation.animateColorAsState(
+                targetValue = if (isSelected) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                } else {
+                    androidx.compose.ui.graphics.Color.Transparent
+                },
+                label = "GoodClassifyBg",
+            )
+            val fg by androidx.compose.animation.animateColorAsState(
+                targetValue = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                },
+                label = "GoodClassifyFg",
+            )
+            Box(
+                modifier = Modifier
+                    .height(30.dp)
+                    .clip(CircleShape)
+                    .background(bg, CircleShape)
+                    .clickable(enabled = !isSelected) { onSelected(id) }
+                    .padding(horizontal = 11.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = fg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material3.Icon
@@ -411,7 +410,6 @@ private fun UserMenu(
                     position = pos,
                     headlineContent = { Text(stringResource(id = R.string.title_my_collect)) },
                     leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_favorite), null) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
                     onClick = onThreadStoreClicked,
                 )
 
@@ -419,7 +417,6 @@ private fun UserMenu(
                     position = pos,
                     headlineContent = { Text(stringResource(id = R.string.title_history)) },
                     leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_outline_watch_later_24), null) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
                     onClick = onHistoryClicked,
                 )
 
@@ -461,7 +458,6 @@ private fun UserMenu(
                     position = pos,
                     headlineContent = { Text(stringResource(id = R.string.my_info_service_center)) },
                     leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_help_outline_black_24), null) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
                     onClick = onServiceCenterClicked,
                 )
             }
@@ -473,14 +469,12 @@ private fun UserMenu(
             position = M3EGroupPosition.Top,
             headlineContent = { Text(stringResource(id = R.string.title_settings)) },
             leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_settings_24), null) },
-            trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
             onClick = onSettingsClicked,
         )
         M3ESegmentedItem(
             position = M3EGroupPosition.Bottom,
             headlineContent = { Text(stringResource(id = R.string.my_info_about)) },
             leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_info_black_24), null) },
-            trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
             onClick = onAboutClicked,
         )
     }

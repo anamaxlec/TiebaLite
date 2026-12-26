@@ -25,7 +25,6 @@ import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.ui.page.Destination.Login
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog
-import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceChevron
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceIconTone
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceLeadingIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedPreference
@@ -65,7 +64,6 @@ fun AccountManagePage(
                 preference(
                     title = { Text(text = accountName) },
                     icon = { PreferenceLeadingIcon(Icons.Outlined.AccountCircle, tone = PreferenceIconTone.Primary) },
-                    trailingContent = { PreferenceChevron() },
                 )
             }
 
@@ -73,7 +71,6 @@ fun AccountManagePage(
                 title = R.string.title_new_account,
                 onClick = { navigator.navigate(Login) },
                 leadingIcon = Icons.Outlined.AddCircleOutline,
-                trailingIcon = TbIcons.KeyboardArrowRight,
                 iconTone = PreferenceIconTone.Primary,
             )
 
@@ -118,7 +115,6 @@ fun AccountManagePage(
                     launchUrl(context, navigator, url)
                 },
                 leadingIcon = Icons.Outlined.SupervisedUserCircle,
-                trailingIcon = TbIcons.KeyboardArrowRight,
                 iconTone = PreferenceIconTone.Secondary,
             )
 
@@ -139,7 +135,6 @@ fun AccountManagePage(
                     summary = { Text(text = myLittleTail.ifEmpty { stringResource(R.string.tip_no_little_tail) }) },
                     shapes = shapes,
                     leadingIcon = { PreferenceLeadingIcon(Icons.Outlined.Edit, tone = PreferenceIconTone.Secondary) },
-                    trailingContent = { PreferenceChevron() },
                     onClick = dialogState::show
                 )
 

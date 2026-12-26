@@ -1,0 +1,346 @@
+package com.huanchengfly.tieba.post.core.designsystem.component
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eElevatedContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
+
+/**
+ * Pure tonal M3E contextual status capsule bar (zero shadow, zero border).
+ *
+ * A slim 48dp floating capsule pairs a live left-side status chip (floor/page progress pulse,
+ * or forum sort/scroll state) with at most 1–2 high-frequency micro actions, plus an optional
+ * detached 48dp primary action button (reply / new post) aligned 10dp to its right.
+ *
+ * Elevation is expressed purely through [containerColor] (`surfaceContainerHigh`) vs page canvas;
+ * optional Haze blur is clipped strictly inside the [CircleShape] before background drawing.
+ */
+@Composable
+fun M3EContextualCapsuleBar(
+    modifier: Modifier = Modifier,
+    visible: Boolean = true,
+    containerColor: Color = MaterialTheme.colorScheme.m3eFloatingContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    floatingActionButton: (@Composable () -> Unit)? = null,
+    capsuleModifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    if (!visible) return
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(
+                start = M3EMetrics.FloatingDockHorizontalMargin,
+                end = M3EMetrics.FloatingDockHorizontalMargin,
+                bottom = M3EMetrics.ContextualCapsuleBottomMargin,
+            ),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Row(
+            modifier = Modifier
+                .widthIn(max = 460.dp)
+                .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(M3EMetrics.FloatingDockToFabGap),
+        ) {
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(M3EMetrics.ContextualCapsuleHeight),
+                shape = CircleShape,
+                color = containerColor,
+                contentColor = contentColor,
+                shadowElevation = 0.dp,
+                tonalElevation = 0.dp,
+                border = null,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(color = containerColor, shape = CircleShape)
+                        .then(capsuleModifier),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        content = content,
+                    )
+                }
+            }
+
+            if (floatingActionButton != null) {
+                Box(
+                    modifier = Modifier.size(M3EMetrics.ContextualPrimaryActionSize),
+                    contentAlignment = Alignment.Center,
+                    content = { floatingActionButton() },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Live status pulse chip placed at the start of [M3EContextualCapsuleBar].
+ *
+ * Displays a slim [progress]-driven micro track (2.5dp) above compact tabular readout text,
+ * and triggers [onClick] on tap or on an upward swipe gesture (open command sheet / jump).
+ */
+@Composable
+fun M3ECapsuleStatusChip(
+    text: String,
+    progress: Float,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null,
+    active: Boolean = false,
+) {
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "M3ECapsuleProgress",
+    )
+
+    Row(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(
+                color = if (active) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.m3eElevatedContainer.copy(alpha = 0.7f)
+                },
+                shape = CircleShape,
+            )
+            .pointerInput(Unit) {
+                var upwardDelta = 0f
+                detectVerticalDragGestures(
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        upwardDelta += dragAmount
+                        if (upwardDelta < -28f) {
+                            upwardDelta = 0f
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onClick()
+                        } else if (upwardDelta > 36f) {
+                            upwardDelta = 0f
+                        }
+                    },
+                )
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true),
+                role = Role.Button,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+            )
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            // Micro progress rail (2.5dp) with pill endpoints
+            Box(
+                modifier = Modifier
+                    .width(34.dp)
+                    .height(2.5.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(animatedProgress)
+                        .height(2.5.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = CircleShape,
+                        ),
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (leadingIcon != null) {
+                    Icon(
+                        imageVector = leadingIcon,
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                AnimatedContent(
+                    targetState = text,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "M3ECapsuleStatusText",
+                ) { target ->
+                    Text(
+                        text = target,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFeatureSettings = "tnum",
+                        ),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Micro icon / compact pill action button for inside [M3EContextualCapsuleBar].
+ */
+@Composable
+fun M3ECapsuleAction(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    enabled: Boolean = true,
+    label: String? = null,
+    tintOverride: Color? = null,
+) {
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            Color.Transparent
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "M3ECapsuleActionBg",
+    )
+    val fgColor by animateColorAsState(
+        targetValue = tintOverride ?: if (selected) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "M3ECapsuleActionFg",
+    )
+
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+            positioning = TooltipAnchorPosition.Above,
+            spacingBetweenTooltipAndAnchor = 8.dp,
+        ),
+        tooltip = { PlainTooltip { Text(text = contentDescription) } },
+        state = rememberTooltipState(),
+    ) {
+        Box(
+            modifier = modifier
+                .height(38.dp)
+                .clip(CircleShape)
+                .background(color = bgColor, shape = CircleShape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(bounded = true),
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onClick()
+                    },
+                )
+                .padding(horizontal = if (label != null) 11.dp else 9.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    modifier = Modifier.size(if (label != null) 18.dp else 20.dp),
+                    tint = fgColor,
+                )
+                if (label != null) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = fgColor,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}

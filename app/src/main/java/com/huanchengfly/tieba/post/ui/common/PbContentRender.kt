@@ -17,6 +17,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
@@ -54,6 +55,8 @@ interface PbContentRender {
     }
 }
 
+val LocalThreadReadingLineHeight = androidx.compose.runtime.compositionLocalOf { androidx.compose.ui.unit.TextUnit.Unspecified }
+
 private fun highlightContent(content: String): AnnotatedString {
     val colorScheme = ThemeUtil.currentColorScheme()
     return AnnotatedString(content, SpanStyle(colorScheme.primary, fontWeight = FontWeight.Bold))
@@ -81,10 +84,15 @@ value class TextContentRender(val value: AnnotatedString) : PbContentRender {
 
     @Composable
     override fun Render() {
+        val readerLineHeight = LocalThreadReadingLineHeight.current
         PbContentText(
             text = value,
-            style = MaterialTheme.typography.bodyLarge,
-            lineSpacing = 0.8.sp
+            style = if (readerLineHeight != TextUnit.Unspecified) {
+                MaterialTheme.typography.bodyLarge.copy(lineHeight = readerLineHeight)
+            } else {
+                MaterialTheme.typography.bodyLarge
+            },
+            lineSpacing = if (readerLineHeight != TextUnit.Unspecified) 0.sp else 0.8.sp
         )
     }
 

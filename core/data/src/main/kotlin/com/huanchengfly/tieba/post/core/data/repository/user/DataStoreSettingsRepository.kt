@@ -230,7 +230,13 @@ private object UISettingsTransformer: PreferenceTransformer<UISettings> {
     override val get: (Preferences) -> UISettings = {
         val darkPrefOrdinal = it[intPreferencesKey(KEY_DARK_THEME_MODE)] ?: DarkPreference.FOLLOW_SYSTEM.ordinal
         val appIconOrdinal = it[intPreferencesKey(KEY_APP_ICON)] ?: LauncherIcons.NEW_ICON.ordinal
-        val bottomNavLabelOrdinal = it[intPreferencesKey(KEY_BOTTOM_NAV_LABEL)] ?: NavigationLabel.ALWAYS.ordinal
+        val storedLabelOrdinal = it[intPreferencesKey(KEY_BOTTOM_NAV_LABEL)]
+        val hasExplicitLabelChoice = it[booleanPreferencesKey(KEY_BOTTOM_NAV_LABEL_EXPLICIT)] == true
+        val bottomNavLabelOrdinal = when {
+            storedLabelOrdinal == null -> NavigationLabel.NONE.ordinal
+            storedLabelOrdinal == NavigationLabel.ALWAYS.ordinal && !hasExplicitLabelChoice -> NavigationLabel.NONE.ordinal
+            else -> storedLabelOrdinal
+        }
 
         UISettings(
             appIcon = LauncherIcons.entries[appIconOrdinal],
@@ -254,6 +260,7 @@ private object UISettingsTransformer: PreferenceTransformer<UISettings> {
         it[booleanPreferencesKey(KEY_APP_THEMED_ICON)] = ui.appIconThemed
         it[booleanPreferencesKey(KEY_BOTTOM_NAV_FLOATING)] = ui.bottomNavFloating
         it[intPreferencesKey(KEY_BOTTOM_NAV_LABEL)] = ui.bottomNavLabel.ordinal
+        it[booleanPreferencesKey(KEY_BOTTOM_NAV_LABEL_EXPLICIT)] = true
         it[booleanPreferencesKey(KEY_DARK_AMOLED)] = ui.darkAmoled
         it[intPreferencesKey(KEY_DARK_THEME_MODE)] = ui.darkPreference.ordinal
         it[booleanPreferencesKey(KEY_DARKEN_IMAGE_ON_NIGHT)] = ui.darkenImage
@@ -269,6 +276,7 @@ private object UISettingsTransformer: PreferenceTransformer<UISettings> {
     private const val KEY_APP_THEMED_ICON = "app_themed_icon"
     private const val KEY_BOTTOM_NAV_FLOATING = "ui_bottom_nav_floating"
     private const val KEY_BOTTOM_NAV_LABEL = "ui_bottom_nav_label"
+    private const val KEY_BOTTOM_NAV_LABEL_EXPLICIT = "ui_bottom_nav_label_explicit"
 
     private const val KEY_DARK_AMOLED = "dark_amoled"
 

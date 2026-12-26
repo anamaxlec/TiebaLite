@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.automirrored.outlined.ChromeReaderMode
 import androidx.compose.material.icons.automirrored.rounded.ChromeReaderMode
 import androidx.compose.material.icons.automirrored.rounded.Sort
@@ -39,19 +42,24 @@ import androidx.compose.material.icons.rounded.FaceRetouchingOff
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Report
 import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.VerticalAlignTop
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarExitDirection.Companion.Bottom
 import androidx.compose.material3.FloatingToolbarScrollBehavior
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -60,6 +68,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.computedStateOf
@@ -77,6 +86,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -86,6 +96,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -110,11 +121,11 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
-import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingActionToolbar
-import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingToolbarAction
+import com.huanchengfly.tieba.post.core.designsystem.component.M3ECapsuleAction
+import com.huanchengfly.tieba.post.core.designsystem.component.M3ECapsuleStatusChip
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EContextualCapsuleBar
 import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingToolbarPrimaryFab
 import com.huanchengfly.tieba.post.core.designsystem.component.m3eFloatingToolbarBottomPadding
-import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EFloatingToolbarScrollBehavior
 import com.huanchengfly.tieba.post.core.ui.component.M3EModalBottomSheet
 import com.huanchengfly.tieba.post.core.designsystem.component.M3ESegmentedItem
 import androidx.compose.foundation.layout.PaddingValues
@@ -263,7 +274,6 @@ fun ThreadPage(
     } else {
         TopAppBarDefaults.enterAlwaysScrollBehavior()
     }
-    val toolbarScrollBehavior = rememberM3EFloatingToolbarScrollBehavior()
 
     var showBottomSheet by remember { mutableStateOf(false) }
     val bottomSheetState = rememberBottomSheetState(
@@ -464,7 +474,7 @@ fun ThreadPage(
                     },
                     actions = {
                         val scrollToTopVisible by remember { // Not on top or Toolbar is collapsed
-                            computedStateOf { lazyListState.canScrollBackward || toolbarScrollBehavior.state.collapsedFraction >= 0.9f }
+                            computedStateOf { lazyListState.canScrollBackward }
                         }
                         FadedVisibility(visible = scrollToTopVisible) {
                             ActionItem(
@@ -474,8 +484,6 @@ fun ThreadPage(
                                 if (scrollToTopVisible) {
                                     coroutineScope.launch { lazyListState.scrollToItem(0) }
                                     topAppBarScrollBehavior.state.contentOffset = 0f
-                                    toolbarScrollBehavior.state.contentOffset = 0f
-                                    toolbarScrollBehavior.state.offset = 0f
                                 }
                             }
                         }
@@ -525,11 +533,17 @@ fun ThreadPage(
             // Draw list first so floating toolbar & FAB layer above content
             val contentPadding = padding.fixedTopBarPadding()
             AdaptiveThreadContainer {
+                val baseDensity = LocalDensity.current
+                CompositionLocalProvider(
+                    LocalDensity provides Density(
+                        density = baseDensity.density,
+                        fontScale = baseDensity.fontScale * viewModel.readerFontScale,
+                    )
+                ) {
                 ThreadContent(
                     modifier = Modifier
                         .hazeSource(hazeState?.state)
-                        .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
-                        .nestedScroll(toolbarScrollBehavior),
+                        .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
                     viewModel = viewModel,
                     lazyListState = lazyListState,
                     threadStickyAvatarState = threadStickyAvatarState,
@@ -537,14 +551,65 @@ fun ThreadPage(
                     topAppBarScrollBehavior = topAppBarScrollBehavior,
                     useStickyHeader = useStickyHeader && !useStickyHeaderWorkaround,
                 )
+                }
             }
+
+            // Live floor / page pulse derived from LazyListState + thread page data
+            val totalPages = state.pageData.total.coerceAtLeast(1)
+            val isDescending = state.sortType == ThreadSortType.BY_DESC
+            val currentPage by remember {
+                derivedStateOf {
+                    val cp = state.pageData.current
+                    if (cp > 0) cp else 1
+                }
+            }
+            val currentFloor by remember {
+                derivedStateOf {
+                    val visible = lazyListState.layoutInfo.visibleItemsInfo
+                    val firstVisible = visible.firstOrNull()
+                    val postInfo = visible.firstOrNull { it.contentType === Type.Post }
+                    if (firstVisible != null && firstVisible.contentType === Type.FirstPost) {
+                        1
+                    } else if (postInfo != null) {
+                        val pid = postInfo.key as? Long
+                        state.data.fastFirstOrNull { p -> p.id == pid }?.floor
+                            ?: state.data.firstOrNull()?.floor
+                            ?: 1
+                    } else if (state.firstPost != null) {
+                        1
+                    } else {
+                        1
+                    }
+                }
+            }
+            val readingProgress by remember {
+                derivedStateOf {
+                    val info = lazyListState.layoutInfo
+                    val total = info.totalItemsCount
+                    if (total <= 1) 0.05f else {
+                        val firstIdx = info.visibleItemsInfo.firstOrNull()?.index ?: 0
+                        ((firstIdx.toFloat() + 0.5f) / total.toFloat()).coerceIn(0.04f, 1f)
+                    }
+                }
+            }
+            val onToggleCollect: () -> Unit = {
+                if (state.user == null) {
+                    context.toastShort(R.string.title_not_logged_in)
+                } else if (state.thread?.collected == true) {
+                    viewModel.removeFromCollections()
+                } else {
+                    lazyListState.middleVisiblePost(state)?.let { post ->
+                        viewModel.updateCollections(markedPost = post)
+                    }
+                }
+            }
+
 
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.BottomCenter,
             ) {
-                M3EFloatingActionToolbar(
-                    scrollBehavior = toolbarScrollBehavior,
+                M3EContextualCapsuleBar(
                     modifier = Modifier
                         .withNonNull(LocalSharedTransitionScope.current) {
                             Modifier.animateEnterExit(
@@ -553,6 +618,7 @@ fun ThreadPage(
                                 exit = defaultVerticalExitTransition(topToBottom = false),
                             )
                         },
+                    capsuleModifier = Modifier,
                     floatingActionButton = {
                         if (!viewModel.hideReply) {
                             M3EFloatingToolbarPrimaryFab(
@@ -563,41 +629,31 @@ fun ThreadPage(
                         }
                     },
                 ) {
-                    M3EFloatingToolbarAction(
+                    M3ECapsuleStatusChip(
+                        text = "${currentFloor}L · $currentPage/$totalPages",
+                        progress = readingProgress,
+                        onClick = { showBottomSheet = true },
+                    )
+
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    M3ECapsuleAction(
                         icon = if (state.seeLz) Icons.Rounded.Face6 else Icons.Rounded.FaceRetouchingOff,
                         contentDescription = stringResource(R.string.title_see_lz),
                         selected = state.seeLz,
+                        label = if (state.seeLz) stringResource(R.string.title_see_lz) else null,
                         onClick = viewModel::onSeeLzChanged,
                     )
-                    M3EFloatingToolbarAction(
-                        icon = Icons.AutoMirrored.Rounded.Sort,
-                        contentDescription = stringResource(R.string.title_sort),
-                        selected = state.sortType == ThreadSortType.BY_DESC,
-                        onClick = {
-                            val sortType = if (state.sortType != ThreadSortType.BY_DESC) ThreadSortType.BY_DESC else ThreadSortType.DEFAULT
-                            viewModel.onSortChanged(sortType)
-                        },
-                    )
-                    M3EFloatingToolbarAction(
+                    M3ECapsuleAction(
                         icon = if (state.thread?.collected == true) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                         contentDescription = stringResource(if (state.thread?.collected == true) R.string.title_collected else R.string.title_uncollected),
                         selected = state.thread?.collected == true,
-                        onClick = {
-                            if (state.user == null) {
-                                context.toastShort(R.string.title_not_logged_in)
-                            } else if (state.thread?.collected == true) {
-                                viewModel.removeFromCollections()
-                            } else {
-                                lazyListState.middleVisiblePost(state)?.let { post ->
-                                    viewModel.updateCollections(markedPost = post)
-                                }
-                            }
-                        },
+                        onClick = onToggleCollect,
                     )
-                    M3EFloatingToolbarAction(
-                        icon = Icons.Rounded.RocketLaunch,
-                        contentDescription = stringResource(R.string.title_jump_page),
-                        onClick = jumpToPageDialogState::show,
+                    M3ECapsuleAction(
+                        icon = Icons.Rounded.Tune,
+                        contentDescription = stringResource(R.string.btn_more),
+                        onClick = { showBottomSheet = true },
                     )
                 }
             }
@@ -606,31 +662,233 @@ fun ThreadPage(
                 M3EModalBottomSheet(
                     onDismissRequest = { showBottomSheet = false },
                     sheetState = bottomSheetState,
-                    title = stringResource(R.string.title_thread),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                    title = stringResource(R.string.title_thread_command),
+                    subtitle = "${currentFloor}L · " + stringResource(R.string.tip_thread_page_progress, currentPage, totalPages),
+                    headerAction = {
+                        IconButton(onClick = { showBottomSheet = false }) {
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.btn_close))
+                        }
+                    },
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 ) {
                     val isMyThread by remember(state.lz) {
                         derivedStateOf { state.user != null && state.lz?.id == state.user?.id }
                     }
                     val isDesc by remember { derivedStateOf { state.sortType == ThreadSortType.BY_DESC } }
 
+                    // 1. Jump & navigation card (grouped M3E surface)
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(M3ERadius.GroupOuter),
+                        color = MaterialTheme.colorScheme.m3eCardContainer,
+                        shadowElevation = 0.dp,
+                        tonalElevation = 0.dp,
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.title_jump_page) + " · ${currentPage} / $totalPages",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = stringResource(R.string.tip_thread_read_progress, (readingProgress * 100).toInt()),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+
+                            if (totalPages > 1) {
+                                var sliderPage by remember(currentPage) { mutableStateOf(currentPage.toFloat()) }
+                                Slider(
+                                    value = sliderPage,
+                                    onValueChange = { sliderPage = it },
+                                    onValueChangeFinished = {
+                                        val target = sliderPage.toInt().coerceIn(1, totalPages)
+                                        if (target != currentPage) viewModel.requestLoad(target)
+                                    },
+                                    valueRange = 1f..totalPages.toFloat().coerceAtLeast(2f),
+                                    steps = (totalPages - 1).coerceIn(0, 49).takeIf { totalPages in 2..50 } ?: 0,
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Button(
+                                    onClick = { viewModel.requestLoad(1); showBottomSheet = false },
+                                    enabled = totalPages > 1,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
+                                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("首页", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                }
+                                Button(
+                                    onClick = {
+                                        val prev = (currentPage - 1).coerceAtLeast(1)
+                                        viewModel.requestLoad(prev)
+                                        showBottomSheet = false
+                                    },
+                                    enabled = currentPage > 1,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
+                                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("上一页", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                }
+                                Button(
+                                    onClick = {
+                                        val next = (currentPage + 1).coerceAtMost(totalPages)
+                                        viewModel.requestLoad(next)
+                                        showBottomSheet = false
+                                    },
+                                    enabled = currentPage < totalPages,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
+                                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("下一页", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                }
+                                Button(
+                                    onClick = { viewModel.requestLoad(totalPages); showBottomSheet = false },
+                                    enabled = totalPages > 1,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
+                                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("末页", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                }
+                            }
+
+                            // Quick page chips when page count is reasonable
+                            if (totalPages in 2..12) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    for (p in 1..totalPages) {
+                                        val selected = p == currentPage
+                                        com.huanchengfly.tieba.post.core.ui.component.M3EPillTag(
+                                            text = p.toString(),
+                                            onClick = {
+                                                if (p != currentPage) viewModel.requestLoad(p)
+                                                showBottomSheet = false
+                                            },
+                                            containerColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                            contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Reading font size adjustment row
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.title_thread_font_size),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                )
+                                listOf(0.9f to "A−", 1.0f to "标准", 1.12f to "A+").forEach { (scale, label) ->
+                                    val active = kotlin.math.abs(viewModel.readerFontScale - scale) < 0.03f
+                                    com.huanchengfly.tieba.post.core.ui.component.M3EPillTag(
+                                        text = label,
+                                        onClick = { viewModel.onReaderFontScaleChanged(scale) },
+                                        containerColor = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        contentColor = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // 2. Sort toggle card
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(M3ERadius.GroupOuter),
+                        color = MaterialTheme.colorScheme.m3eCardContainer,
+                        shadowElevation = 0.dp,
+                        tonalElevation = 0.dp,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val sortType = if (!isDesc) ThreadSortType.BY_DESC else ThreadSortType.DEFAULT
+                                    viewModel.onSortChanged(sortType)
+                                    showBottomSheet = false
+                                }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(stringResource(R.string.title_sort), style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = if (isDesc) "倒序查看（最新回复在前）" else "正序查看（从一楼开始）",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            com.huanchengfly.tieba.post.core.ui.component.M3EPillTag(
+                                text = if (isDesc) "倒序" else "正序",
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // 3. Existing complete ThreadMenu (see-LZ, collect, immersive, share, copy, report, delete)
                     ThreadMenu(
                         isSeeLz = state.seeLz,
                         isCollected = state.thread?.collected == true,
                         isImmersiveMode = viewModel.isImmersiveMode,
                         isDesc = isDesc,
                         onSeeLzClick = viewModel::onSeeLzChanged,
-                        onCollectClick = {
-                            if (state.user == null) {
-                                context.toastShort(R.string.title_not_logged_in)
-                            } else if (state.thread!!.collected) {
-                                viewModel.removeFromCollections()
-                            } else {
-                                lazyListState.middleVisiblePost(state)?.let { post ->
-                                    viewModel.updateCollections(markedPost = post)
-                                }
-                            }
-                        },
+                        onCollectClick = onToggleCollect,
                         onImmersiveModeClick = {
                             if (!viewModel.isImmersiveMode && !state.seeLz) {
                                 viewModel.onSeeLzChanged()
@@ -647,14 +905,14 @@ fun ThreadPage(
                         },
                         onCopyLinkClick = viewModel::onCopyThreadLink,
                         onReportClick = {
-                            val postId = state.firstPost!!.id
-                            navigator.navigate(Destination.Report(postId))
+                            val pid = state.firstPost!!.id
+                            navigator.navigate(Destination.Report(pid))
                         },
                         onDeleteClick = viewModel::onDeleteThread.takeIf { isMyThread },
                         requestCloseMenu = { showBottomSheet = false },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
 

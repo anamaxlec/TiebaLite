@@ -333,9 +333,21 @@ private val exploreFeedItemBackground: Color
     }
 
 @Composable
-fun Modifier.exploreFeedItemModifier(cardLayout: Boolean): Modifier {
+fun Modifier.exploreFeedItemModifier(
+    cardLayout: Boolean,
+    position: com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single,
+): Modifier {
+    val shape = if (cardLayout) {
+        RoundedCornerShape(M3ERadius.Card)
+    } else {
+        com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape(
+            position = position,
+            outerRadius = 16.dp,
+            innerRadius = 4.dp,
+        )
+    }
     return this
-        .clip(RoundedCornerShape(M3ERadius.Card))
+        .clip(shape)
         .background(color = exploreFeedItemBackground)
 }
 

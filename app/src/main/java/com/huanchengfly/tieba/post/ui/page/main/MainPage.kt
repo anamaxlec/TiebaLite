@@ -268,11 +268,12 @@ fun MainPage(
     val floatingDockState = rememberM3EFloatingDockState(initialExpanded = true)
     val useM3EFloatingDock = scaffoldState.layoutType.isFloatingNavigationBar
     val dockClearance = remember(uiSettings.bottomNavLabel) {
-        if (uiSettings.bottomNavLabel == NavigationLabel.NONE) {
-            M3EMetrics.FloatingDockCompactHeight + M3EMetrics.FloatingDockBottomMargin + 20.dp
+        val baseHeight = if (uiSettings.bottomNavLabel == NavigationLabel.NONE) {
+            M3EMetrics.FloatingDockCompactHeight
         } else {
-            M3EMetrics.FloatingDockBottomClearance
+            M3EMetrics.FloatingDockHeight
         }
+        baseHeight + M3EMetrics.FloatingDockBottomMargin + 16.dp
     }
 
     // Ensure floating dock springs back into view whenever active destination changes
@@ -414,13 +415,8 @@ fun MainPage(
 
                 val isDockVisible = scaffoldState.targetValue.isVisible
                 val extendedColorScheme = TiebaLiteTheme.extendedColorScheme
-                val dockContainerColor = extendedColorScheme.colorScheme.m3eFloatingContainer.copy(
-                    alpha = when {
-                        extendedColorScheme.colorScheme.isTranslucent -> 0.72f
-                        blurEffect -> if (extendedColorScheme.darkTheme) 0.88f else 0.80f
-                        else -> 1f
-                    }
-                )
+                // Pure tonal opaque surfaceContainerHigh so cards/images scrolling behind never muddy the dock.
+                val dockContainerColor = extendedColorScheme.colorScheme.m3eFloatingContainer
 
                 M3EFloatingNavDock(
                     items = dockItems,
@@ -441,9 +437,6 @@ fun MainPage(
                     dockState = floatingDockState,
                     contextualAction = contextualAction,
                     containerColor = dockContainerColor,
-                    dockModifier = Modifier.withNonNull(hazeState) {
-                        Modifier.defaultHazeEffect { blurEnabled = isDockVisible && floatingDockState.expanded }
-                    },
                 )
             }
         } else {

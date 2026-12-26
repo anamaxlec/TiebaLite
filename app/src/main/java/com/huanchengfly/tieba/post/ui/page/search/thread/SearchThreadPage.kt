@@ -78,8 +78,8 @@ fun SearchThreadPage(
 
             val data = uiState.data
             val paddedContentPadding = PaddingValues(
-                start = contentPadding.calculateLeftPadding(LayoutDirection.Ltr) + M3ESpacing.ScreenHorizontal,
-                end = contentPadding.calculateRightPadding(LayoutDirection.Ltr) + M3ESpacing.ScreenHorizontal,
+                start = contentPadding.calculateLeftPadding(LayoutDirection.Ltr) + 8.dp,
+                end = contentPadding.calculateRightPadding(LayoutDirection.Ltr) + 8.dp,
                 top = contentPadding.calculateTopPadding() + M3ESpacing.Sm,
                 bottom = contentPadding.calculateBottomPadding() + M3ESpacing.Xxl,
             )
@@ -88,7 +88,7 @@ fun SearchThreadPage(
                 modifier = modifier.fillMaxSize(),
                 state = listState,
                 contentPadding = paddedContentPadding,
-                verticalArrangement = Arrangement.spacedBy(M3ESpacing.GroupItemGap),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
                 isLoading = isLoadingMore,
                 onLoad = onLazyLoad,
                 onLazyLoad = onLazyLoad.takeIf { uiState.hasMore },
@@ -104,7 +104,7 @@ fun SearchThreadPage(
                             .fillMaxWidth()
                             .background(
                                 color = MaterialTheme.colorScheme.m3eCardContainer,
-                                shape = m3eGroupedShape(position, outerRadius = M3ERadius.Card, innerRadius = M3ERadius.GroupInner),
+                                shape = m3eGroupedShape(position, outerRadius = 16.dp, innerRadius = 4.dp),
                             )
                     ) {
                         SearchThreadItem(

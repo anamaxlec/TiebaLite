@@ -44,7 +44,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeToDismissSnackbarHost
-import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceChevron
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceIconTone
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceLeadingIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceLeadingIconContainer
@@ -85,7 +84,6 @@ private fun SegmentedPrefsScope.accountPreference(
                     )
                 }
             },
-            trailingContent = { PreferenceChevron() },
         )
     } else {
         preference(
@@ -93,7 +91,6 @@ private fun SegmentedPrefsScope.accountPreference(
             title = { Text(text = stringResource(R.string.title_account_manage)) },
             summary = { Text(text = stringResource(R.string.summary_not_logged_in)) },
             icon = { PreferenceLeadingIcon(imageVector = Icons.Rounded.AccountCircle, tone = PreferenceIconTone.Primary) },
-            trailingContent = { PreferenceChevron() },
         )
     }
 }
@@ -209,7 +206,6 @@ private fun SegmentedPrefsScope.mainPreference(
         title = { Text(text = stringResource(id = title)) },
         summary = { Text(text = stringResource(id = summary)) },
         icon = { PreferenceLeadingIcon(imageVector = icon, tone = iconTone) },
-        trailingContent = { PreferenceChevron() },
         enabled = enabled,
     )
 }

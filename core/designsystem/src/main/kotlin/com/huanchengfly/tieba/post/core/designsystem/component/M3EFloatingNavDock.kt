@@ -3,7 +3,9 @@ package com.huanchengfly.tieba.post.core.designsystem.component
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -16,6 +18,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -32,6 +35,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FloatingActionButton
@@ -61,6 +65,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalDensity
@@ -73,11 +79,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.lerp
-import com.huanchengfly.tieba.post.core.designsystem.shape.SquircleShape
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3EElevation
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
-import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingBorder
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
 
 /**
@@ -186,11 +190,11 @@ data class M3EFloatingDockAction(
  * Primary Material 3 Expressive Floating Capsule Navigation Dock with a detached contextual FAB.
  *
  * Design highlights:
- * - High-contrast tonal floating pill (`surfaceContainerHigh`) with hairline `outlineVariant` border
- *   and subtle elevation.
- * - Spring-driven indicator capsule (`MotionScheme.expressive()`) with haptic feedback.
- * - Detached squircle/circle contextual FAB on the trailing side (10dp gap), smoothly morphing icon
- *   as the active top-level tab changes.
+ * - Pure tonal floating capsule (`surfaceContainerHigh`) with zero shadow and zero border,
+ *   relying on M3E surface color steps for crisp separation from the canvas.
+ * - Default icon-only 56dp height with concentric 48dp inner selection pills, spring scale, and haptics.
+ * - Detached matching-height tonal FAB (primaryContainer, 0dp shadow, 0dp border) on the trailing side
+ *   (10dp gap), smoothly morphing icon as the active top-level tab changes.
  * - Scroll-reactive spring slide down/up via [dockState] and full edge-to-edge `navigationBars` inset handling.
  */
 @Composable
@@ -200,7 +204,7 @@ fun M3EFloatingNavDock(
     onSelect: (M3EFloatingNavItem) -> Unit,
     modifier: Modifier = Modifier,
     onReselect: (M3EFloatingNavItem) -> Unit = {},
-    showLabels: Boolean = true,
+    showLabels: Boolean = false,
     showLabelOnlyWhenSelected: Boolean = false,
     visible: Boolean = true,
     dockState: M3EFloatingDockState? = LocalM3EFloatingDockState.current,
@@ -210,9 +214,8 @@ fun M3EFloatingNavDock(
     indicatorColor: Color = MaterialTheme.colorScheme.secondaryContainer,
     selectedContentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
     unselectedContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    borderColor: Color = MaterialTheme.colorScheme.m3eFloatingBorder,
-    shadowElevation: Dp = M3EElevation.FloatingBar,
-    fabShape: Shape = SquircleShape.Medium,
+    shadowElevation: Dp = 0.dp,
+    fabShape: Shape = RoundedCornerShape(19.dp),
     dockModifier: Modifier = Modifier,
 ) {
     val isShown = visible && (dockState?.expanded ?: true)
@@ -252,35 +255,34 @@ fun M3EFloatingNavDock(
                 .widthIn(max = 460.dp)
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(M3EMetrics.FloatingDockToFabGap, Alignment.CenterHorizontally),
         ) {
-            // Floating Navigation Capsule — expands proportionally with screen cards,
-            // and applies backdrop blur strictly inside the clipped CircleShape to avoid rectangular artifacts.
+            // Floating Navigation Capsule — pure tonal surface, zero border, zero shadow.
+            // Backdrop blur is clipped strictly inside CircleShape before background drawing.
             Surface(
                 modifier = Modifier
                     .weight(1f)
-                    .height(dockHeight)
-                    .clickable(interactionSource = null, indication = null, onClick = {}),
+                    .height(dockHeight),
                 shape = CircleShape,
                 color = Color.Transparent,
                 contentColor = contentColor,
                 shadowElevation = shadowElevation,
-                border = BorderStroke(0.5.dp, borderColor),
+                border = null,
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(CircleShape)
-                        .then(dockModifier)
-                        .background(color = containerColor, shape = CircleShape),
+                        .background(color = containerColor, shape = CircleShape)
+                        .then(dockModifier),
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
                             .selectableGroup()
-                            .padding(horizontal = 6.dp, vertical = 5.dp),
+                            .padding(if (showLabels) PaddingValues(horizontal = 6.dp, vertical = 5.dp) else PaddingValues(4.dp)),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (showLabels) 4.dp else 0.dp),
                     ) {
                         items.fastForEach { item ->
                             val selected = item.key == selectedKey
@@ -304,7 +306,7 @@ fun M3EFloatingNavDock(
                 }
             }
 
-            // Detached Contextual Primary FAB (60dp visually balanced with 64dp dock)
+            // Detached Contextual Primary FAB (matches dock height, pure tonal, zero shadow/border)
             AnimatedVisibility(
                 visible = showAction,
                 enter = scaleIn(
@@ -321,27 +323,29 @@ fun M3EFloatingNavDock(
                     val fabContent = action.contentColor ?: MaterialTheme.colorScheme.onPrimaryContainer
                     val haptic = LocalHapticFeedback.current
 
-                    FloatingActionButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                            action.onClick()
-                        },
-                        modifier = Modifier.size(60.dp),
-                        shape = fabShape,
-                        containerColor = fabContainer,
-                        contentColor = fabContent,
-                        elevation = FloatingActionButtonDefaults.elevation(
-                            defaultElevation = M3EElevation.FloatingFab,
-                            pressedElevation = M3EElevation.FloatingFab + 2.dp,
-                            focusedElevation = M3EElevation.FloatingFab,
-                            hoveredElevation = M3EElevation.FloatingFab + 1.dp,
-                        ),
+                    Box(
+                        modifier = Modifier
+                            .size(dockHeight)
+                            .clip(fabShape)
+                            .background(color = fabContainer, shape = fabShape)
+                            .clickable(
+                                role = Role.Button,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                                    action.onClick()
+                                },
+                            )
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = action.contentDescription
+                            },
+                        contentAlignment = Alignment.Center,
                     ) {
                         val iconSpatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
                         val iconEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
                         AnimatedContent(
                             targetState = action,
                             contentKey = { it.key },
+                            modifier = Modifier.size(22.dp),
                             transitionSpec = {
                                 (scaleIn(
                                     initialScale = 0.7f,
@@ -356,8 +360,9 @@ fun M3EFloatingNavDock(
                         ) { target ->
                             Icon(
                                 imageVector = target.icon,
-                                contentDescription = target.contentDescription,
-                                modifier = Modifier.size(24.dp),
+                                contentDescription = null,
+                                tint = fabContent,
+                                modifier = Modifier.size(22.dp),
                             )
                         }
                     }
@@ -394,7 +399,7 @@ private fun M3EFloatingNavDockItemView(
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = if (showLabel) 64.dp else 48.dp, minHeight = 48.dp)
+            .defaultMinSize(minWidth = if (showLabel) 56.dp else 48.dp, minHeight = if (showLabel) 48.dp else 44.dp)
             .clip(CircleShape)
             .selectable(
                 selected = selected,
@@ -408,13 +413,15 @@ private fun M3EFloatingNavDockItemView(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        // Spring-animated selection pill behind item content
+        // Concentric spring-animated selection pill: 48dp tall inside the 56dp (4dp inset) outer capsule.
         Box(
             modifier = Modifier
-                .matchParentSize()
+                .padding(horizontal = if (showLabel) 2.dp else 4.dp)
+                .fillMaxHeight()
+                .widthIn(max = if (showLabel) 140.dp else 96.dp)
+                .fillMaxWidth()
                 .graphicsLayer {
-                    scaleX = lerp(0.65f, 1f, indicatorProgress)
-                    scaleY = lerp(0.82f, 1f, indicatorProgress)
+                    scaleX = lerp(0.72f, 1f, indicatorProgress)
                     alpha = indicatorProgress.coerceIn(0f, 1f)
                 }
                 .background(color = indicatorColor, shape = CircleShape),
@@ -444,7 +451,26 @@ private fun M3EFloatingNavDockItemView(
                         item.icon(selected)
                     }
                 } else {
-                    item.icon(selected)
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (selected) 1.06f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                        label = "M3EDockIconSpringScale",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            },
+                        contentAlignment = Alignment.Center,
+                        propagateMinConstraints = true,
+                    ) {
+                        item.icon(selected)
+                    }
                 }
 
                 if (showLabel) {

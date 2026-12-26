@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -85,11 +86,11 @@ fun UserHeader(
     ) {
         Box(contentAlignment = Alignment.Center, content = avatar)
 
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(10.dp))
 
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
             ProvideTextStyle(value = MaterialTheme.typography.labelLarge, content = name)
 
@@ -138,6 +139,7 @@ fun SharedTransitionUserHeader(
     desc: String? = null,
     onClick: (() -> Unit)?,
     content: (@Composable RowScope.() -> Unit)? = null,
+    avatarSize: Dp = 32.dp,
 ) {
     UserHeader(
         modifier = modifier,
@@ -146,6 +148,7 @@ fun SharedTransitionUserHeader(
                 uid = user.id,
                 avatar = user.avatarUrl,
                 extraKey = extraKey,
+                size = avatarSize,
                 onClick = onClick
             )
         },
@@ -210,15 +213,25 @@ fun SharedTransitionUserName(
         )
 
         val levelColor = Color(getIconColorByLevel(userLevel))
-        TextChip(
-            text = userLevel.toString(),
+        Text(
+            text = "Lv.$userLevel",
+            color = levelColor.copy(alpha = 0.9f),
             fontSize = 11.sp,
-            color = levelColor,
-            backgroundColor = levelColor.copy(0.25f),
+            fontWeight = FontWeight.Medium,
+            style = LocalTextStyle.current,
         )
 
         if (isLz) {
-            TextChip(text = stringResource(id = R.string.tip_lz))
+            Text(
+                text = stringResource(id = R.string.tip_lz),
+                color = MaterialTheme.colorScheme.tertiary,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                style = LocalTextStyle.current,
+            )
         }
 
         if (!bawuType.isNullOrBlank()) {

@@ -143,7 +143,6 @@ fun BlockSettingsPage(
                 title = R.string.settings_block_forum,
                 leadingIcon = Icons.Outlined.Forum,
                 iconTone = PreferenceIconTone.Primary,
-                trailingIcon = TbIcons.KeyboardArrowRight,
                 onClick = onNavigateForumBlock,
             )
 
@@ -151,7 +150,6 @@ fun BlockSettingsPage(
                 title = R.string.settings_block_user,
                 leadingIcon = Icons.Outlined.NoAccounts,
                 iconTone = PreferenceIconTone.Primary,
-                trailingIcon = TbIcons.KeyboardArrowRight,
                 onClick = onNavigateUserBlock
             )
 
@@ -159,7 +157,6 @@ fun BlockSettingsPage(
                 title = R.string.settings_block_keyword,
                 leadingIcon = Icons.Outlined.Block,
                 iconTone = PreferenceIconTone.Primary,
-                trailingIcon = TbIcons.KeyboardArrowRight,
                 onClick = onNavigateKeywordBlock,
             )
 

@@ -2,7 +2,7 @@ package com.huanchengfly.tieba.post.ui.page.forum
 
 import android.util.SparseIntArray
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -27,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -57,8 +56,6 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.common.ktx.unsafeLazy
 import com.huanchengfly.tieba.post.core.data.model.settings.ForumSortType
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
-import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingBorder
-import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
 import com.huanchengfly.tieba.post.core.network.model.protos.FrsTabInfo
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
@@ -79,8 +76,7 @@ private val TabSortTypes: Options<Int> by unsafeLazy {
     )
 }
 
-private val FORUM_TAB_HEIGHT = 44.dp
-private val FORUM_TAB_CONTAINER_PADDING = 4.dp
+private val FORUM_TAB_HEIGHT = 40.dp
 
 @Composable
 private fun ForumSortButton(
@@ -89,48 +85,41 @@ private fun ForumSortButton(
     onSortTypeChanged: (sortType: Int) -> Unit,
     enabled: Boolean = true,
 ) {
-    Surface(
-        modifier = modifier.size(FORUM_TAB_HEIGHT),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.m3eFloatingContainer,
-        shadowElevation = 2.dp,
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.m3eFloatingBorder),
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 0.85f else 0.32f)
+    ClickMenu(
+        modifier = modifier.size(width = 32.dp, height = FORUM_TAB_HEIGHT),
+        menuContent = {
+            ListPickerMenuItems(
+                items = TabSortTypes,
+                picked = currentSortType(),
+                onItemPicked = onSortTypeChanged,
+            )
+        },
+        triggerShape = CircleShape,
+        enabled = enabled,
+        indication = ripple(bounded = true, radius = 18.dp),
     ) {
-        ClickMenu(
+        Box(
             modifier = Modifier.fillMaxSize(),
-            menuContent = {
-                ListPickerMenuItems(
-                    items = TabSortTypes,
-                    picked = currentSortType(),
-                    onItemPicked = onSortTypeChanged,
-                )
-            },
-            triggerShape = CircleShape,
-            enabled = enabled,
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Sort,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.let {
-                        if (enabled) it else it.copy(alpha = 0.36f)
-                    },
-                )
-            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.Sort,
+                contentDescription = null,
+                modifier = Modifier.size(19.dp),
+                tint = tint,
+            )
         }
     }
 }
 
 /**
- * Material 3 Expressive floating pill tab strip for ForumPage ("最新 / 精华 / ...").
+ * Trackless Material 3 Expressive tab strip for ForumPage ("最新 / 精华 / ...").
  *
- * Features a subtle pill track with elevation shadow and an elevated sliding active pill
- * indicator that tracks [PagerState.currentPage] and [PagerState.currentPageOffsetFraction]
- * smoothly in real time during horizontal swipe gestures.
+ * Tabs sit directly on the page canvas (no outer pill track, no grey tray).
+ * Only the active tab receives a single light tonal pill that glides smoothly with
+ * [PagerState.currentPage] and [PagerState.currentPageOffsetFraction] during pager swipes.
+ * The sort entry is a bare, lightweight icon trigger aligned with the tab row baseline.
  */
 @Composable
 fun ForumTab(
@@ -145,14 +134,14 @@ fun ForumTab(
     val coroutineScope = rememberCoroutineScope()
     val defaultSortType = LocalHabitSettings.current.forumSortType
     val haptic = LocalHapticFeedback.current
-    val sortEnabled = remember { computedStateOf { pagerState.currentPage != TAB_FORUM_GOOD } }.value
+    val sortEnabled = remember(pagerState) { computedStateOf { pagerState.currentPage != TAB_FORUM_GOOD } }.value
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Sm),
+            .padding(start = 10.dp, end = M3ESpacing.ScreenHorizontal, top = 2.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         ForumSortButton(
             currentSortType = {
@@ -163,17 +152,13 @@ fun ForumTab(
             enabled = sortEnabled,
         )
 
-        Surface(
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .height(FORUM_TAB_HEIGHT),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.m3eFloatingContainer,
-            shadowElevation = 2.dp,
-            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.m3eFloatingBorder),
         ) {
             if (tabs.size <= 4) {
-                EqualWidthSlidingPillTabs(
+                EqualWidthTonalTabs(
                     tabs = tabs,
                     pagerState = pagerState,
                     onSelect = { index ->
@@ -182,7 +167,7 @@ fun ForumTab(
                     },
                 )
             } else {
-                ScrollableSlidingPillTabs(
+                ScrollableTonalTabs(
                     tabs = tabs,
                     pagerState = pagerState,
                     onSelect = { index ->
@@ -196,15 +181,13 @@ fun ForumTab(
 }
 
 @Composable
-private fun EqualWidthSlidingPillTabs(
+private fun EqualWidthTonalTabs(
     tabs: List<FrsTabInfo>,
     pagerState: PagerState,
     onSelect: (Int) -> Unit,
 ) {
     BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(FORUM_TAB_CONTAINER_PADDING),
+        modifier = Modifier.fillMaxSize(),
     ) {
         val density = LocalDensity.current
         val count = tabs.size.coerceAtLeast(1)
@@ -213,16 +196,16 @@ private fun EqualWidthSlidingPillTabs(
         val pagePosition = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
             .coerceIn(0f, (count - 1).toFloat())
 
-        // Elevated sliding active pill indicator synced 1:1 with HorizontalPager swipe
-        Surface(
+        // Single lightweight tonal active pill (zero elevation, zero shadow)
+        Box(
             modifier = Modifier
                 .offset { IntOffset(x = (pagePosition * slotWidthPx).roundToInt(), y = 0) }
                 .width(slotWidth)
-                .fillMaxHeight(),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            shadowElevation = 3.dp,
-        ) {}
+                .fillMaxHeight()
+                .padding(horizontal = 3.dp)
+                .clip(CircleShape)
+                .background(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f), shape = CircleShape),
+        )
 
         Row(
             modifier = Modifier
@@ -234,7 +217,7 @@ private fun EqualWidthSlidingPillTabs(
                 val selected = pagerState.currentPage == index
                 val textColor by animateColorAsState(
                     targetValue = if (selected) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
+                        MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
@@ -259,8 +242,8 @@ private fun EqualWidthSlidingPillTabs(
                 ) {
                     Text(
                         text = tab.tabName,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = textColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -272,7 +255,7 @@ private fun EqualWidthSlidingPillTabs(
 }
 
 @Composable
-private fun ScrollableSlidingPillTabs(
+private fun ScrollableTonalTabs(
     tabs: List<FrsTabInfo>,
     pagerState: PagerState,
     onSelect: (Int) -> Unit,
@@ -291,8 +274,7 @@ private fun ScrollableSlidingPillTabs(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .horizontalScroll(scrollState)
-            .padding(FORUM_TAB_CONTAINER_PADDING),
+            .horizontalScroll(scrollState),
     ) {
         val pagePosition = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
             .coerceIn(0f, (tabs.lastIndex).coerceAtLeast(0).toFloat())
@@ -305,15 +287,15 @@ private fun ScrollableSlidingPillTabs(
         if (lowerBounds != null && upperBounds != null) {
             val indicatorX = lerp(lowerBounds.first, upperBounds.first, fraction)
             val indicatorW = lerp(lowerBounds.second, upperBounds.second, fraction)
-            Surface(
+            Box(
                 modifier = Modifier
                     .offset { IntOffset(x = indicatorX.roundToInt(), y = 0) }
                     .width(with(density) { indicatorW.toDp() })
-                    .fillMaxHeight(),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shadowElevation = 3.dp,
-            ) {}
+                    .fillMaxHeight()
+                    .padding(horizontal = 2.dp, vertical = 2.dp)
+                    .clip(CircleShape)
+                    .background(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f), shape = CircleShape),
+            )
         }
 
         Row(
@@ -321,13 +303,12 @@ private fun ScrollableSlidingPillTabs(
                 .fillMaxHeight()
                 .selectableGroup(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             tabs.fastForEachIndexed { index, tab ->
                 val selected = pagerState.currentPage == index
                 val textColor by animateColorAsState(
                     targetValue = if (selected) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
+                        MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
@@ -345,13 +326,13 @@ private fun ScrollableSlidingPillTabs(
                             role = Role.Tab,
                             onClick = { onSelect(index) },
                         )
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = tab.tabName,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = textColor,
                         maxLines = 1,
                     )

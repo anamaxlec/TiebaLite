@@ -2,6 +2,9 @@ package com.huanchengfly.tieba.post.ui.page.welcome
 
 import android.Manifest
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneAndroid
@@ -63,11 +66,23 @@ private fun SegmentedPrefsScope.permissionPreference(
                 )
             },
             trailingContent = {
-                M3EPillTag(
-                    text = stringResource(R.string.button_grant),
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                )
+                androidx.compose.material3.Button(
+                    onClick = { onRequest(info) },
+                    modifier = Modifier.offset(
+                        x = com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceSwitchTrailingCompensation,
+                    ),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.button_grant),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             },
             onClick = { onRequest(info) }
         )

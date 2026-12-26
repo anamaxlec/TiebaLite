@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -129,7 +130,7 @@ fun PersonalizedPage(
             val data = uiState.data
             val dislikeReasons = remember { mutableStateSetOf<Dislike>() }
             val itemPlacementSpec = MaterialTheme.motionScheme.slowSpatialSpec<IntOffset>()
-            val itemModifier = Modifier.exploreFeedItemModifier(!gridColumns.isList)
+            
 
             MaterialTheme(shapes = MaterialTheme.shapes.copy(
                 small = RoundedCornerShape(M3ERadius.Media),
@@ -139,13 +140,13 @@ fun PersonalizedPage(
                 columns = gridColumns,
                 state = gridState,
                 modifier = modifier.fillMaxSize().testColumn(),
-                contentPadding = contentPadding + PaddingValues(horizontal = 4.dp, vertical = 8.dp),
-                verticalItemSpacing = if (!gridColumns.isList) 12.dp else 10.dp,
-                horizontalArrangement = Arrangement.spacedBy(if (!gridColumns.isList) 12.dp else 0.dp),
+                contentPadding = contentPadding + PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                verticalItemSpacing = if (!gridColumns.isList) 8.dp else 2.dp,
+                horizontalArrangement = Arrangement.spacedBy(if (!gridColumns.isList) 8.dp else 0.dp),
                 isLoading = { uiState.isLoadingMore },
                 onLazyLoad = viewModel::onLoadMore.takeUnless { isRefreshing },
             ) {
-                itemsIndexed(data, key = { _, it -> it.id }, ThreadContentType) { _, thread ->
+                itemsIndexed(data, key = { _, it -> it.id }, ThreadContentType) { index, thread ->
                     trace(MacrobenchmarkConstant.TRACE_FEED_CARD) {
                         BlockableContent(
                             blocked = thread.blocked,
@@ -154,33 +155,43 @@ fun PersonalizedPage(
                                 .animateItem(fadeInSpec = null, placementSpec = itemPlacementSpec, fadeOutSpec = null),
                             hideBlockedContent = hideBlockedContent
                         ) {
-                            FeedCard(
-                                modifier = itemModifier.padding(horizontal = if (!gridColumns.isList) 0.dp else 8.dp),
-                                thread = thread,
-                                onClick = threadClickListeners.onClicked,
-                                onLike = viewModel::onThreadLikeClicked,
-                                onClickReply = threadClickListeners.onReplyClicked,
-                                onClickUser = threadClickListeners.onAuthorClicked,
-                                onClickForum = threadClickListeners.onForumClicked,
-                                onClickOriginThread = threadClickListeners.onOriginThreadClicked,
-                                dislikeAction = {
-                                    if (thread.dislikeResource.isNullOrEmpty()) return@FeedCard
+                            val hasDislike = !thread.dislikeResource.isNullOrEmpty()
+                            val dislikeMenuState = com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState()
+                            Box {
+                                FeedCard(
+                                    modifier = Modifier.exploreFeedItemModifier(
+                                        cardLayout = !gridColumns.isList,
+                                        position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, data.size),
+                                    ),
+                                    thread = thread,
+                                    onClick = threadClickListeners.onClicked,
+                                    onLongClick = if (hasDislike) ({ dislikeMenuState.show() }) else null,
+                                    onLike = viewModel::onThreadLikeClicked,
+                                    onClickReply = threadClickListeners.onReplyClicked,
+                                    onClickUser = threadClickListeners.onAuthorClicked,
+                                    onClickForum = threadClickListeners.onForumClicked,
+                                    onClickOriginThread = threadClickListeners.onOriginThreadClicked,
+                                )
+                                if (hasDislike) {
                                     Dislike(
-                                        dislikeResource = thread.dislikeResource,
+                                        dislikeResource = thread.dislikeResource!!,
                                         selectedReasons = dislikeReasons,
                                         onDismiss = dislikeReasons::clear,
-                                        onDislikeSelected = {
-                                            if (it in dislikeReasons) {
-                                                dislikeReasons.remove(it)
+                                        onDislikeSelected = { reason ->
+                                            if (reason in dislikeReasons) {
+                                                dislikeReasons.remove(reason)
                                             } else {
-                                                dislikeReasons.add(it)
+                                                dislikeReasons.add(reason)
                                             }
                                         },
-                                    ) {
-                                        viewModel.onThreadDislike(thread, dislikeReasons.toList())
-                                    }
-                                },
-                            )
+                                        onDislikeClicked = {
+                                            viewModel.onThreadDislike(thread, dislikeReasons.toList())
+                                        },
+                                        menuState = dislikeMenuState,
+                                        showTrigger = false,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
