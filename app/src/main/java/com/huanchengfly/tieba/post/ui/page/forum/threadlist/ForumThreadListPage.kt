@@ -1,8 +1,9 @@
 package com.huanchengfly.tieba.post.ui.page.forum.threadlist
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,14 +14,18 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.DividerDefaults
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -29,7 +34,12 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectCommonUiEventWithLifecycle
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.core.navigation.LocalBackButtonState
-import com.huanchengfly.tieba.post.core.ui.modifier.onCase
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedCard
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumThreadListViewModel.Companion.ForumVMFactory
 import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
@@ -40,7 +50,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadContentType
-import com.huanchengfly.tieba.post.ui.widgets.compose.cardBottomDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import java.util.Objects
 
@@ -50,32 +59,63 @@ private fun TopThreadItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     type: String = stringResource(id = R.string.content_top),
+    isPinnedGroup: Boolean = true,
+    position: M3EGroupPosition = M3EGroupPosition.Single,
 ) {
-    Row(
-        modifier = modifier
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(
-            color = MaterialTheme.colorScheme.onSurface,
-            text = type,
-            modifier = Modifier
-                .background(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = MaterialTheme.shapes.extraSmall
+    if (isPinnedGroup) {
+        M3EGroupedCard(
+            position = position,
+            onClick = onClick,
+            modifier = modifier,
+            containerColor = MaterialTheme.colorScheme.m3eCardContainer,
+            contentPadding = PaddingValues(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Md),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
+            ) {
+                M3EPillTag(
+                    text = type,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelSmall
-        )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    } else {
+        Surface(
+            onClick = onClick,
+            modifier = modifier,
+            shape = RoundedCornerShape(M3ERadius.Card),
+            color = MaterialTheme.colorScheme.m3eCardContainer,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Md),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
+            ) {
+                M3EPillTag(
+                    text = type,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
     }
 }
 
@@ -84,7 +124,7 @@ private val ThreadBlockedTip: @Composable BoxScope.() -> Unit = {
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         text = {
             Text(text = stringResource(id = R.string.tip_blocked_thread))
-        }
+        },
     )
 }
 
@@ -101,10 +141,10 @@ fun ForumThreadList(
     contentPadding: PaddingValues,
     listState: LazyListState = rememberLazyListState(),
     viewModel: ForumThreadListViewModel = hiltViewModel<ForumThreadListViewModel, ForumVMFactory>(
-        key = Objects.hash(forumId, forumName, type).toString()
+        key = Objects.hash(forumId, forumName, type).toString(),
     ) {
         it.create(forumName, forumId, type, initialSortType)
-    }
+    },
 ) {
     viewModel.uiEvent.collectCommonUiEventWithLifecycle()
 
@@ -139,22 +179,27 @@ fun ForumThreadList(
                 modifier = modifier.fillMaxSize(),
                 state = listState,
                 contentPadding = contentPadding,
+                verticalArrangement = Arrangement.spacedBy(M3ESpacing.GroupItemGap),
                 isLoading = uiState.isLoadingMore,
                 onLoad = viewModel::loadMore,
                 onLazyLoad = viewModel::loadMore.takeIf { uiState.hasMore },
                 bottomIndicator = {
                     LoadMoreIndicator(noMore = !uiState.hasMore, onThreshold = it)
-                }
+                },
             ) {
                 forumRuleTitle?.let { rule ->
-                    if (rule.isEmpty()) return@let
-                    item(key = "ForumRule") {
-                        TopThreadItem(
-                            title = rule,
-                            onClick = onForumRuleClicked,
-                            modifier = Modifier.fillMaxWidth(),
-                            type = stringResource(id = R.string.desc_forum_rule)
-                        )
+                    if (rule.isNotEmpty()) {
+                        item(key = "ForumRule") {
+                            Box(modifier = Modifier.padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Sm)) {
+                                TopThreadItem(
+                                    title = rule,
+                                    onClick = onForumRuleClicked,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    type = stringResource(id = R.string.desc_forum_rule),
+                                    isPinnedGroup = false,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -175,32 +220,53 @@ fun LazyListScope.forumThreadList(
     onLikeClicked: (ThreadItem) -> Unit,
     hideBlocked: Boolean = false,
 ) {
+    val topCount = threads.takeWhile { it.isTop }.size
     itemsIndexed(threads, key = { _, it -> it.id }, ThreadContentType) { index, thread ->
-        // Top threads are non-blockable
+        // Top threads are non-blockable, rendered as grouped M3E pinned cards
         if (thread.isTop) {
             TopThreadItem(
-                modifier = Modifier.onCase(threads.getOrNull(index + 1)?.isTop != true) {
-                    // Add bottom divider and padding on the last top thread
-                    cardBottomDivider(DividerDefaults.color).padding(bottom = 8.dp)
-                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = M3ESpacing.ScreenHorizontal,
+                        vertical = if (index == topCount - 1) 6.dp else 0.dp,
+                    ),
                 title = thread.title,
-                onClick = { threadClickListeners.onClicked(thread) }
+                onClick = { threadClickListeners.onClicked(thread) },
+                position = M3EGroupPosition.of(index = index, count = topCount),
             )
         } else {
-            BlockableContent(
-                blocked = thread.blocked,
-                blockedTip = ThreadBlockedTip,
-                hideBlockedContent = hideBlocked
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = M3ESpacing.ScreenHorizontal,
+                        end = M3ESpacing.ScreenHorizontal,
+                        top = if (index == topCount) M3ESpacing.Sm else 4.dp,
+                        bottom = 4.dp,
+                    ),
             ) {
-                FeedCard(
-                    thread = thread,
-                    onClick = threadClickListeners.onClicked,
-                    onLike = onLikeClicked,
-                    onClickReply = threadClickListeners.onReplyClicked,
-                    onClickUser = threadClickListeners.onAuthorClicked,
-                    cardDivider = true,
-                    onClickOriginThread = threadClickListeners.onOriginThreadClicked,
-                )
+                BlockableContent(
+                    blocked = thread.blocked,
+                    blockedTip = ThreadBlockedTip,
+                    hideBlockedContent = hideBlocked,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(M3ERadius.Card))
+                        .background(MaterialTheme.colorScheme.m3eCardContainer),
+                ) {
+                    FeedCard(
+                        thread = thread,
+                        modifier = Modifier,
+                        onClick = threadClickListeners.onClicked,
+                        onLike = onLikeClicked,
+                        onClickReply = threadClickListeners.onReplyClicked,
+                        onClickUser = threadClickListeners.onAuthorClicked,
+                        onClickForum = threadClickListeners.onForumClicked,
+                        cardDivider = false,
+                        onClickOriginThread = threadClickListeners.onOriginThreadClicked,
+                    )
+                }
             }
         }
     }

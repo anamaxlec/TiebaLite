@@ -21,7 +21,6 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -72,9 +71,9 @@ fun ForumDetailPage(
     ) {
         Scaffold(
             topBar = {
-                CenterAlignedTopAppBar(
-                    title = { Text(stringResource(id = R.string.title_forum_info)) },
-                    navigationIcon = { BackNavigationIcon(onBackPressed = onBack) }
+                com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar(
+                    title = stringResource(id = R.string.title_forum_info),
+                    onBack = onBack,
                 )
             }
         ) { paddingValues ->
@@ -95,20 +94,44 @@ fun ForumDetailPage(
                     postCount = forumDetail.postCount
                 )
 
-                IntroItem(slogan = forumDetail.slogan, intro = forumDetail.intro)
+                com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedSection(
+                    title = stringResource(id = R.string.title_forum_intro),
+                ) {
+                    com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedCard {
+                        if (forumDetail.slogan.isNotEmpty()) {
+                            Text(
+                                text = forumDetail.slogan,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+                        if (forumDetail.intro != null) {
+                            Text(
+                                text = forumDetail.intro!!,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
 
                 if (forumDetail.managers != null) {
-                    Chip(text = stringResource(id = R.string.title_forum_manager))
-
-                    LazyRow {
-                        items(forumDetail.managers, key = { it.id }) {
-                            ManagerItem(manager = it) {
-                                onManagerClicked(it.id)
+                    com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedSection(
+                        title = stringResource(id = R.string.title_forum_manager),
+                    ) {
+                        com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedCard {
+                            LazyRow {
+                                items(forumDetail.managers, key = { it.id }) {
+                                    ManagerItem(manager = it) {
+                                        onManagerClicked(it.id)
+                                    }
+                                }
                             }
                         }
                     }
                 } else {
-                    Chip(text = stringResource(id = R.string.title_forum_manager_none))
+                    com.huanchengfly.tieba.post.core.ui.component.M3EPillTag(text = stringResource(id = R.string.title_forum_manager_none))
                 }
             }
         }
@@ -141,40 +164,22 @@ private fun ForumDetailContent(
         )
     }
 
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.secondaryContainer
-    ) {
-        ProvideTextStyle(
-            value = MaterialTheme.typography.titleLarge.copy(
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.5.sp,
-            )
-        ) {
-            Row(
-                modifier = Modifier
-                    .height(IntrinsicSize.Min)
-                    .padding(top = 20.dp, bottom = 16.dp), // Visual aligned
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                StatCardItem(
-                    statNum = memberCount,
-                    statTitle = R.string.text_stat_follow
-                )
-                VerticalDivider(color = MaterialTheme.colorScheme.outline)
-                StatCardItem(
-                    statNum = threadCount,
-                    statTitle = R.string.text_stat_threads
-                )
-                VerticalDivider(color = MaterialTheme.colorScheme.outline)
-                StatCardItem(
-                    statNum = postCount,
-                    statTitle = R.string.text_stat_posts
-                )
-            }
-        }
-    }
+    com.huanchengfly.tieba.post.core.ui.component.M3EStatPillBar(
+        stats = listOf(
+            com.huanchengfly.tieba.post.core.ui.component.M3EStatItem(
+                value = memberCount.getShortNumString(),
+                label = stringResource(R.string.text_stat_follow),
+            ),
+            com.huanchengfly.tieba.post.core.ui.component.M3EStatItem(
+                value = threadCount.getShortNumString(),
+                label = stringResource(R.string.text_stat_threads),
+            ),
+            com.huanchengfly.tieba.post.core.ui.component.M3EStatItem(
+                value = postCount.getShortNumString(),
+                label = stringResource(R.string.text_stat_posts),
+            ),
+        ),
+    )
 }
 
 @Composable

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -55,6 +56,15 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultBackToTopFAB
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.plus
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.defaultBottomIndicator
@@ -134,7 +144,7 @@ fun TopicDetailPage(
                     SwipeUpLazyLoadColumn(
                         modifier = Modifier.fillMaxSize(),
                         state = lazyListState,
-                        contentPadding = contentPadding,
+                        contentPadding = contentPadding + PaddingValues(top = 8.dp),
                         isLoading = uiState.isLoadingMore,
                         onLazyLoad = viewModel::onLoadMore.takeIf { uiState.hasMore },
                         bottomIndicator = defaultBottomIndicator,
@@ -150,13 +160,17 @@ fun TopicDetailPage(
                                 hideBlockedContent = hideBlockedContent
                             ) {
                                 FeedCard(
+                                    modifier = Modifier
+                                        .padding(horizontal = 16.dp, vertical = 5.dp)
+                                        .clip(RoundedCornerShape(M3ERadius.Card))
+                                        .background(MaterialTheme.colorScheme.m3eCardContainer),
                                     thread = item,
                                     onClick = threadClickListeners.onClicked,
                                     onLike = viewModel::onThreadLikeClicked,
                                     onClickReply = threadClickListeners.onReplyClicked,
                                     onClickUser = threadClickListeners.onAuthorClicked,
                                     onClickForum = threadClickListeners.onForumClicked,
-                                    cardDivider = index < uiState.threads.lastIndex,
+                                    cardDivider = false,
                                 )
                             }
                         }
@@ -216,16 +230,14 @@ private fun TopicToolbar(
             },
             subtitle = {
                 Row(
-                    modifier = Modifier.padding(vertical = 8.dp),
+                    modifier = Modifier.padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     if (topicInfo.idxNum > 0) {
-                        Text(text = stringResource(id = R.string.topic_index, topicInfo.idxNum))
+                        M3EPillTag(text = stringResource(id = R.string.topic_index, topicInfo.idxNum))
                     }
 
-                    Text(
-                        text = stringResource(id = R.string.hot_num, topicInfo.discussNum.getShortNumString()),
-                    )
+                    M3EPillTag(text = stringResource(id = R.string.hot_num, topicInfo.discussNum.getShortNumString()))
                 }
             },
             navigationIcon = {
