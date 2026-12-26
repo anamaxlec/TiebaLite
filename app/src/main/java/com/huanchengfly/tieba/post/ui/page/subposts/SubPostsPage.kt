@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.plus
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,7 +26,6 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,6 +62,14 @@ import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
 import com.huanchengfly.tieba.post.arch.isFullyCollapsed
 import com.huanchengfly.tieba.post.arch.isOverlapping
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
+import com.huanchengfly.tieba.post.core.ui.component.M3EBackButton
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import com.huanchengfly.tieba.post.core.navigation.LocalBackButtonState
 import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.ui.animation.FadedVisibility
@@ -182,7 +192,7 @@ fun SubPostsPage(
 //    }
 
     StateScreen(
-        modifier = Modifier.background(MaterialTheme.colorScheme.surface),
+        modifier = Modifier.background(MaterialTheme.colorScheme.m3ePageCanvas),
         isEmpty = uiState.subPosts.isEmpty(),
         isLoading = uiState.isRefreshing,
         error = uiState.error,
@@ -239,6 +249,7 @@ fun SubPostsPage(
         val onCopyClickedListener: (String) -> Unit = { navigator.navigate(CopyText(it)) }
 
         BlurScaffold(
+            backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
             topHazeBlock = {
                 blurEnabled = !topAppBarScrollBehavior.isFullyCollapsed &&
                         !animatedContentScope.isPostExitAniRunning &&
@@ -279,9 +290,8 @@ fun SubPostsPage(
                     }.takeIf { canReply }
                 )
             },
-            backgroundColor = Color.Transparent,
         ) { padding ->
-            val contentPadding = padding.fixedTopBarPadding()
+            val contentPadding = padding.fixedTopBarPadding() + PaddingValues(bottom = 96.dp)
 
             AdaptiveThreadContainer {
             SwipeUpLazyLoadColumn(
@@ -312,7 +322,7 @@ fun SubPostsPage(
                                     }.takeIf { postItem.author.id == myUid } // Check is my Post
                                 ),
                             )
-                            HorizontalDivider(thickness = 2.dp)
+                            Spacer(modifier = Modifier.height(8.dp))
                         }
                     }
                 }
@@ -320,6 +330,7 @@ fun SubPostsPage(
                 items(items = uiState.subPosts, key = { subPost -> subPost.id }) { item ->
                     SubPostItem(
                         item = item,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                         threadStickyAvatarState = threadStickyAvatarState,
                         onUserClick = { user ->
                             val transitionKey = item.id.toString()
@@ -413,7 +424,10 @@ private fun SubpostsFAB(
     ) {
         FloatingActionButton(
             modifier = Modifier.animateFloatingActionButton(visible, alignment = Alignment.Center),
-            onClick = if (canReply) onReply else onScrollToTop
+            onClick = if (canReply) onReply else onScrollToTop,
+            shape = CircleShape,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ) {
             Icon(imageVector = icon, contentDescription = tip)
         }
@@ -423,6 +437,7 @@ private fun SubpostsFAB(
 @Composable
 private fun SubPostItem(
     item: SubPostItemData,
+    modifier: Modifier = Modifier,
     threadStickyAvatarState: ThreadStickyAvatarState? = null,
     onUserClick: (UserData) -> Unit = {},
     onAgree: (SubPostItemData) -> Unit = {},
@@ -469,6 +484,11 @@ private fun SubPostItem(
     ) {
         var floorHeight by remember { mutableIntStateOf(0) }
 
+        androidx.compose.material3.Surface(
+            modifier = modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(M3ERadius.Card),
+            color = MaterialTheme.colorScheme.m3eCardContainer,
+        ) {
         Column(
             modifier = Modifier
                 .padding(PostContainerPadding)
@@ -514,6 +534,7 @@ private fun SubPostItem(
             ) {
                 item.content!!.fastForEach { it.Render() }
             }
+        }
         }
     }
 }

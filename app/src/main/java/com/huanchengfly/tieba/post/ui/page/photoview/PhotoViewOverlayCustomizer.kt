@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -23,17 +22,13 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FlexibleBottomAppBar
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.computedStateOf
@@ -62,13 +57,21 @@ import androidx.window.core.layout.WindowSizeClass
 import com.github.iielse.imageviewer.core.OverlayCustomizer
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.HeightSizeClasses
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingPillContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.ui.component.M3EBackButton
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.ui.component.ActionItem
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowWidthExpanded
 import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil
 import com.huanchengfly.tieba.post.core.ui.util.findActivity
-import com.huanchengfly.tieba.post.ui.widgets.compose.FilledTonalBackNavigation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -124,17 +127,18 @@ class PhotoViewOverlayCustomizer(
                             .fillMaxSize()
                             .graphicsLayer { alpha = overlayAlphaAni.value },
                     ) {
+                        val topBarActions = if (useTopAppBarActions) actions.dropLast(1).take(2) else emptyList()
                         PhotoViewTopAppBar(
-                            titleProvider = { "${photoItem?.overallIndex ?: "?"} / ${state.totalAmount}" },
+                            titleProvider = { "${(photoItem?.overallIndex ?: 0)} / ${state.totalAmount}" },
                             onBackPressed = onBackPressed,
-                            actions = if (useTopAppBarActions) actions else emptyList(),
+                            actions = topBarActions,
                         )
 
                         if (photoItem != null) {
                             PhotoFlexibleBottomAppBar(
                                 modifier = Modifier.align(Alignment.BottomStart),
                                 photoItem = photoItem,
-                                actions = if (useTopAppBarActions) emptyList() else actions,
+                                actions = actions.drop(topBarActions.size),
                             )
                         }
                     }
@@ -171,7 +175,7 @@ class PhotoViewOverlayCustomizer(
                 onOpenThread?.let {
                     ButtonAction(Icons.AutoMirrored.Rounded.OpenInNew, R.string.btn_go_to_floor, { onOpenThread(item) })
                 },
-                ButtonAction(Icons.Rounded.Share, R.string.title_share_pic, { onShare }),
+                ButtonAction(Icons.Rounded.Share, R.string.title_share_pic, { onShare(item) }),
             )
         } else {
             emptyList()
@@ -186,65 +190,69 @@ private fun PhotoViewTopAppBar(
     modifier: Modifier = Modifier,
     actions: List<ButtonAction> = emptyList(),
 ) {
-    val actionColors = IconButtonDefaults.filledIconButtonColors()
-    TopAppBar(
+    Box(
         modifier = modifier
-            .onCase(isWindowWidthExpanded()) { padding(horizontal = 16.dp) },
-        title = {
-            Box(
-                modifier = Modifier
-                    .sizeIn(minWidth = ButtonDefaults.MinWidth, minHeight = 40.dp, maxHeight = 40.dp)
-                    .background(actionColors.containerColor, CircleShape)
-                    .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = titleProvider(), color = actionColors.contentColor)
-            }
-        },
-        navigationIcon = {
-            FilledTonalBackNavigation(onBackPressed = onBackPressed)
-        },
-        actions = {
-            if (actions.isEmpty()) return@TopAppBar
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        M3EBackButton(
+            onClick = onBackPressed,
+            modifier = Modifier.align(Alignment.CenterStart),
+            containerColor = MaterialTheme.colorScheme.m3eFloatingContainer,
+        )
 
-            actions.fastForEach { (icon, titleRes, onClickListener) ->
-                ActionItem(
-                    icon = icon,
-                    contentDescription = stringResource(titleRes),
-                    colors = actionColors,
-                    onClick = onClickListener,
-                )
+        M3EFloatingPillContainer(
+            modifier = Modifier.align(Alignment.Center),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        ) {
+            Text(
+                text = titleProvider(),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            )
+        }
+
+        if (actions.isNotEmpty()) {
+            M3EFloatingPillContainer(
+                modifier = Modifier.align(Alignment.CenterEnd),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+            ) {
+                actions.take(2).fastForEach { (icon, titleRes, onClickListener) ->
+                    ActionItem(
+                        icon = icon,
+                        contentDescription = stringResource(titleRes),
+                        onClick = onClickListener,
+                    )
+                }
             }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-    )
+        }
+    }
 }
 
 @Composable
 private fun PhotoPostText(item: PhotoViewItem?, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier.fillMaxWidth() then modifier
+        modifier = Modifier.fillMaxWidth() then modifier,
     ) {
-        if (item?.isEmptyPostText == false) {
-            Spacer(modifier = Modifier.height(12.dp))
-        }
-
         if (!item?.author.isNullOrEmpty()) {
             Text(
-                text = "By ${item.author}",
+                text = item.author,
                 overflow = TextOverflow.MiddleEllipsis,
                 maxLines = 1,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
 
         if (!item?.text.isNullOrEmpty()) {
             Text(
                 text = item.text,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = 6.dp),
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 3,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
             )
         }
     }
@@ -256,39 +264,51 @@ private fun PhotoFlexibleBottomAppBar(
     modifier: Modifier = Modifier,
     actions: List<ButtonAction> = emptyList(),
 ) {
-    if (actions.isEmpty() && photoItem.isEmptyPostText) return
+    val onOpenThreadItem = actions.firstOrNull { it.second == R.string.btn_go_to_floor }
 
-    val containerColor = BottomAppBarDefaults.containerColor
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = containerColor,
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(
-            modifier = Modifier
-                .windowInsetsPadding(NavigationBarDefaults.windowInsets)
-                .padding(BottomAppBarDefaults.FlexibleContentPadding),
-        ) {
-            PhotoPostText(modifier = Modifier.animateContentSize(), item = photoItem)
+        if (!photoItem.isEmptyPostText) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius.Card),
+                color = MaterialTheme.colorScheme.m3eCardContainer,
+            ) {
+                PhotoPostText(modifier = Modifier.padding(14.dp).animateContentSize(), item = photoItem)
+            }
+        }
 
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             if (actions.isNotEmpty()) {
-                FlexibleBottomAppBar(
-                    modifier = modifier,
-                    horizontalArrangement = BottomAppBarDefaults.FlexibleHorizontalArrangement,
-                    containerColor = Color.Unspecified,
-                    contentColor = MaterialTheme.colorScheme.contentColorFor(containerColor),
-                    contentPadding = PaddingValues.Zero,
-                    windowInsets = WindowInsets(),
-                ) {
-                    val actionColors = IconButtonDefaults.iconButtonColors()
-                    actions.fastForEach { (icon, titleRes, onClickListener) ->
+                M3EFloatingPillContainer {
+                    actions.forEach { (icon, titleRes, onClickListener) ->
                         ActionItem(
                             icon = icon,
                             contentDescription = stringResource(titleRes),
-                            colors = actionColors,
                             onClick = onClickListener,
                         )
                     }
                 }
+            }
+
+            if (onOpenThreadItem != null) {
+                M3EPillTag(
+                    text = stringResource(id = R.string.btn_go_to_floor),
+                    leadingIcon = Icons.AutoMirrored.Rounded.OpenInNew,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    onClick = onOpenThreadItem.third,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
             }
         }
     }
