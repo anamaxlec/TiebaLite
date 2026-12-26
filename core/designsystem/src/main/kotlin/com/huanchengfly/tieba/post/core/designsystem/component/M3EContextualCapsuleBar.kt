@@ -46,11 +46,15 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -162,17 +166,38 @@ fun M3ECapsuleStatusChip(
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
     active: Boolean = false,
+) = M3ECapsuleStatusChip(
+    text = text,
+    progress = { progress },
+    onClick = onClick,
+    modifier = modifier,
+    leadingIcon = leadingIcon,
+    active = active,
+)
+
+@Composable
+fun M3ECapsuleStatusChip(
+    text: String,
+    progress: () -> Float,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null,
+    active: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = spring(
-            dampingRatio = 0.86f,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "M3ECapsuleProgress",
-    )
+    val animatedProgress = remember { androidx.compose.animation.core.Animatable(progress().coerceIn(0f, 1f)) }
+    LaunchedEffect(animatedProgress) {
+        // React to snapshot state changes via progress() and animate purely on draw — zero per-frame recomposition
+        androidx.compose.runtime.snapshotFlow { progress().coerceIn(0f, 1f) }
+            .distinctUntilChanged()
+            .collectLatest { target ->
+                animatedProgress.animateTo(
+                    targetValue = target,
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow),
+                )
+            }
+    }
     val isPressed by interactionSource.collectIsPressedAsState()
     val reduceMotion = rememberM3EReduceMotion()
     val pressScale by animateFloatAsState(
@@ -183,7 +208,7 @@ fun M3ECapsuleStatusChip(
         ),
         label = "M3ECapsulePressScale",
     )
-    val pressCorner by animateDpAsState(
+    val pressCornerValue by animateDpAsState(
         targetValue = if (isPressed) 20.dp else 28.dp,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -191,6 +216,12 @@ fun M3ECapsuleStatusChip(
         ),
         label = "M3ECapsulePressCorner",
     )
+    val chipShape = remember(pressCornerValue) { RoundedCornerShape(pressCornerValue) }
+    val bgColor = if (active) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.m3eElevatedContainer.copy(alpha = 0.7f)
+    }
 
     Row(
         modifier = modifier
@@ -200,15 +231,8 @@ fun M3ECapsuleStatusChip(
                     scaleY = pressScale
                 }
             }
-            .clip(RoundedCornerShape(pressCorner))
-            .background(
-                color = if (active) {
-                    MaterialTheme.colorScheme.secondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.m3eElevatedContainer.copy(alpha = 0.7f)
-                },
-                shape = RoundedCornerShape(pressCorner),
-            )
+            .clip(chipShape)
+            .background(color = bgColor, shape = chipShape)
             .pointerInput(Unit) {
                 var upwardDelta = 0f
                 detectVerticalDragGestures(
@@ -241,24 +265,23 @@ fun M3ECapsuleStatusChip(
         Column(
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            // Micro progress rail (2.5dp) with pill endpoints
+            // Micro progress rail (2.5dp) — drawn on canvas, progress read in draw phase only (0 recomposition)
+            val trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f)
+            val fillColor = MaterialTheme.colorScheme.primary
             Box(
                 modifier = Modifier
                     .width(34.dp)
                     .height(2.5.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f)),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(animatedProgress)
-                        .height(2.5.dp)
-                        .background(
-                            color = MaterialTheme.colorScheme.primary,
-                            shape = CircleShape,
-                        ),
-                )
-            }
+                    .drawBehind {
+                        val r = size.height * 0.5f
+                        val cr = androidx.compose.ui.geometry.CornerRadius(r, r)
+                        drawRoundRect(color = trackColor, cornerRadius = cr)
+                        val pw = (size.width * animatedProgress.value).coerceIn(0f, size.width)
+                        if (pw > 0f) {
+                            drawRoundRect(color = fillColor, size = androidx.compose.ui.geometry.Size(pw, size.height), cornerRadius = cr)
+                        }
+                    },
+            )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -353,6 +376,7 @@ fun M3ECapsuleAction(
         tooltip = { PlainTooltip { Text(text = contentDescription) } },
         state = rememberTooltipState(),
     ) {
+        val actionShape = remember(actionCorner) { RoundedCornerShape(actionCorner) }
         Box(
             modifier = modifier
                 .height(38.dp)
@@ -362,8 +386,8 @@ fun M3ECapsuleAction(
                         scaleY = actionScale
                     }
                 }
-                .clip(RoundedCornerShape(actionCorner))
-                .background(color = bgColor, shape = RoundedCornerShape(actionCorner))
+                .clip(actionShape)
+                .background(color = bgColor, shape = actionShape)
                 .clickable(
                     interactionSource = interactionSource,
                     indication = ripple(bounded = true),

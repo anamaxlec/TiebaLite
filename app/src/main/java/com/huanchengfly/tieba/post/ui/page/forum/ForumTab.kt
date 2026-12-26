@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -134,7 +135,7 @@ fun ForumTab(
     val coroutineScope = rememberCoroutineScope()
     val defaultSortType = LocalHabitSettings.current.forumSortType
     val haptic = LocalHapticFeedback.current
-    val sortEnabled = remember(pagerState) { computedStateOf { pagerState.currentPage != TAB_FORUM_GOOD } }.value
+    val sortEnabled by remember(pagerState) { computedStateOf { pagerState.currentPage != TAB_FORUM_GOOD } }
 
     Row(
         modifier = modifier
@@ -193,13 +194,17 @@ private fun EqualWidthTonalTabs(
         val count = tabs.size.coerceAtLeast(1)
         val slotWidth = maxWidth / count
         val slotWidthPx = with(density) { slotWidth.toPx() }
-        val pagePosition = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
-            .coerceIn(0f, (count - 1).toFloat())
+        val maxPage = (count - 1).toFloat().coerceAtLeast(0f)
 
         // Single lightweight tonal active pill (zero elevation, zero shadow)
         Box(
             modifier = Modifier
-                .offset { IntOffset(x = (pagePosition * slotWidthPx).roundToInt(), y = 0) }
+                .fillMaxHeight()
+                .offset {
+                    val pagePosition = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                        .coerceIn(0f, maxPage)
+                    IntOffset(x = (pagePosition * slotWidthPx).roundToInt(), y = 0)
+                }
                 .width(slotWidth)
                 .fillMaxHeight()
                 .padding(horizontal = 3.dp)
@@ -214,7 +219,9 @@ private fun EqualWidthTonalTabs(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.fastForEachIndexed { index, tab ->
-                val selected = pagerState.currentPage == index
+                val selected by remember(pagerState, index) {
+                    androidx.compose.runtime.derivedStateOf { pagerState.currentPage == index }
+                }
                 val textColor by animateColorAsState(
                     targetValue = if (selected) {
                         MaterialTheme.colorScheme.primary
@@ -276,27 +283,40 @@ private fun ScrollableTonalTabs(
             .fillMaxSize()
             .horizontalScroll(scrollState),
     ) {
-        val pagePosition = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
-            .coerceIn(0f, (tabs.lastIndex).coerceAtLeast(0).toFloat())
-        val lower = floor(pagePosition).toInt()
-        val upper = ceil(pagePosition).toInt()
-        val fraction = pagePosition - lower
-
-        val lowerBounds = tabBounds[lower]
-        val upperBounds = tabBounds[upper] ?: lowerBounds
-        if (lowerBounds != null && upperBounds != null) {
-            val indicatorX = lerp(lowerBounds.first, upperBounds.first, fraction)
-            val indicatorW = lerp(lowerBounds.second, upperBounds.second, fraction)
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(x = indicatorX.roundToInt(), y = 0) }
-                    .width(with(density) { indicatorW.toDp() })
-                    .fillMaxHeight()
-                    .padding(horizontal = 2.dp, vertical = 2.dp)
-                    .clip(CircleShape)
-                    .background(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f), shape = CircleShape),
-            )
-        }
+        val lastTabIndex = tabs.lastIndex.coerceAtLeast(0)
+        Box(
+            modifier = Modifier
+                .offset {
+                    val pagePosition = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                        .coerceIn(0f, lastTabIndex.toFloat())
+                    val lower = floor(pagePosition).toInt()
+                    val upper = ceil(pagePosition).toInt()
+                    val lowerBounds = tabBounds[lower] ?: tabBounds[0]
+                    val upperBounds = tabBounds[upper] ?: lowerBounds
+                    val x = if (lowerBounds != null && upperBounds != null) {
+                        lerp(lowerBounds.first, upperBounds.first, pagePosition - lower)
+                    } else 0f
+                    IntOffset(x = x.roundToInt(), y = 0)
+                }
+                .layout { measurable, constraints ->
+                    val pagePosition = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                        .coerceIn(0f, lastTabIndex.toFloat())
+                    val lower = floor(pagePosition).toInt()
+                    val upper = ceil(pagePosition).toInt()
+                    val lowerBounds = tabBounds[lower] ?: tabBounds[0]
+                    val upperBounds = tabBounds[upper] ?: lowerBounds
+                    val w = if (lowerBounds != null && upperBounds != null) {
+                        lerp(lowerBounds.second, upperBounds.second, pagePosition - lower).roundToInt()
+                    } else 0
+                    val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
+                    layout(placeable.width, placeable.height) {
+                        placeable.placeRelative(0, 0)
+                    }
+                }
+                .padding(horizontal = 2.dp, vertical = 2.dp)
+                .clip(CircleShape)
+                .background(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f), shape = CircleShape),
+        )
 
         Row(
             modifier = Modifier
@@ -305,7 +325,9 @@ private fun ScrollableTonalTabs(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.fastForEachIndexed { index, tab ->
-                val selected = pagerState.currentPage == index
+                val selected by remember(pagerState, index) {
+                    androidx.compose.runtime.derivedStateOf { pagerState.currentPage == index }
+                }
                 val textColor by animateColorAsState(
                     targetValue = if (selected) {
                         MaterialTheme.colorScheme.primary

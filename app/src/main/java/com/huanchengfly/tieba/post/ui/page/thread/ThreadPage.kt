@@ -656,12 +656,10 @@ fun ThreadPage(
                 ) {
                     M3ECapsuleStatusChip(
                         text = "${currentFloor}L · $currentPage/$totalPages",
-                        progress = readingProgress,
+                        progress = { readingProgress },
                         onClick = { showBottomSheet = true },
                     )
-
                     Spacer(modifier = Modifier.weight(1f))
-
                     M3ECapsuleAction(
                         icon = if (state.seeLz) Icons.Rounded.Face6 else Icons.Rounded.FaceRetouchingOff,
                         contentDescription = stringResource(R.string.title_see_lz),
@@ -673,12 +671,12 @@ fun ThreadPage(
                         burstKey = collectBurstKey,
                         color = MaterialTheme.colorScheme.primary,
                     ) {
-                    M3ECapsuleAction(
-                        icon = if (state.thread?.collected == true) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                        contentDescription = stringResource(if (state.thread?.collected == true) R.string.title_collected else R.string.title_uncollected),
-                        selected = state.thread?.collected == true,
-                        onClick = onToggleCollect,
-                    )
+                        M3ECapsuleAction(
+                            icon = if (state.thread?.collected == true) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            contentDescription = stringResource(if (state.thread?.collected == true) R.string.title_collected else R.string.title_uncollected),
+                            selected = state.thread?.collected == true,
+                            onClick = onToggleCollect,
+                        )
                     }
                     M3ECapsuleAction(
                         icon = Icons.Rounded.Tune,

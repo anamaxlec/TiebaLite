@@ -18,6 +18,7 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
+import com.huanchengfly.tieba.post.core.common.ktx.unsafeLazy
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
 
 val PreferenceItemPaddingCompact = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
@@ -115,22 +117,37 @@ fun PreferenceLeadingIconContainer(
  * M3E grouped list-item shapes for a row at [position]: 22dp outer corners + 4dp inner seams,
  * matching `M3EGroupedSection` / `M3ESegmentedItem`.
  */
-@Composable
-fun m3eListItemShapes(position: M3EGroupPosition): ListItemShapes {
-    val shape = m3eGroupedShape(
-        position = position,
-        outerRadius = M3ERadius.GroupOuter,
-        innerRadius = M3ERadius.GroupInner,
-    )
-    return ListItemShapes(
-        shape = shape,
-        selectedShape = shape,
-        pressedShape = shape,
-        focusedShape = shape,
-        hoveredShape = shape,
-        draggedShape = shape,
-    )
+private val DefaultListItemShapes: Map<M3EGroupPosition, ListItemShapes> by unsafeLazy {
+    M3EGroupPosition.entries.associateWith { pos ->
+        val shape = m3eGroupedShape(
+            position = pos,
+            outerRadius = M3ERadius.GroupOuter,
+            innerRadius = M3ERadius.GroupInner,
+        )
+        ListItemShapes(
+            shape = shape,
+            selectedShape = shape,
+            pressedShape = shape,
+            focusedShape = shape,
+            hoveredShape = shape,
+            draggedShape = shape,
+        )
+    }
 }
+
+@Composable
+fun m3eListItemShapes(position: M3EGroupPosition): ListItemShapes =
+    DefaultListItemShapes[position] ?: remember(position) {
+        val shape = m3eGroupedShape(position)
+        ListItemShapes(
+            shape = shape,
+            selectedShape = shape,
+            pressedShape = shape,
+            focusedShape = shape,
+            hoveredShape = shape,
+            draggedShape = shape,
+        )
+    }
 
 /**
  * Convenience overload computing the row position from its index inside a group of [count].

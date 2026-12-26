@@ -248,8 +248,7 @@ fun HotPage(
                     contentType = { _,_ -> HotType.Thread }
                 ) { index, thread ->
                     trace(MacrobenchmarkConstant.TRACE_FEED_CARD) {
-                        val threadIdx = threadList.indexOfFirst { it.id == thread.id }.coerceAtLeast(0)
-                        val pos = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(threadIdx, threadList.size)
+                        val pos = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, threadList.size)
                         FeedCard(
                             modifier = Modifier
                                 .then(

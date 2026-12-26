@@ -179,7 +179,9 @@ fun AggregateHomePage(
     val density = LocalDensity.current
     val initialPillsHeightPx = with(density) { InitialPillsHeightEstimateDp.dp.toPx() }
     var measuredPillsHeightPx by remember { mutableFloatStateOf(0f) }
-    val fullPillsHeightPx = measuredPillsHeightPx.takeIf { it > 0f } ?: initialPillsHeightPx
+    val fullPillsHeightPx by remember {
+        derivedStateOf { measuredPillsHeightPx.takeIf { it > 0f } ?: initialPillsHeightPx }
+    }
 
     val reduceMotion = rememberM3EReduceMotion()
     var collapseFraction by remember { mutableFloatStateOf(0f) }
@@ -366,6 +368,15 @@ fun AggregateHomePage(
                 // drawn in its drawWithContent BEFORE tab content so tab labels sit on solid canvasColor.
                 val wavePrimary = MaterialTheme.colorScheme.primary
                 val waveTertiary = MaterialTheme.colorScheme.tertiary
+                val wavePath = remember { Path() }
+                val ridgePath = remember { Path() }
+                val ribbonBrush = remember(wavePrimary, waveTertiary) {
+                    Brush.horizontalGradient(colors = listOf(wavePrimary, waveTertiary, wavePrimary))
+                }
+                val glowStroke = remember(density) { Stroke(width = with(density) { 6.dp.toPx() }, cap = StrokeCap.Round) }
+                val crestStroke = remember(density) { Stroke(width = with(density) { 2.4.dp.toPx() }, cap = StrokeCap.Round) }
+                val waveAmpPx = with(density) { WaveAmplitudeDp.dp.toPx() }
+                val crestBaseYpx = with(density) { 0.5.dp.toPx() }
                 AggregateTracklessTabs(
                     tabs = tabs,
                     pagerState = pagerState,
@@ -385,28 +396,27 @@ fun AggregateHomePage(
                                 if (envelope > 0.002f) {
                                     val w = size.width.coerceAtLeast(1f)
                                     val h = size.height
-                                    val amp = WaveAmplitudeDp.dp.toPx() * envelope
+                                    val amp = waveAmpPx * envelope
                                     // Anchor baseline right on the tab strip's top edge (y=0); crest rises up to
                                     // 14~18dp into the shrinking pill zone above, never dipping into the tab row.
-                                    val crestBaseY = 0.5.dp.toPx()
-                                    val troughMaxY = 0.5.dp.toPx()
+                                    val crestBaseY = crestBaseYpx
+                                    val troughMaxY = crestBaseYpx
                                     val phase = p * 7.2f
                                     val primaryCycles = 1.25f
                                     val secondaryCycles = 2.8f
+                                    val k1 = (2f * PI.toFloat() * primaryCycles) / w
+                                    val k2 = (2f * PI.toFloat() * secondaryCycles) / w
+                                    val phase2 = -phase * 1.3f + 0.9f
 
-                                    fun crestY(x: Float): Float {
-                                        val nx = x / w
-                                        val wave = 0.64f * sin((2f * PI.toFloat() * primaryCycles) * nx + phase) +
-                                            0.36f * sin((2f * PI.toFloat() * secondaryCycles) * nx - phase * 1.3f + 0.9f)
-                                        return (crestBaseY - amp * wave).coerceAtMost(troughMaxY)
-                                    }
-
-                                    val wavePath = Path()
-                                    val ridgePath = Path()
+                                    // Inline primitive math only: no local lambda allocation and no boxed Float per sample
+                                    wavePath.rewind()
+                                    ridgePath.rewind()
                                     val steps = 96
+                                    val invSteps = 1f / steps
                                     for (i in 0..steps) {
-                                        val x = w * (i.toFloat() / steps)
-                                        val y = crestY(x)
+                                        val x = w * (i * invSteps)
+                                        val wave = 0.64f * sin(k1 * x + phase) + 0.36f * sin(k2 * x + phase2)
+                                        val y = (crestBaseY - amp * wave).coerceAtMost(troughMaxY)
                                         if (i == 0) {
                                             wavePath.moveTo(x, y)
                                             ridgePath.moveTo(x, y)
@@ -424,20 +434,17 @@ fun AggregateHomePage(
 
                                     val ridgeAlpha = (0.32f * envelope).coerceIn(0f, 0.32f)
                                     if (ridgeAlpha > 0.002f) {
-                                        val ribbonBrush = Brush.horizontalGradient(
-                                            colors = listOf(wavePrimary, waveTertiary, wavePrimary),
-                                        )
                                         drawPath(
                                             path = ridgePath,
                                             brush = ribbonBrush,
                                             alpha = 0.10f * envelope / 0.32f,
-                                            style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round),
+                                            style = glowStroke,
                                         )
                                         drawPath(
                                             path = ridgePath,
                                             brush = ribbonBrush,
                                             alpha = ridgeAlpha,
-                                            style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round),
+                                            style = crestStroke,
                                         )
                                     }
                                 }
@@ -662,7 +669,7 @@ private fun PinnedForumPill(
     forum: LikedForum,
     onClick: () -> Unit,
 ) {
-    val levelNum = forum.level.filter { it.isDigit() }.toIntOrNull() ?: 1
+    val levelNum = remember(forum.level) { forum.level.filter { it.isDigit() }.toIntOrNull() ?: 1 }
     val isDark = MaterialTheme.colorScheme.isDarkScheme
     val (levelBg, levelFg) = when (levelNum) {
         in 1..4 -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
@@ -750,16 +757,19 @@ private fun AggregateTracklessTabs(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier) {
-        val density = LocalDensity.current
         val count = tabs.size
         val slotWidth = maxWidth / count
+        val density = LocalDensity.current
         val slotWidthPx = with(density) { slotWidth.toPx() }
-        val pagePosition = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
-            .coerceIn(0f, (count - 1).toFloat())
+        val maxPage = (count - 1).toFloat().coerceAtLeast(0f)
 
         Box(
             modifier = Modifier
-                .offset { IntOffset(x = (pagePosition * slotWidthPx).roundToInt(), y = 0) }
+                .offset {
+                    val pagePosition = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                        .coerceIn(0f, maxPage)
+                    IntOffset(x = (pagePosition * slotWidthPx).roundToInt(), y = 0)
+                }
                 .width(slotWidth)
                 .fillMaxHeight()
                 .padding(horizontal = 10.dp, vertical = 5.dp)
@@ -775,7 +785,9 @@ private fun AggregateTracklessTabs(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEachIndexed { index, tab ->
-                val selected = pagerState.currentPage == index
+                val selected by remember(pagerState, index) {
+                    derivedStateOf { pagerState.currentPage == index }
+                }
                 val textColor by androidx.compose.animation.animateColorAsState(
                     targetValue = if (selected) {
                         MaterialTheme.colorScheme.primary

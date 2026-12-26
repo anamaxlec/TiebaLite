@@ -16,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
@@ -83,6 +82,9 @@ fun M3EShapeBurst(
         modifier = modifier,
         contentAlignment = Alignment.Center,
     ) {
+        val burstPath = remember { Path() }
+        val burstPointX = remember { FloatArray(16) }
+        val burstPointY = remember { FloatArray(16) }
         Canvas(
             modifier = Modifier.size(canvasSize),
         ) {
@@ -96,11 +98,31 @@ fun M3EShapeBurst(
             val outerR = maxR * (0.48f + 0.52f * (1f - (1f - p) * (1f - p)))
             val innerR = outerR * 0.56f
             val rotation = (25.0 * PI / 180.0 * p).toFloat() - (PI / 2f).toFloat()
-            // Rounded-corner petal star via smooth quadratic joins
-            drawPath(
-                path = smoothClosedPolygonPath(petals * 2, petals, rotation, outerR, innerR, Offset(size.width / 2f, size.height / 2f)),
-                color = color.copy(alpha = alpha),
-            )
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            // Smooth quadratic petal star into reusable Path and preallocated primitive buffers (zero GC)
+            val steps = petals * 2
+            if (burstPointX.size >= steps) {
+                for (i in 0 until steps) {
+                    val angle = rotation + i * PI.toFloat() / petals
+                    val r = if (i % 2 == 0) outerR else innerR
+                    burstPointX[i] = cx + cos(angle) * r
+                    burstPointY[i] = cy + sin(angle) * r
+                }
+                burstPath.rewind()
+                for (i in 0 until steps) {
+                    val prev = (i - 1 + steps) % steps
+                    val next = (i + 1) % steps
+                    val sx = (burstPointX[prev] + burstPointX[i]) * 0.5f
+                    val sy = (burstPointY[prev] + burstPointY[i]) * 0.5f
+                    val ex = (burstPointX[i] + burstPointX[next]) * 0.5f
+                    val ey = (burstPointY[i] + burstPointY[next]) * 0.5f
+                    if (i == 0) burstPath.moveTo(sx, sy) else burstPath.lineTo(sx, sy)
+                    burstPath.quadraticTo(burstPointX[i], burstPointY[i], ex, ey)
+                }
+                burstPath.close()
+                drawPath(path = burstPath, color = color.copy(alpha = alpha))
+            }
         }
 
         Box(
@@ -118,29 +140,3 @@ fun M3EShapeBurst(
     }
 }
 
-private fun smoothClosedPolygonPath(
-    steps: Int,
-    petals: Int,
-    rotation: Float,
-    outerR: Float,
-    innerR: Float,
-    center: Offset,
-): Path {
-    val points = Array(steps) { i ->
-        val angle = rotation + i * PI.toFloat() / petals
-        val r = if (i % 2 == 0) outerR else innerR
-        Offset(center.x + cos(angle) * r, center.y + sin(angle) * r)
-    }
-    val path = Path()
-    for (i in 0 until steps) {
-        val prev = points[(i - 1 + steps) % steps]
-        val curr = points[i]
-        val next = points[(i + 1) % steps]
-        val start = Offset((prev.x + curr.x) * 0.5f, (prev.y + curr.y) * 0.5f)
-        val end = Offset((curr.x + next.x) * 0.5f, (curr.y + next.y) * 0.5f)
-        if (i == 0) path.moveTo(start.x, start.y) else path.lineTo(start.x, start.y)
-        path.quadraticTo(curr.x, curr.y, end.x, end.y)
-    }
-    path.close()
-    return path
-}

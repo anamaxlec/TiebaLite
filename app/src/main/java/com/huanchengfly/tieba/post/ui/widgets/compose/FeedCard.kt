@@ -561,7 +561,7 @@ fun FeedCard(
             SharedTransitionUserHeader(
                 user = thread.author,
                 extraKey = thread.id,
-                desc = remember { DateTimeUtils.getRelativeTimeString(context, thread.lastTimeMill) },
+                desc = remember(thread.lastTimeMill) { DateTimeUtils.getRelativeTimeString(context, thread.lastTimeMill) },
                 onClick = { onClickUser(thread) },
                 content = {
                     if (thread.isGood) {

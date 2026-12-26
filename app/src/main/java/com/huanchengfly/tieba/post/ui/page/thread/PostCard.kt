@@ -132,6 +132,9 @@ internal fun PostCard(
     val context = LocalContext.current
     val isOp = post.floor == 1
     val author = post.author
+    val postShape = remember(position) { m3eGroupedShape(position = position, outerRadius = 16.dp, innerRadius = 4.dp) }
+    val opShape = remember { RoundedCornerShape(16.dp) }
+    val shape = if (isOp) opShape else postShape
 
     BlockableContent(
         blocked = post.blocked,
@@ -148,17 +151,13 @@ internal fun PostCard(
                 clickListeners.postMenuItems(post, isCollected)
             },
             indication = null,
-            shape = if (isOp) RoundedCornerShape(16.dp) else m3eGroupedShape(position, outerRadius = 16.dp, innerRadius = 4.dp),
+            shape = shape,
         ) {
             Surface(
                 modifier = Modifier
                     .padding(horizontal = 8.dp, vertical = if (isOp) 2.dp else 0.dp)
                     .fillMaxWidth(),
-                shape = if (isOp) {
-                    RoundedCornerShape(16.dp)
-                } else {
-                    m3eGroupedShape(position = position, outerRadius = 16.dp, innerRadius = 4.dp)
-                },
+                shape = shape,
                 color = MaterialTheme.colorScheme.m3eCardContainer,
             ) {
                 var floorHeight by remember { mutableIntStateOf(0) }

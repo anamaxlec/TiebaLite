@@ -421,7 +421,6 @@ fun M3EFloatingNavDock(
                         },
                         label = "M3EFabPressCorner",
                     )
-                    val cornerRadius = if (isFabPressed) pressedCorner else restingCorner
                     val fabScale by animateFloatAsState(
                         targetValue = if (isFabPressed && !reduceMotion) 0.94f else 1f,
                         animationSpec = if (reduceMotion) {
@@ -434,7 +433,10 @@ fun M3EFloatingNavDock(
                         },
                         label = "M3EFabPressScale",
                     )
-                    val animatedFabShape = if (fabShape == RectangleShape) RectangleShape else RoundedCornerShape(cornerRadius)
+                    val animatedFabShape = remember(fabShape, pressedCorner, restingCorner, isFabPressed) {
+                        if (fabShape == RectangleShape) RectangleShape
+                        else RoundedCornerShape(if (isFabPressed) pressedCorner else restingCorner)
+                    }
 
                     Box(
                         modifier = Modifier

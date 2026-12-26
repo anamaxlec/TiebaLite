@@ -335,7 +335,7 @@ private fun ForumItemContent(
     showAvatar: Boolean = true,
     position: M3EGroupPosition = M3EGroupPosition.Single,
 ) {
-    val levelColor = Color(com.huanchengfly.tieba.post.utils.ColorUtils.getIconColorByLevel(forum.level.filter { it.isDigit() }.toIntOrNull() ?: 1))
+    val levelColor = remember(forum.level) { Color(com.huanchengfly.tieba.post.utils.ColorUtils.getIconColorByLevel(forum.level.filter { it.isDigit() }.toIntOrNull() ?: 1)) }
     M3ESegmentedItem(
         position = position,
         containerColor = MaterialTheme.colorScheme.m3eCardContainer,

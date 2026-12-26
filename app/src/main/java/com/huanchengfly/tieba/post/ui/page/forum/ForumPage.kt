@@ -528,7 +528,7 @@ fun ForumPage(
             } else {
                 chipTitle
             }
-            val capsuleProgress by remember(currentTabIndex) {
+            val capsuleProgress = remember(currentTabIndex) {
                 derivedStateOf {
                     val info = currentListState?.layoutInfo ?: return@derivedStateOf 0.08f
                     val total = info.totalItemsCount
@@ -551,7 +551,7 @@ fun ForumPage(
             ) {
                 M3ECapsuleStatusChip(
                     text = statusText,
-                    progress = if (isScrolledDown) (0.15f + capsuleProgress * 0.85f) else 0.12f,
+                    progress = { if (isScrolledDown) (0.15f + capsuleProgress.value * 0.85f) else 0.12f },
                     leadingIcon = if (isScrolledDown) Icons.Rounded.ArrowUpward else null,
                     onClick = {
                         if (isScrolledDown) {

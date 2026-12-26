@@ -65,11 +65,62 @@ enum class M3EGroupPosition {
 /**
  * Returns the expressive rounded shape for a grouped item at [position].
  */
+private data class GroupedShapeKey(
+    val position: M3EGroupPosition,
+    val outerRadius: Dp,
+    val innerRadius: Dp,
+)
+
+private val groupedShapeLock = Any()
+private val groupedShapeCache = HashMap<GroupedShapeKey, RoundedCornerShape>()
+
+/**
+ * Returns the expressive rounded shape for a grouped item at [position].
+ *
+ * Common parameter combinations are served from a pre-allocated cache so LazyColumn /
+ * LazyStaggeredGrid item composition never allocates fresh [RoundedCornerShape] instances
+ * on every recomposition during fast fling.
+ */
 @Stable
 fun m3eGroupedShape(
     position: M3EGroupPosition,
     outerRadius: Dp = M3ERadius.GroupOuter,
     innerRadius: Dp = M3ERadius.GroupInner,
+): RoundedCornerShape = when {
+    outerRadius == M3ERadius.GroupOuter && innerRadius == M3ERadius.GroupInner -> when (position) {
+        M3EGroupPosition.Single -> DefaultGroupedSingle
+        M3EGroupPosition.Top -> DefaultGroupedTop
+        M3EGroupPosition.Middle -> DefaultGroupedMiddle
+        M3EGroupPosition.Bottom -> DefaultGroupedBottom
+    }
+    outerRadius == M3ERadius.Medium && innerRadius == M3ERadius.GroupInner -> when (position) {
+        M3EGroupPosition.Single -> CardGroupedSingle
+        M3EGroupPosition.Top -> CardGroupedTop
+        M3EGroupPosition.Middle -> CardGroupedMiddle
+        M3EGroupPosition.Bottom -> CardGroupedBottom
+    }
+    else -> {
+        val key = GroupedShapeKey(position, outerRadius, innerRadius)
+        synchronized(groupedShapeLock) {
+            groupedShapeCache.getOrPut(key) { createGroupedShape(position, outerRadius, innerRadius) }
+        }
+    }
+}
+
+private val DefaultGroupedSingle = createGroupedShape(M3EGroupPosition.Single, M3ERadius.GroupOuter, M3ERadius.GroupInner)
+private val DefaultGroupedTop = createGroupedShape(M3EGroupPosition.Top, M3ERadius.GroupOuter, M3ERadius.GroupInner)
+private val DefaultGroupedMiddle = createGroupedShape(M3EGroupPosition.Middle, M3ERadius.GroupOuter, M3ERadius.GroupInner)
+private val DefaultGroupedBottom = createGroupedShape(M3EGroupPosition.Bottom, M3ERadius.GroupOuter, M3ERadius.GroupInner)
+
+private val CardGroupedSingle = createGroupedShape(M3EGroupPosition.Single, M3ERadius.Medium, M3ERadius.GroupInner)
+private val CardGroupedTop = createGroupedShape(M3EGroupPosition.Top, M3ERadius.Medium, M3ERadius.GroupInner)
+private val CardGroupedMiddle = createGroupedShape(M3EGroupPosition.Middle, M3ERadius.Medium, M3ERadius.GroupInner)
+private val CardGroupedBottom = createGroupedShape(M3EGroupPosition.Bottom, M3ERadius.Medium, M3ERadius.GroupInner)
+
+private fun createGroupedShape(
+    position: M3EGroupPosition,
+    outerRadius: Dp,
+    innerRadius: Dp,
 ): RoundedCornerShape = when (position) {
     M3EGroupPosition.Single -> RoundedCornerShape(outerRadius)
     M3EGroupPosition.Top -> RoundedCornerShape(
