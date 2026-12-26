@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarColors
@@ -27,11 +26,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.core.net.toUri
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.components.TbWebChromeClient
@@ -41,16 +38,16 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.designsystem.util.createTopAppBarColors
 import com.huanchengfly.tieba.post.core.designsystem.util.isTranslucent
 import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
+import com.huanchengfly.tieba.post.core.ui.component.M3ELinearWavyProgress
+import com.huanchengfly.tieba.post.core.ui.component.M3EMediumTopAppBar
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.widgets.compose.AccompanistWebViewClient
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadingState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MoreMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.WebView
 import com.huanchengfly.tieba.post.ui.widgets.compose.WebViewState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSaveableWebViewState
@@ -73,7 +70,7 @@ private val topAppBarColorsHighContrast: TopAppBarColors
     }
 
 @Composable
-fun WebViewProgressIndicator(modifier: Modifier =  Modifier, webViewState: WebViewState) {
+fun WebViewProgressIndicator(modifier: Modifier = Modifier, webViewState: WebViewState) {
     val isLoading by remember {
         computedStateOf { webViewState.loadingState is LoadingState.Loading }
     }
@@ -84,12 +81,9 @@ fun WebViewProgressIndicator(modifier: Modifier =  Modifier, webViewState: WebVi
             label = "progress"
         )
 
-        LinearProgressIndicator(
+        M3ELinearWavyProgress(
+            modifier = modifier.fillMaxWidth(),
             progress = { animatedProgress },
-            gapSize = Dp.Hairline,
-            strokeCap = StrokeCap.Square,
-            drawStopIndicator = {},
-            modifier = modifier.fillMaxWidth()
         )
     }
 }
@@ -128,27 +122,15 @@ private fun WebviewTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
     progressBar: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    Toolbar(
-        modifier = modifier,
-        title = {
-            Column {
-                Text(text = pageTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-
-                if (externalHost != null) {
-                    Text(
-                        text = externalHost,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        },
-        navigationIcon = { BackNavigationIcon(onBackPressed = onBack) },
-        actions = actions,
-        colors = topAppBarColorsHighContrast,
-        content = progressBar
-    )
+    Column(modifier = modifier) {
+        M3EMediumTopAppBar(
+            title = pageTitle,
+            subtitle = externalHost,
+            onBack = onBack,
+            actions = actions,
+        )
+        progressBar?.invoke(this)
+    }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -195,7 +177,7 @@ fun WebViewPage(
                     content = MoreMenuItem
                 )
             }
-        }
+        },
     ) { paddingValues ->
         Box(
             modifier = Modifier.padding(paddingValues),

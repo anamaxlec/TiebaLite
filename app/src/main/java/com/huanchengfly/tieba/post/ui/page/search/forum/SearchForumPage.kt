@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.search.forum
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,8 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,8 +27,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectCommonUiEventWithLifecycle
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
 import com.huanchengfly.tieba.post.core.ui.animation.localSharedBounds
-import com.huanchengfly.tieba.post.core.ui.component.Chip
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
 import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
 import com.huanchengfly.tieba.post.ui.ForumTitleSharedBoundsKey
 import com.huanchengfly.tieba.post.ui.models.search.SearchForum
@@ -77,33 +84,60 @@ fun SearchForumPage(
             val exactMatchForum = uiState.exactMatch
             val fuzzyMatchForums = uiState.fuzzyMatch
 
+            val topPadding = M3ESpacing.Sm
+            val bottomPadding = M3ESpacing.Xxl
+
             MyLazyColumn(
                 modifier = modifier.fillMaxSize(),
                 state = listState,
-                contentPadding = contentPadding,
+                contentPadding = PaddingValues(
+                    start = contentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + M3ESpacing.ScreenHorizontal,
+                    end = contentPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + M3ESpacing.ScreenHorizontal,
+                    top = contentPadding.calculateTopPadding() + topPadding,
+                    bottom = contentPadding.calculateBottomPadding() + bottomPadding,
+                ),
             ) {
                 if (exactMatchForum != null) {
                     item(key = "ExactMatchHeader", contentType = headerContentType) {
-                        Chip(
+                        M3EPillTag(
                             text = stringResource(id = R.string.title_exact_match),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            invertColor = true
+                            leadingIcon = Icons.Rounded.Search,
+                            modifier = Modifier.padding(horizontal = M3ESpacing.Xs, vertical = M3ESpacing.Sm),
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         )
                     }
                     item(key = exactMatchForum.id) {
-                        SearchForumItem(forum = exactMatchForum, onClick = onForumClickedListener)
+                        SearchForumItem(
+                            forum = exactMatchForum,
+                            onClick = onForumClickedListener,
+                            modifier = Modifier
+                                .animateItem()
+                                .background(color = MaterialTheme.colorScheme.m3eGroupedItemContainer, shape = m3eGroupedShape(M3EGroupPosition.Single)),
+                        )
                     }
                 }
 
                 if (fuzzyMatchForums.isNotEmpty()) {
                     item(key = "FuzzyMatchHeader", contentType = headerContentType) {
-                        Chip(
+                        M3EPillTag(
                             text = stringResource(id = R.string.title_fuzzy_match),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = M3ESpacing.Xs, vertical = M3ESpacing.Sm),
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         )
                     }
-                    items(fuzzyMatchForums, key = { it.id }) {
-                        SearchForumItem(forum = it, onClick = onForumClickedListener)
+                    itemsIndexed(fuzzyMatchForums, key = { _, it -> it.id }) { index, forum ->
+                        SearchForumItem(
+                            forum = forum,
+                            onClick = onForumClickedListener,
+                            modifier = Modifier
+                                .animateItem()
+                                .padding(bottom = if (index < fuzzyMatchForums.lastIndex) M3ESpacing.GroupItemGap else 0.dp)
+                                .background(
+                                    color = MaterialTheme.colorScheme.m3eGroupedItemContainer,
+                                    shape = m3eGroupedShape(M3EGroupPosition.of(index, fuzzyMatchForums.size)),
+                                ),
+                        )
                     }
                 }
             }
@@ -113,13 +147,28 @@ fun SearchForumPage(
 
 @Composable
 fun SearchForumItem(forum: SearchForum, transitionKey: String? = null, onClick: (SearchForum) -> Unit) {
+    SearchForumItem(
+        forum = forum,
+        transitionKey = transitionKey,
+        onClick = onClick,
+        modifier = Modifier,
+    )
+}
+
+@Composable
+fun SearchForumItem(
+    forum: SearchForum,
+    transitionKey: String? = null,
+    onClick: (SearchForum) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable { onClick(forum) }
-            .padding(16.dp),
+            .padding(M3ESpacing.CardPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Lg),
     ) {
         Avatar(
             data = forum.avatar,
@@ -139,7 +188,7 @@ fun SearchForumItem(forum: SearchForum, transitionKey: String? = null, onClick: 
                     key = ForumTitleSharedBoundsKey(forumName = forum.name, extraKey = transitionKey)
                 ),
                 maxLines = 1,
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
             )
 
             if (!forum.slogan.isNullOrEmpty()) {
@@ -154,18 +203,16 @@ fun SearchForumItem(forum: SearchForum, transitionKey: String? = null, onClick: 
             if (!forum.postNum.isNullOrEmpty() && !forum.concernNum.isNullOrEmpty()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
+                    M3EPillTag(
                         text = stringResource(R.string.title_search_concern_num, forum.concernNum),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelMedium
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     )
-                    Text(
+                    M3EPillTag(
                         text = stringResource(R.string.title_search_post_num, forum.postNum),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelMedium
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     )
                 }
             }

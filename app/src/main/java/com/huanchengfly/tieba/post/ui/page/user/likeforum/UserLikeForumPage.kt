@@ -9,9 +9,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +22,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.arch.LoadStatus
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
 import com.huanchengfly.tieba.post.core.network.exception.TiebaNotLoggedInException
 import com.huanchengfly.tieba.post.ui.models.user.UserLikeForum
 import com.huanchengfly.tieba.post.ui.page.Destination
@@ -59,15 +64,29 @@ fun UserLikeForumPage(
         screenPadding = PaddingValues.Zero,
     ) {
         Container(fluid = fluid) {
+            val items = state.items
             SwipeUpLazyLoadColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = lazyListState,
+                contentPadding = PaddingValues(
+                    start = M3ESpacing.ScreenHorizontal,
+                    end = M3ESpacing.ScreenHorizontal,
+                    top = M3ESpacing.Sm,
+                    bottom = M3ESpacing.Xxl,
+                ),
                 isLoading = isRefreshing,
                 onLazyLoad = viewModel::loadMore.takeIf { state.hasMore },
                 bottomIndicator = defaultBottomIndicator,
             ) {
-                items(items = state.items, key = { it.id }) { forum ->
-                    UserLikeForumItem(Modifier.fillMaxWidth(), item = forum) {
+                itemsIndexed(items = items, key = { _, it -> it.id }) { index, forum ->
+                    UserLikeForumItem(
+                        modifier = Modifier
+                            .animateItem()
+                            .fillMaxWidth()
+                            .padding(bottom = if (index < items.lastIndex) M3ESpacing.GroupItemGap else 0.dp),
+                        position = M3EGroupPosition.of(index = index, count = items.size),
+                        item = forum,
+                    ) {
                         onNavigate(Destination.Forum(forumName = forum.name))
                     }
                 }
@@ -79,31 +98,42 @@ fun UserLikeForumPage(
 @Composable
 private fun UserLikeForumItem(
     modifier: Modifier = Modifier,
+    position: M3EGroupPosition = M3EGroupPosition.Single,
     item: UserLikeForum,
     onClick: () -> Unit
 ) {
-    Row(
-        modifier = modifier
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    Surface(
+        modifier = modifier,
+        shape = m3eGroupedShape(position),
+        color = MaterialTheme.colorScheme.m3eGroupedItemContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        Avatar(
-            data = item.avatar,
-            size = Sizes.Medium,
-            contentDescription = item.name
-        )
-        Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = M3ESpacing.CardPadding, vertical = M3ESpacing.Md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Md)
         ) {
-            Text(text = item.name, style = MaterialTheme.typography.titleMedium)
-            if (item.slogan != null) {
-                Text(
-                    text = item.slogan,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Avatar(
+                data = item.avatar,
+                size = Sizes.Medium,
+                contentDescription = item.name
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(text = item.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                if (item.slogan != null) {
+                    Text(
+                        text = item.slogan,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                    )
+                }
             }
         }
     }

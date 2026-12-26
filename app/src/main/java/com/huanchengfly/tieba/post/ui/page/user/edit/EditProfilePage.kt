@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -37,6 +38,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -60,15 +62,18 @@ import com.huanchengfly.tieba.post.activities.UCropActivity
 import com.huanchengfly.tieba.post.activities.UCropActivity.Companion.UCropContract
 import com.huanchengfly.tieba.post.arch.LoadStatus
 import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
+import com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar
 import com.huanchengfly.tieba.post.core.ui.animation.FadedVisibility
 import com.huanchengfly.tieba.post.core.ui.component.ActionItem
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.ui.models.user.EditProfile
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.CenterAlignedTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.NetworkImage
@@ -186,11 +191,11 @@ private fun EditProfileScaffold(
 
     MyScaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                titleRes = R.string.title_activity_edit_profile,
-                navigationIcon = { BackNavigationIcon(onBackPressed = onBackPressed) },
+            M3ETopAppBar(
+                title = stringResource(R.string.title_activity_edit_profile),
+                onBack = onBackPressed,
                 actions = {
-                    val edit = editProfile ?: return@CenterAlignedTopAppBar
+                    val edit = editProfile ?: return@M3ETopAppBar
                     val allowSubmit = !uiState.isSubmitting && !edit.nickName.isEmpty() && edit != uiState.edit
                     FadedVisibility(visible = allowSubmit) {
                         ActionItem(
@@ -204,7 +209,7 @@ private fun EditProfileScaffold(
                 scrollBehavior = scrollBehavior,
             )
         },
-        backgroundColor = MaterialTheme.colorScheme.background,
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
     ) { contentPadding ->
         StateScreen(
             isLoading = uiState.load == LoadStatus.Loading,
@@ -272,6 +277,7 @@ private fun SexDropdownMenuBox(modifier: Modifier = Modifier, sex: Int, onSexCha
             trailingIcon = {
                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
             },
+            shape = RoundedCornerShape(M3ERadius.Medium),
             colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
         )
 
@@ -311,12 +317,13 @@ private fun UserAvatarPicker(modifier: Modifier = Modifier, avatar: String, onPi
         // Picker icon with border
         Surface(
             modifier = Modifier
-                .size(26.dp)
-                .background(color = MaterialTheme.colorScheme.background, shape = CircleShape)
-                .padding(1.dp)
+                .size(30.dp)
+                .background(color = MaterialTheme.colorScheme.m3eCardContainer, shape = CircleShape)
+                .padding(2.dp)
                 .align(Alignment.BottomEnd),
             shape = CircleShape,
             color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
         ) {
             Icon(
                 imageVector = Icons.Rounded.PhotoCamera,
@@ -346,52 +353,95 @@ private fun EditProfileCard(
 ) {
     val context = LocalContext.current
     Column(
-        modifier = modifier.padding(16.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Md),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(M3ESpacing.Lg),
     ) {
-        UserAvatarPicker(
-            modifier = Modifier
-                .padding(vertical = 16.dp)
-                .size(96.dp),
-            avatar = avatar,
-            onPick = onUploadPortrait
-        )
-
-        OutlinedTextField(
-            value = name,
-            onValueChange = {/* ReadOnly */ },
+        Surface(
             modifier = Modifier.fillMaxWidth(),
-            enabled = false,
-            label = { Text(text = stringResource(id = R.string.title_username)) },
-            singleLine = true,
-        )
+            shape = RoundedCornerShape(M3ERadius.Card),
+            color = MaterialTheme.colorScheme.m3eCardContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Xl),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
+            ) {
+                UserAvatarPicker(
+                    modifier = Modifier
+                        .padding(bottom = M3ESpacing.Sm)
+                        .size(104.dp),
+                    avatar = avatar,
+                    onPick = onUploadPortrait
+                )
+                Text(
+                    text = stringResource(id = R.string.menu_edit_info),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
 
-        OutlinedTextField(
-            value = nickName,
-            onValueChange = onNickNameChange,
+        Surface(
             modifier = Modifier.fillMaxWidth(),
-            label = {
-                Text(text = stringResource(id = R.string.title_nickname))
-            },
-            singleLine = true,
-        )
+            shape = RoundedCornerShape(M3ERadius.Card),
+            color = MaterialTheme.colorScheme.m3eCardContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(M3ESpacing.Lg),
+                verticalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = {/* ReadOnly */ },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = false,
+                    label = { Text(text = stringResource(id = R.string.title_username)) },
+                    shape = RoundedCornerShape(M3ERadius.Medium),
+                    singleLine = true,
+                )
 
-        SexDropdownMenuBox(sex = sex, onSexChange = onSexChange)
+                OutlinedTextField(
+                    value = nickName,
+                    onValueChange = onNickNameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = {
+                        Text(text = stringResource(id = R.string.title_nickname))
+                    },
+                    shape = RoundedCornerShape(M3ERadius.Medium),
+                    singleLine = true,
+                )
 
-        OutlineCounterTextField(
-            value = intro.orEmpty(),
-            onValueChange = onIntroChange,
-            modifier = Modifier.fillMaxWidth(),
-            maxLength = 500,
-            onLengthBeyondRestrict = {
-                context.toastShort(R.string.toast_intro_length_beyond_restrict)
-            },
-            label = {
-                Text(text = stringResource(id = R.string.title_intro))
-            },
-            placeholder = { Text(text = stringResource(id = R.string.tip_no_intro)) },
-        )
+                SexDropdownMenuBox(sex = sex, onSexChange = onSexChange)
+
+                OutlineCounterTextField(
+                    value = intro.orEmpty(),
+                    onValueChange = onIntroChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLength = 500,
+                    onLengthBeyondRestrict = {
+                        context.toastShort(R.string.toast_intro_length_beyond_restrict)
+                    },
+                    label = {
+                        Text(text = stringResource(id = R.string.title_intro))
+                    },
+                    placeholder = { Text(text = stringResource(id = R.string.tip_no_intro)) },
+                )
+            }
+        }
     }
 }
 

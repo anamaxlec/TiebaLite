@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.CheckableDropdownMenuItem
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
@@ -17,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorPosition
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastRoundToInt
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import kotlinx.coroutines.flow.filterIsInstance
 
@@ -78,6 +81,7 @@ fun <T> SegmentedListPreference(
     shapes: ListItemShapes = ListItemDefaults.shapes(),
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
+    leadingIconTone: PreferenceIconTone = PreferenceIconTone.Secondary,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val onDismissRequest: () -> Unit = { expanded = !expanded }
@@ -95,11 +99,22 @@ fun <T> SegmentedListPreference(
 
     SegmentedPreference(
         modifier = modifier,
-        title = title,
+        title = { Text(text = title) },
         shapes = shapes,
         enabled = enabled,
-        leadingIcon = leadingIcon,
-        summary = if (useSelectedAsSummary) options[value] else summary,
+        leadingIcon = leadingIcon?.let { icon ->
+            { PreferenceLeadingIcon(imageVector = icon, tone = leadingIconTone) }
+        },
+        summary = (if (useSelectedAsSummary) options[value] else summary)?.let { text ->
+            { Text(text = text) }
+        },
+        trailingContent = {
+            Icon(
+                imageVector = Icons.Rounded.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
         interactionSource = interactionSource,
         onClick = onDismissRequest,
     )
@@ -123,7 +138,7 @@ fun <T> SegmentedListPreference(
 
             DropdownMenuGroup(
                 shapes = MenuDefaults.groupShapes(),
-                containerColor = MenuDefaults.groupStandardContainerColor,
+                containerColor = MaterialTheme.colorScheme.m3eFloatingContainer,
             ) {
                 options.forEach { (option: T, optionLabel: String) ->
                     val checked = option == value

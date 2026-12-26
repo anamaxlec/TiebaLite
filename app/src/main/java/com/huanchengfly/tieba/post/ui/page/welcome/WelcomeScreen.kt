@@ -82,7 +82,10 @@ import com.huanchengfly.tieba.post.core.data.model.settings.HabitSettings
 import com.huanchengfly.tieba.post.core.data.model.settings.Settings
 import com.huanchengfly.tieba.post.core.data.model.settings.UISettings
 import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.ui.component.NegativeButton
 import com.huanchengfly.tieba.post.core.ui.component.containerColor
 import com.huanchengfly.tieba.post.core.ui.component.contentColor
@@ -174,6 +177,7 @@ fun WelcomeScreen(
     val onLoginClicked: () -> Unit = { finishSetup(login = true) }
 
     MyScaffold(
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
         bottomBar = {
             val isWindowWidthCompact = isWindowWidthCompact()
             Box(
@@ -265,11 +269,13 @@ private fun BottomBar(
     // Proceed button always visible
     Button(
         enabled = onProceed != null,
-        onClick = onProceed ?: none
+        onClick = onProceed ?: none,
+        shape = androidx.compose.foundation.shape.CircleShape,
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
     ) {
         Text(
             text = stringResource(if (onLogin == null) R.string.button_next else R.string.button_no_login),
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.SemiBold
         )
     }
 }
@@ -286,15 +292,25 @@ fun DualTitleContent(
         movableContentOf<Alignment.Horizontal> { horizontalAlignment ->
             val largerText by derivedMediaQuery { windowHeight >= 800.dp }
             Column(
-                modifier = Modifier.padding(30.dp),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
                 horizontalAlignment = horizontalAlignment,
             ) {
-                Box(
-                    modifier = Modifier.size(size = if (largerText) Sizes.Large else Sizes.Small),
-                    content = icon
-                )
+                Surface(
+                    modifier = Modifier
+                        .size(if (largerText) 88.dp else 72.dp)
+                        .padding(0.dp),
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ) {
+                    Box(
+                        modifier = Modifier.padding(if (largerText) 20.dp else 16.dp),
+                        contentAlignment = Alignment.Center,
+                        content = { Box(modifier = Modifier.matchParentSize(), content = icon) }
+                    )
+                }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(20.dp))
                 Text(
                     text = stringResource(title),
                     style = MaterialTheme.typography.run {
@@ -393,16 +409,29 @@ private fun UaPage(modifier: Modifier = Modifier, accepted: Boolean, onAcceptCha
             .fillMaxSize()
             .padding(horizontal = if (isWindowWidthCompact()) 16.dp else 42.dp),
     ) {
-        UaWebView(modifier = Modifier.weight(1.0f), uaAcceptable = uaAcceptable) {
-            uaAcceptable = true
+        Surface(
+            modifier = Modifier.weight(1.0f),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius.Card),
+            color = MaterialTheme.colorScheme.m3eCardContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            UaWebView(modifier = Modifier.fillMaxSize(), uaAcceptable = uaAcceptable) {
+                uaAcceptable = true
+            }
         }
 
         Surface(
-            color = ButtonDefaults.textButtonColors().containerColor(uaAcceptable),
-            contentColor = ButtonDefaults.textButtonColors().contentColor(uaAcceptable),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius.Card),
+            color = MaterialTheme.colorScheme.m3eCardContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -428,7 +457,6 @@ private fun HabitPage(modifier: Modifier = Modifier, habitSettings: Settings<Hab
         SegmentedPrefsScreen(
             settings = habitSettings,
             initialValue = HabitSettings(),
-            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             forumSortPreference()
 
@@ -456,7 +484,6 @@ private fun CustomPage(
         SegmentedPrefsScreen(
             settings = uiSettings,
             initialValue = UISettings(),
-            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             preference(
                 title = {

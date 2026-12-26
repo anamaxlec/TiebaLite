@@ -28,6 +28,9 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.data.model.settings.Settings
 import com.huanchengfly.tieba.post.core.data.model.settings.SignConfig
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceChevron
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceIconTone
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceLeadingIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedPreference
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedPrefsScope
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.toggleablePreference
@@ -58,17 +61,28 @@ private fun SegmentedPrefsScope.batteryOpPreference(modifier: Modifier = Modifie
             Text(
                 text = stringResource(id = R.string.tip_auto_sign),
                 modifier = Modifier.padding(horizontal = 8.dp),
-                style = MaterialTheme.typography.bodyMedium, // ListTokens.ItemSupportingTextFont
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
             )
 
             SegmentedPreference(
-                title = R.string.title_ignore_battery_optimization,
+                title = { Text(text = stringResource(R.string.title_ignore_battery_optimization)) },
                 shapes = shapes,
-                summary = if (enabled) {
-                    R.string.summary_ignore_battery_optimization
-                } else {
-                    R.string.summary_battery_optimization_ignored
+                summary = {
+                    Text(
+                        text = stringResource(
+                            if (enabled) {
+                                R.string.summary_ignore_battery_optimization
+                            } else {
+                                R.string.summary_battery_optimization_ignored
+                            }
+                        )
+                    )
                 },
+                leadingIcon = {
+                    PreferenceLeadingIcon(Icons.Outlined.BatteryAlert, tone = PreferenceIconTone.Primary)
+                },
+                trailingContent = { PreferenceChevron() },
                 onClick = {
                     if (!context.isIgnoringBatteryOptimizations()) {
                         context.requestIgnoreBatteryOptimizations()
@@ -80,7 +94,6 @@ private fun SegmentedPrefsScope.batteryOpPreference(modifier: Modifier = Modifie
                     }
                 },
                 enabled = enabled,
-                leadingIcon = Icons.Outlined.BatteryAlert
             )
         }
     }
@@ -98,9 +111,9 @@ fun OKSignSettingsPage(settings: Settings<SignConfig>, onBack: () -> Unit) {
     ) {
         val okSignAvailable = currentPreference.autoSign && !batteryOpEnabled
 
-        group(title = R.string.settings_group_battery_op, titleVerticalPadding = Dp.Hairline) {
+        group(title = R.string.settings_group_battery_op) {
             batteryOpPreference(
-                modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+                modifier = Modifier.padding(bottom = 2.dp),
                 enabled = batteryOpEnabled
             )
         }
@@ -112,13 +125,14 @@ fun OKSignSettingsPage(settings: Settings<SignConfig>, onBack: () -> Unit) {
                 summaryOn = R.string.summary_auto_sign_on,
                 summaryOff = R.string.summary_auto_sign,
                 leadingIcon = Icons.Outlined.OfflinePin,
-                enabled = !batteryOpEnabled
+                enabled = !batteryOpEnabled,
+                iconTone = PreferenceIconTone.Primary,
             )
 
             timePreference(
                 time = currentPreference.autoSignTime,
                 onTimeChange = { newTime ->
-                    settings.save { it.copy(autoSignTime = newTime)  }
+                    settings.save { it.copy(autoSignTime = newTime) }
                 },
                 title = { Text(text = stringResource(id = R.string.title_auto_sign_time)) },
                 summary = {
@@ -129,7 +143,8 @@ fun OKSignSettingsPage(settings: Settings<SignConfig>, onBack: () -> Unit) {
                     Text(text = stringResource(id = R.string.title_auto_sign_time))
                 },
                 leadingIcon = Icons.Outlined.WatchLater,
-                enabled = okSignAvailable
+                enabled = okSignAvailable,
+                iconTone = PreferenceIconTone.Secondary,
             )
 
             toggleablePreference(
@@ -139,6 +154,7 @@ fun OKSignSettingsPage(settings: Settings<SignConfig>, onBack: () -> Unit) {
                 summaryOff = R.string.summary_oksign_slow_mode,
                 leadingIcon = Icons.Outlined.BrowseGallery,
                 enabled = okSignAvailable,
+                iconTone = PreferenceIconTone.Secondary,
             )
 
             toggleablePreference(
@@ -146,7 +162,8 @@ fun OKSignSettingsPage(settings: Settings<SignConfig>, onBack: () -> Unit) {
                 title = R.string.title_oksign_use_official_oksign,
                 summary = R.string.summary_oksign_use_official_oksign,
                 leadingIcon = Icons.Outlined.Speed,
-                enabled = okSignAvailable
+                enabled = okSignAvailable,
+                iconTone = PreferenceIconTone.Secondary,
             )
         }
     }

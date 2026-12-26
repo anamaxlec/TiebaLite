@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.search.user
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,8 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,12 +29,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectCommonUiEventWithLifecycle
-import com.huanchengfly.tieba.post.core.ui.component.Chip
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
 import com.huanchengfly.tieba.post.ui.models.search.SearchUser
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.Destination.UserProfile
@@ -87,33 +95,60 @@ fun SearchUserPage(
             MyLazyColumn(
                 modifier = modifier.fillMaxSize(),
                 state = listState,
-                contentPadding = contentPadding,
+                contentPadding = PaddingValues(
+                    start = contentPadding.calculateLeftPadding(LayoutDirection.Ltr) + M3ESpacing.ScreenHorizontal,
+                    end = contentPadding.calculateRightPadding(LayoutDirection.Ltr) + M3ESpacing.ScreenHorizontal,
+                    top = contentPadding.calculateTopPadding() + M3ESpacing.Sm,
+                    bottom = contentPadding.calculateBottomPadding() + M3ESpacing.Xxl,
+                ),
             ) {
                 val headerContentType = Integer.MAX_VALUE
 
                 if (exactMatchUser != null) {
                     item(key = "ExactMatchHeader", contentType = headerContentType) {
-                        Chip(
+                        M3EPillTag(
                             text = stringResource(id = R.string.title_exact_match),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            invertColor = true
+                            leadingIcon = Icons.Rounded.Person,
+                            modifier = Modifier.padding(horizontal = M3ESpacing.Xs, vertical = M3ESpacing.Sm),
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         )
                     }
 
                     item(key = exactMatchUser.id) {
-                        SearchUserItem(user = exactMatchUser, onClick = onUserClickedListener)
+                        SearchUserItem(
+                            user = exactMatchUser,
+                            onClick = onUserClickedListener,
+                            modifier = Modifier
+                                .animateItem()
+                                .background(
+                                    color = MaterialTheme.colorScheme.m3eGroupedItemContainer,
+                                    shape = m3eGroupedShape(M3EGroupPosition.Single),
+                                ),
+                        )
                     }
                 }
 
                 if (fuzzyMatchUsers.isNotEmpty()) {
                     item(key = "FuzzyMatchHeader", contentType = headerContentType) {
-                        Chip(
+                        M3EPillTag(
                             text = stringResource(id = R.string.title_fuzzy_match_user),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = M3ESpacing.Xs, vertical = M3ESpacing.Sm),
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         )
                     }
-                    items(fuzzyMatchUsers, key = { it.id }) {
-                        SearchUserItem(user = it, onClick = onUserClickedListener)
+                    itemsIndexed(fuzzyMatchUsers, key = { _, it -> it.id }) { index, user ->
+                        SearchUserItem(
+                            user = user,
+                            onClick = onUserClickedListener,
+                            modifier = Modifier
+                                .animateItem()
+                                .padding(bottom = if (index < fuzzyMatchUsers.lastIndex) M3ESpacing.GroupItemGap else 0.dp)
+                                .background(
+                                    color = MaterialTheme.colorScheme.m3eGroupedItemContainer,
+                                    shape = m3eGroupedShape(M3EGroupPosition.of(index, fuzzyMatchUsers.size)),
+                                ),
+                        )
                     }
                 }
             }
@@ -122,18 +157,22 @@ fun SearchUserPage(
 }
 
 @Composable
-private fun SearchUserItem(user: SearchUser, onClick: (SearchUser) -> Unit) {
+private fun SearchUserItem(
+    user: SearchUser,
+    onClick: (SearchUser) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable { onClick(user) }
             .semantics(mergeDescendants = true) {
                 role = Role.DropdownList
                 contentDescription = user.nickname
             }
-            .padding(16.dp),
+            .padding(M3ESpacing.CardPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Lg),
     ) {
         val extraKey = user.id
         Avatar(
@@ -144,7 +183,7 @@ private fun SearchUserItem(user: SearchUser, onClick: (SearchUser) -> Unit) {
 
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(M3ESpacing.Xs)
         ) {
             Row(
                 verticalAlignment = Alignment.Bottom
@@ -152,6 +191,7 @@ private fun SearchUserItem(user: SearchUser, onClick: (SearchUser) -> Unit) {
                 Text(
                     text = user.nickname,
                     modifier = Modifier.sharedUserNickname(user.nickname, extraKey = extraKey),
+                    maxLines = 1,
                     style = MaterialTheme.typography.titleMedium
                 )
 
@@ -160,7 +200,9 @@ private fun SearchUserItem(user: SearchUser, onClick: (SearchUser) -> Unit) {
                     Text(
                         text = remember { "(${user.username})" },
                         modifier = Modifier.sharedUsername(user.username, extraKey = extraKey),
-                        style = MaterialTheme.typography.titleSmall
+                        maxLines = 1,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

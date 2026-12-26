@@ -11,15 +11,11 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavMetadataKey
 import androidx.navigation3.runtime.get
@@ -29,9 +25,10 @@ import androidx.navigation3.scene.SceneDecoratorStrategy
 import androidx.navigation3.scene.SceneDecoratorStrategyScope
 import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
+import com.huanchengfly.tieba.post.core.ui.component.M3EBackButton
+import com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar
 import com.huanchengfly.tieba.post.core.ui.layout.cacheSize
 import com.huanchengfly.tieba.post.core.ui.modifier.withNonNull
-import com.huanchengfly.tieba.post.ui.widgets.compose.FilledTonalBackNavigation
 
 data class SettingsSceneDecorator<T : Any>(
     private val scene: Scene<T>,
@@ -56,18 +53,14 @@ data class SettingsSceneDecorator<T : Any>(
                         )
                     }
             ) {
-                CenterAlignedTopAppBar(
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    title = {
-                        Text(
-                            text = stringResource(title),
-                            fontWeight = FontWeight.Medium,
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
-                    },
+                M3ETopAppBar(
+                    title = stringResource(title),
                     navigationIcon = {
                         LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher?.let { dispatcher ->
-                            FilledTonalBackNavigation(onBackPressed = dispatcher::onBackPressed)
+                            M3EBackButton(
+                                onClick = { dispatcher.onBackPressed() },
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
                         }
                     },
                 )

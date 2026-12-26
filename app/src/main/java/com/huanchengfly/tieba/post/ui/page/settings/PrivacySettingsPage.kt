@@ -14,7 +14,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.Text
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.getSystemService
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -26,6 +28,8 @@ import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
 import com.huanchengfly.tieba.post.core.ui.util.buildAppSettingsIntent
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceIconTone
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceLeadingIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedPreference
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SettingsSegmentedPrefsScope
 import kotlinx.coroutines.launch
@@ -46,7 +50,8 @@ fun PrivacySettingsPage(settings: Settings<PrivacySettings>, onBack: () -> Unit)
         toggleablePreference(
             property = PrivacySettings::keepHistory,
             title = R.string.settings_keep_history,
-            leadingIcon = TbIcons.Incognito
+            leadingIcon = TbIcons.Incognito,
+        iconTone = PreferenceIconTone.Secondary,
         )
     }
 }
@@ -58,10 +63,10 @@ fun SettingsSegmentedPrefsScope<PrivacySettings>.appLinkPreference() = customPre
     val interactionSource = remember { MutableInteractionSource() }
 
     SegmentedPreference(
-        title = R.string.title_settings_app_link,
+        title = { Text(text = stringResource(R.string.title_settings_app_link)) },
         shapes = shapes,
-        summary = R.string.summary_app_link,
-        leadingIcon = Icons.AutoMirrored.Outlined.OpenInNew,
+        summary = { Text(text = stringResource(R.string.summary_app_link)) },
+        leadingIcon = { PreferenceLeadingIcon(Icons.AutoMirrored.Outlined.OpenInNew, tone = PreferenceIconTone.Primary) },
         trailingContent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { {
             val checked by opensInAppState()
             if (checked != null) {
@@ -96,7 +101,8 @@ fun SettingsSegmentedPrefsScope<PrivacySettings>.clipboardPreference() {
         property = PrivacySettings::readClipBoardLink,
         title = R.string.title_settings_clipboard_link,
         summary = R.string.summary_clipboard_link,
-        leadingIcon = Icons.Outlined.ContentPasteSearch
+        leadingIcon = Icons.Outlined.ContentPasteSearch,
+        iconTone = PreferenceIconTone.Secondary,
     )
 }
 
