@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarExitDirection.Companion.Bottom
@@ -74,6 +75,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -124,6 +126,7 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.designsystem.component.M3ECapsuleAction
 import com.huanchengfly.tieba.post.core.designsystem.component.M3ECapsuleStatusChip
 import com.huanchengfly.tieba.post.core.designsystem.component.M3EContextualCapsuleBar
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EShapeBurst
 import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingToolbarPrimaryFab
 import com.huanchengfly.tieba.post.core.designsystem.component.m3eFloatingToolbarBottomPadding
 import com.huanchengfly.tieba.post.core.ui.component.M3EModalBottomSheet
@@ -162,6 +165,7 @@ import com.huanchengfly.tieba.post.ui.models.UserData
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadViewModel.Companion.ThreadVmFactory
 import com.huanchengfly.tieba.post.ui.page.threadstore.ThreadStoreUiEvent
+import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CardHorizontalSpacing
 import com.huanchengfly.tieba.post.ui.widgets.compose.CenterAlignedTopAppBar
@@ -488,12 +492,14 @@ fun ThreadPage(
                             }
                         }
 
-                        IconButton(onClick = { viewModel.onThreadLikeClicked() }) {
-                            Icon(
-                                imageVector = if (state.thread?.like?.liked == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                contentDescription = stringResource(CoreUiR.string.core_ui_btn_like),
-                                tint = if (state.thread?.like?.liked == true) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                            )
+                        if (!LocalHabitSettings.current.hideLike) {
+                            IconButton(onClick = { viewModel.onThreadLikeClicked() }) {
+                                Icon(
+                                    imageVector = if (state.thread?.like?.liked == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                    contentDescription = stringResource(CoreUiR.string.core_ui_btn_like),
+                                    tint = if (state.thread?.like?.liked == true) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                                )
+                            }
                         }
                         IconButton(onClick = { showBottomSheet = true }) {
                             Icon(
@@ -532,6 +538,13 @@ fun ThreadPage(
         ) { padding ->
             // Draw list first so floating toolbar & FAB layer above content
             val contentPadding = padding.fixedTopBarPadding()
+            val pullRefreshState = rememberPullToRefreshState()
+            PullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                onRefresh = { viewModel.requestLoad(0, postId) },
+                state = pullRefreshState,
+                contentPadding = PaddingValues(top = contentPadding.calculateTopPadding()),
+            ) {
             AdaptiveThreadContainer {
                 val baseDensity = LocalDensity.current
                 CompositionLocalProvider(
@@ -552,6 +565,8 @@ fun ThreadPage(
                     useStickyHeader = useStickyHeader && !useStickyHeaderWorkaround,
                 )
                 }
+            }
+
             }
 
             // Live floor / page pulse derived from LazyListState + thread page data
@@ -592,12 +607,22 @@ fun ThreadPage(
                     }
                 }
             }
+            var pendingCollectBurst by remember { mutableStateOf(false) }
+            var collectBurstKey by remember { mutableIntStateOf(0) }
+            LaunchedEffect(state.thread?.collected) {
+                if (state.thread?.collected == true && pendingCollectBurst) {
+                    collectBurstKey += 1
+                    pendingCollectBurst = false
+                }
+            }
             val onToggleCollect: () -> Unit = {
                 if (state.user == null) {
                     context.toastShort(R.string.title_not_logged_in)
                 } else if (state.thread?.collected == true) {
+                    pendingCollectBurst = false
                     viewModel.removeFromCollections()
                 } else {
+                    pendingCollectBurst = true
                     lazyListState.middleVisiblePost(state)?.let { post ->
                         viewModel.updateCollections(markedPost = post)
                     }
@@ -620,7 +645,7 @@ fun ThreadPage(
                         },
                     capsuleModifier = Modifier,
                     floatingActionButton = {
-                        if (!viewModel.hideReply) {
+                        if (!LocalHabitSettings.current.hideReply) {
                             M3EFloatingToolbarPrimaryFab(
                                 icon = Icons.Rounded.Edit,
                                 contentDescription = stringResource(R.string.tip_reply_thread),
@@ -644,12 +669,17 @@ fun ThreadPage(
                         label = if (state.seeLz) stringResource(R.string.title_see_lz) else null,
                         onClick = viewModel::onSeeLzChanged,
                     )
+                    M3EShapeBurst(
+                        burstKey = collectBurstKey,
+                        color = MaterialTheme.colorScheme.primary,
+                    ) {
                     M3ECapsuleAction(
                         icon = if (state.thread?.collected == true) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                         contentDescription = stringResource(if (state.thread?.collected == true) R.string.title_collected else R.string.title_uncollected),
                         selected = state.thread?.collected == true,
                         onClick = onToggleCollect,
                     )
+                    }
                     M3ECapsuleAction(
                         icon = Icons.Rounded.Tune,
                         contentDescription = stringResource(R.string.btn_more),

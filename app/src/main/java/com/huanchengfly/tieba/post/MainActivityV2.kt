@@ -70,6 +70,7 @@ import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.navigation.rememberNavigator
 import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
+import com.huanchengfly.tieba.post.core.designsystem.component.LocalM3EReduceMotion
 import com.huanchengfly.tieba.post.core.ui.context.LocalUISettings
 import com.huanchengfly.tieba.post.core.ui.util.PermissionUtils.askPermission
 import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil
@@ -206,6 +207,7 @@ class MainActivityV2 : AppCompatActivity() {
             LocalNavigator provides navigator,
             LocalHabitSettings provides habitSettings,
             LocalUISettings provides uiSettings,
+            LocalM3EReduceMotion provides uiSettings.reduceMotion,
             LocalPbInlineContentCache provides rememberPbInlineContentCache(),
             LocalVideoPreviewState provides videoPreviewState,
             LocalVoicePlaybackStateState provides viewModel.voicePlaybackState,

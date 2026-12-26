@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EPullRefreshIndicator
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -54,10 +55,9 @@ fun PullToRefreshBox(
     contentAlignment: Alignment = Alignment.TopCenter,
     contentPadding: PaddingValues = PaddingValues.Zero,
     indicator: @Composable BoxScope.() -> Unit = {
-        PullToRefreshDefaults.LoadingIndicator(
+        M3EPullRefreshIndicator(
             state = state,
             isRefreshing = isRefreshing,
-            elevation = PullToRefreshDefaults.Elevation,
         )
     },
     enabled: Boolean = true,

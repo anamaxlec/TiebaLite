@@ -3,7 +3,25 @@ package com.huanchengfly.tieba.post.ui.page.main.home
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -101,14 +119,19 @@ private enum class AggregateTab(val labelRes: Int) {
 
 private const val TabStripHeightDp = 50f
 private const val MaxFlowPinnedPills = 24
-private const val InitialPillsHeightEstimateDp = 150f
+private const val InitialPillsHeightEstimateDp = 164f
+private const val WaveAmplitudeDp = 20f
+private const val MaxStaggerSpan = 0.42f
+private const val PillSinkDistanceDp = 38f
 
 /**
  * Tab 1 — Re:Source-style aggregate home.
  *
  * Pinned "常看贴吧" pills wrap in a FlowRow above a trackless 3-tab feed (关注 / 推荐 / 热榜) with no
- * top app bar. Scrolling up collapses the FlowRow 1:1 by its measured height until the tab strip
- * pins cleanly below the status bar.
+ * top app bar. Scrolling up triggers the M3E "Tidal Wave Swallow" — a dual-frequency organic wave
+ * curtain rises seamlessly from the tab strip surface, while pills sink, tilt, and fade in a
+ * staggered bottom-right -> top-left ripple behind the wave crest. Reduce motion falls back to a
+ * plain crossfade.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -156,11 +179,12 @@ fun AggregateHomePage(
     var measuredPillsHeightPx by remember { mutableFloatStateOf(0f) }
     val fullPillsHeightPx = measuredPillsHeightPx.takeIf { it > 0f } ?: initialPillsHeightPx
 
+    val reduceMotion = rememberM3EReduceMotion()
     var collapseFraction by remember { mutableFloatStateOf(0f) }
     var springJob by remember { mutableStateOf<Job?>(null) }
     val collapseSpring = remember {
         spring<Float>(
-            dampingRatio = Spring.DampingRatioNoBouncy,
+            dampingRatio = 0.72f,
             stiffness = Spring.StiffnessMediumLow,
             visibilityThreshold = 0.002f,
         )
@@ -169,14 +193,18 @@ fun AggregateHomePage(
     fun settleTo(target: Float, immediate: Boolean = false) {
         springJob?.cancel()
         springJob = coroutineScope.launch {
-            if (immediate) {
+            if (immediate || reduceMotion) {
                 collapseFraction = target
             } else {
                 animate(
                     initialValue = collapseFraction,
                     targetValue = target,
                     animationSpec = collapseSpring,
-                ) { value, _ -> collapseFraction = value }
+                ) { value, _ ->
+                    // Allow tiny spring overshoot around 0 for buoyant float-out, never beyond 1
+                    collapseFraction = value.coerceIn(-0.06f, 1f)
+                }
+                if (target == 0f) collapseFraction = 0f
             }
         }
     }
@@ -204,15 +232,49 @@ fun AggregateHomePage(
                     collapseFraction >= 0.5f -> 1f
                     else -> 0f
                 }
-                if (kotlin.math.abs(target - collapseFraction) > 0.01f) {
-                    animate(
-                        initialValue = collapseFraction,
-                        targetValue = target,
-                        animationSpec = collapseSpring,
-                    ) { value, _ -> collapseFraction = value }
+                springJob?.cancel()
+                if (kotlin.math.abs(target - collapseFraction) > 0.002f) {
+                    springJob = coroutineScope.launch {
+                        if (reduceMotion) {
+                            collapseFraction = target
+                        } else {
+                            animate(
+                                initialValue = collapseFraction,
+                                targetValue = target,
+                                animationSpec = collapseSpring,
+                            ) { value, _ ->
+                                collapseFraction = value.coerceIn(-0.06f, 1f)
+                            }
+                            if (target == 0f) collapseFraction = 0f
+                        }
+                    }
+                } else {
+                    collapseFraction = target
                 }
                 return androidx.compose.ui.unit.Velocity.Zero
             }
+        }
+    }
+
+    // Gentle, throttled haptic only when fully swallowed (1f) or fully re-emerged (0f)
+    val lastEdgeZone = remember { intArrayOf(0) }
+    val hapticArmed = remember { booleanArrayOf(false) }
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) return@LaunchedEffect
+        snapshotFlow {
+            when {
+                collapseFraction >= 0.995f -> 2
+                collapseFraction <= 0.005f -> 0
+                else -> 1
+            }
+        }.distinctUntilChanged().collect { zone ->
+            if (zone == 1) {
+                hapticArmed[0] = true
+            } else if (hapticArmed[0] && lastEdgeZone[0] != zone) {
+                hapticArmed[0] = false
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            lastEdgeZone[0] = zone
         }
     }
 
@@ -232,75 +294,171 @@ fun AggregateHomePage(
         createThreadClickListeners(onNavigate)
     }
 
-    Column(
+    Surface(
         modifier = modifier
+            .fillMaxSize(),
+        color = canvasColor,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+    CompositionLocalProvider(
+        LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+    ) {
+    ProvideTextStyle(
+        value = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface),
+    ) {
+    Column(
+        modifier = Modifier
             .fillMaxSize()
             .background(canvasColor)
             .nestedScroll(collapseConnection),
     ) {
-        Column(
+        val statusBarTopPx = WindowInsets.statusBars.getTop(LocalDensity.current)
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(canvasColor)
-                .statusBarsPadding(),
+                .background(canvasColor),
         ) {
-            Box(
+            // 1) Header content layer (clipped only for the pill zone so layout follows height)
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(
-                            constraints.copy(minHeight = 0)
-                        )
-                        val fullHeight = placeable.height
-                        if (fullHeight > 0) {
-                            measuredPillsHeightPx = fullHeight.toFloat()
-                        }
-                        val visibleHeight = (fullHeight * (1f - collapseFraction)).roundToInt()
-                            .coerceIn(0, fullHeight)
-                        layout(constraints.maxWidth, visibleHeight) {
-                            val parallaxY = (-fullHeight * 0.24f * collapseFraction).roundToInt()
-                            placeable.placeRelative(0, parallaxY)
-                        }
-                    }
-                    .clipToBounds(),
+                    .statusBarsPadding(),
             ) {
-                PinnedPillFlowRow(
-                    loggedIn = loggedIn,
-                    pinnedForums = pinnedForums,
-                    suggestedForums = suggestedForums,
-                    onForumClick = onForumClicked,
-                    onAddClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                        onGoToForums()
-                    },
-                    onLoginClick = onLoginClicked,
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onSizeChanged { size ->
-                            if (size.height > 0) measuredPillsHeightPx = size.height.toFloat()
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints.copy(minHeight = 0))
+                            val fullHeight = placeable.height
+                            if (fullHeight > 0) measuredPillsHeightPx = fullHeight.toFloat()
+                            val visibleFraction = collapseFraction.coerceIn(0f, 1f)
+                            val visibleHeight = (fullHeight * (1f - visibleFraction)).roundToInt()
+                                .coerceIn(0, fullHeight)
+                            layout(constraints.maxWidth, visibleHeight) {
+                                placeable.placeRelative(0, 0)
+                            }
                         }
-                        .graphicsLayer {
-                            val f = collapseFraction.coerceIn(0f, 1f)
-                            alpha = 1f - f
-                            val scale = 1f - 0.06f * f
-                            scaleX = scale
-                            scaleY = scale
+                        .clipToBounds(),
+                ) {
+                    PinnedPillFlowRow(
+                        loggedIn = loggedIn,
+                        pinnedForums = pinnedForums,
+                        suggestedForums = suggestedForums,
+                        collapseFraction = { collapseFraction },
+                        reduceMotion = reduceMotion,
+                        onForumClick = onForumClicked,
+                        onAddClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                            onGoToForums()
                         },
+                        onLoginClick = onLoginClicked,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onSizeChanged { size ->
+                                if (size.height > 0) measuredPillsHeightPx = size.height.toFloat()
+                            },
+                    )
+                }
+
+                AggregateTracklessTabs(
+                    tabs = tabs,
+                    pagerState = pagerState,
+                    onSelect = { index ->
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        coroutineScope.launch {
+                            pagerState.animateScrollToPage(index)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(TabStripHeightDp.dp),
                 )
             }
 
-            AggregateTracklessTabs(
-                tabs = tabs,
-                pagerState = pagerState,
-                onSelect = { index ->
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    coroutineScope.launch {
-                        pagerState.animateScrollToPage(index)
-                    }
-                },
+            // 2) Foreground organic tidal wave curtain — NOT clipped to the shrinking pill zone,
+            //    drawn above pills so pills genuinely sink behind a rising opaque tide sheet.
+            //    Pure draw modifier (no pointerInput), never intercepts touches.
+            val waveCrestColor = MaterialTheme.colorScheme.primary
+            Spacer(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(TabStripHeightDp.dp),
+                    .matchParentSize()
+                    .drawWithContent {
+                        drawContent()
+                        if (reduceMotion) return@drawWithContent
+                        val p = collapseFraction.coerceIn(0f, 1f)
+                        if (p <= 0.001f || p >= 0.999f) return@drawWithContent
+                        val envelope = sin(p * PI).toFloat()
+                        if (envelope <= 0.002f) return@drawWithContent
+
+                        val w = size.width
+                        val h = size.height
+                        val maxAmp = WaveAmplitudeDp.dp.toPx()
+                        val amp = maxAmp * envelope
+                        val junctionY = (statusBarTopPx + fullPillsHeightPx * (1f - p)).coerceIn(statusBarTopPx.toFloat(), h)
+                        // Crest baseline sits above the tab strip junction so the opaque tide body
+                        // overlaps the bottom of the pill zone (true swallowing), never paints on tabs.
+                        val waveDepth = 72.dp.toPx() * envelope
+                        val crestBaseY = (junctionY - waveDepth).coerceAtLeast(statusBarTopPx + 6.dp.toPx())
+                        val phase = p * 6.4f
+                        val primaryCycles = 1.35f
+                        val secondaryCycles = 3.1f
+
+                        fun crestY(x: Float): Float {
+                            val nx = x / w.coerceAtLeast(1f)
+                            val primary = sin((2f * PI.toFloat() * primaryCycles) * nx + phase)
+                            val secondary = sin((2f * PI.toFloat() * secondaryCycles) * nx - phase * 1.45f + 0.8f)
+                            return crestBaseY - amp * (0.76f * primary + 0.24f * secondary)
+                        }
+
+                        val wavePath = Path()
+                        val meniscusPath = Path()
+                        val ridgePath = Path()
+                        val innerContourPath = Path()
+                        val steps = 96
+                        val bottomY = junctionY + 2.dp.toPx()
+
+                        fun traceCrestInto(path: Path, yOffset: Float) {
+                            for (i in 0..steps) {
+                                val x = w * (i.toFloat() / steps)
+                                val y = crestY(x) + yOffset
+                                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                            }
+                        }
+
+                        traceCrestInto(meniscusPath, -5.dp.toPx())
+                        meniscusPath.lineTo(w, bottomY)
+                        meniscusPath.lineTo(0f, bottomY)
+                        meniscusPath.close()
+
+                        traceCrestInto(wavePath, 0f)
+                        wavePath.lineTo(w, bottomY)
+                        wavePath.lineTo(0f, bottomY)
+                        wavePath.close()
+
+                        traceCrestInto(ridgePath, 0f)
+                        traceCrestInto(innerContourPath, 10.dp.toPx())
+
+                        // Translucent leading water lip
+                        drawPath(path = meniscusPath, color = waveCrestColor.copy(alpha = 0.08f * envelope))
+                        // Opaque tide body (canvas surface color) merging cleanly into the tab strip
+                        drawPath(path = wavePath, color = canvasColor)
+                        // Soft ambient crest glow + crisp ridge line + inner wave-face contour
+                        drawPath(
+                            path = ridgePath,
+                            color = waveCrestColor.copy(alpha = 0.13f * envelope),
+                            style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                        drawPath(
+                            path = ridgePath,
+                            color = waveCrestColor.copy(alpha = 0.32f * envelope),
+                            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                        drawPath(
+                            path = innerContourPath,
+                            color = waveCrestColor.copy(alpha = 0.11f * envelope),
+                            style = Stroke(width = 1.3.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                    },
             )
         }
 
@@ -350,6 +508,9 @@ fun AggregateHomePage(
             }
         }
     }
+    }
+    }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -358,6 +519,8 @@ private fun PinnedPillFlowRow(
     loggedIn: Boolean,
     pinnedForums: List<LikedForum>,
     suggestedForums: List<LikedForum>,
+    collapseFraction: () -> Float,
+    reduceMotion: Boolean,
     onForumClick: (LikedForum) -> Unit,
     onAddClick: () -> Unit,
     onLoginClick: () -> Unit,
@@ -368,26 +531,78 @@ private fun PinnedPillFlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val itemsCount = when {
+            !loggedIn -> 2
+            pinnedForums.isNotEmpty() -> minOf(pinnedForums.size, MaxFlowPinnedPills) + 1
+            else -> 1 + minOf(suggestedForums.size, 5)
+        }.coerceAtLeast(1)
+
+        @Composable
+        fun StaggeredPillItem(index: Int, content: @Composable () -> Unit) {
+            Box(
+                modifier = Modifier.graphicsLayer {
+                    val rawF = collapseFraction()
+                    if (reduceMotion) {
+                        // Reduced motion: simple gentle fade only, no rotation, wave, or scale bounce
+                        alpha = (1f - rawF.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+                    } else {
+                        val denom = (itemsCount - 1).coerceAtLeast(1).toFloat()
+                        // Bottom rows / rightmost pills get swallowed first -> ripple travels up-left.
+                        // Uniform phase span (1 - MaxStaggerSpan) ensures every pill completes its full
+                        // sink cycle and finishes cleanly by collapseFraction = 1.
+                        val normalizedPos = index.coerceIn(0, itemsCount - 1).toFloat() / denom
+                        val delay = (1f - normalizedPos) * MaxStaggerSpan
+                        val span = (1f - MaxStaggerSpan).coerceAtLeast(0.1f)
+                        val t = ((rawF - delay) / span).coerceIn(0f, 1f)
+                        val sinkT = ((t - 0.12f) / 0.88f).coerceIn(0f, 1f)
+                        val sinkEase = sinkT * sinkT * (3f - 2f * sinkT)
+                        // Initial gentle buoyant lift in the first 15% before being pulled under
+                        val lift = if (t < 0.15f) sin((t / 0.15f) * PI).toFloat() * 6.dp.toPx() else 0f
+                        // Spring overshoot buoyancy when rebounding past 0f
+                        val reboundLift = if (rawF < 0f) {
+                            (rawF / 0.06f) * (4.dp.toPx()) * normalizedPos
+                        } else 0f
+                        translationY = sinkEase * PillSinkDistanceDp.dp.toPx() - lift + reboundLift
+                        val s = lerp(1f, 0.76f, sinkEase)
+                        scaleX = s
+                        scaleY = s
+                        val tiltDir = if (index % 2 == 0) -1f else 1f
+                        rotationZ = tiltDir * 2.6f * sin(t * PI).toFloat()
+                        // Keep crisp until partially swallowed behind wave, then dissolve
+                        val fadeT = ((t - 0.38f) / 0.62f).coerceIn(0f, 1f)
+                        val fadeEase = fadeT * fadeT * (3f - 2f * fadeT)
+                        alpha = (1f - fadeEase).coerceIn(0f, 1f)
+                    }
+                },
+            ) {
+                content()
+            }
+        }
+
         when {
             !loggedIn -> {
-                GuestLoginPill(onClick = onLoginClick)
-                AddPinPill(onClick = onAddClick)
+                StaggeredPillItem(0) { GuestLoginPill(onClick = onLoginClick) }
+                StaggeredPillItem(1) { AddPinPill(onClick = onAddClick) }
             }
 
             pinnedForums.isNotEmpty() -> {
-                pinnedForums.take(MaxFlowPinnedPills).forEach { forum ->
-                    PinnedForumPill(
-                        forum = forum,
-                        onClick = { onForumClick(forum) },
-                    )
+                pinnedForums.take(MaxFlowPinnedPills).forEachIndexed { index, forum ->
+                    StaggeredPillItem(index) {
+                        PinnedForumPill(
+                            forum = forum,
+                            onClick = { onForumClick(forum) },
+                        )
+                    }
                 }
-                AddPinPill(onClick = onAddClick)
+                StaggeredPillItem(itemsCount - 1) { AddPinPill(onClick = onAddClick) }
             }
 
             else -> {
-                PinnedGuidePill(onClick = onAddClick)
-                suggestedForums.take(5).forEach { forum ->
-                    PinnedForumPill(forum = forum, onClick = { onForumClick(forum) })
+                StaggeredPillItem(0) { PinnedGuidePill(onClick = onAddClick) }
+                suggestedForums.take(5).forEachIndexed { idx, forum ->
+                    StaggeredPillItem(idx + 1) {
+                        PinnedForumPill(forum = forum, onClick = { onForumClick(forum) })
+                    }
                 }
             }
         }

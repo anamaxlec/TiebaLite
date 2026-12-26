@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.BrandingWatermark
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.outlined.CalendarViewDay
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.PhotoSizeSelectActual
 import androidx.compose.material.icons.outlined.SecurityUpdateWarning
 import androidx.compose.material.icons.outlined.SpeakerNotesOff
@@ -101,6 +102,7 @@ fun HabitSettingsPage(
 
         group(title = R.string.settings_group_reply) {
             hideReplyPreference()
+            hideLikePreference()
 
             toggleablePreference(
                 property = HabitSettings::hideReplyWarning,
@@ -155,7 +157,18 @@ fun SettingsSegmentedPrefsScope<HabitSettings>.hideReplyPreference() {
     toggleablePreference(
         property = HabitSettings::hideReply,
         title = R.string.title_hide_reply,
+        summary = R.string.summary_like_reply_risk_control,
         leadingIcon = Icons.Outlined.SpeakerNotesOff,
+        iconTone = PreferenceIconTone.Secondary,
+    )
+}
+
+fun SettingsSegmentedPrefsScope<HabitSettings>.hideLikePreference() {
+    toggleablePreference(
+        property = HabitSettings::hideLike,
+        title = R.string.title_hide_like,
+        summary = R.string.summary_like_reply_risk_control,
+        leadingIcon = Icons.Outlined.FavoriteBorder,
         iconTone = PreferenceIconTone.Secondary,
     )
 }

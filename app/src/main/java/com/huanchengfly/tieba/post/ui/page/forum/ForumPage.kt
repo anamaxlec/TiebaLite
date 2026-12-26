@@ -54,6 +54,7 @@ import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -95,6 +96,7 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.designsystem.component.M3ECapsuleAction
 import com.huanchengfly.tieba.post.core.designsystem.component.M3ECapsuleStatusChip
 import com.huanchengfly.tieba.post.core.designsystem.component.M3EContextualCapsuleBar
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EShapeBurst
 import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingToolbarPrimaryFab
 import com.huanchengfly.tieba.post.core.designsystem.component.m3eFloatingToolbarBottomPadding
 import com.huanchengfly.tieba.post.core.ui.component.M3ELinearWavyProgress
@@ -227,6 +229,7 @@ fun ForumPage(
     }
     val forumSortTypes = viewModel.forumSortTypes
     val defaultSortType = LocalHabitSettings.current.forumSortType
+    var signBurstKey by remember { mutableIntStateOf(0) }
 
     val pagerState = rememberPagerState { forumTabs.size }
     val listStates by rememberUpdatedState(rememberPagerListStates(pagerState.pageCount))
@@ -246,6 +249,7 @@ fun ForumPage(
             }
 
             is ForumUiEvent.SignIn.Success -> {
+                signBurstKey += 1
                 getString(R.string.toast_sign_success, it.signBonusPoint, it.userSignRank)
             }
 
@@ -382,7 +386,8 @@ fun ForumPage(
                             forum = forumData,
                             onFollow = viewModel::onLikeForum,
                             onSignIn = viewModel::onSignIn,
-                            collapsedFraction = { scrollBehavior.state.collapsedFraction }
+                            collapsedFraction = { scrollBehavior.state.collapsedFraction },
+                            burstKey = signBurstKey,
                         )
                     }
 
@@ -586,12 +591,14 @@ private fun ForumSignFollowActionButton(
     onFollow: () -> Unit,
     onSignIn: () -> Unit,
     collapsedFraction: FloatProducer,
+    burstKey: Int = 0,
 ) {
     val label = when {
         !forum.liked -> stringResource(R.string.button_follow)
         forum.signed -> stringResource(R.string.button_signed_in, forum.signedDays)
         else -> stringResource(R.string.button_sign_in)
     }
+    M3EShapeBurst(burstKey = burstKey) {
     androidx.compose.material3.Button(
         onClick = if (forum.liked) onSignIn else onFollow,
         modifier = modifier.graphicsLayer {
@@ -620,6 +627,7 @@ private fun ForumSignFollowActionButton(
             Spacer(modifier = Modifier.width(6.dp))
         }
         Text(text = label, style = MaterialTheme.typography.labelLarge)
+    }
     }
 }
 

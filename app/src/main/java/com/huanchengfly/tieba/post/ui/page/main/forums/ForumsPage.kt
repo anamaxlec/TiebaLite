@@ -42,8 +42,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,6 +83,7 @@ import com.huanchengfly.tieba.post.arch.isOverlapping
 import com.huanchengfly.tieba.post.core.database.model.History
 import com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedCard
 import com.huanchengfly.tieba.post.core.designsystem.component.M3ESegmentedItem
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EShapeBurst
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.LocalNavSuiteScaffoldState
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType.Companion.isFloatingNavigationBar
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType.Companion.isNavigationBar
@@ -482,12 +485,30 @@ fun AnimatedContentScope.ForumsPage(
                 actions = {
                     if (loggedIn) {
                         val isSigning by viewModel.isOkSignWorkerRunning.collectAsStateWithLifecycle(true)
-                        ActionItem(
-                            icon = ImageVector.vectorResource(id = R.drawable.ic_oksign),
-                            contentDescription = stringResource(R.string.title_oksign),
-                            enabled = !isSigning,
-                            onClick = { if (!isSigning) TiebaUtil.startSign(context) },
-                        )
+                        var pendingOkSignBurst by remember { mutableStateOf(false) }
+                        var okSignBurstKey by remember { mutableIntStateOf(0) }
+                        LaunchedEffect(isSigning) {
+                            if (!isSigning && pendingOkSignBurst) {
+                                pendingOkSignBurst = false
+                                okSignBurstKey += 1
+                            }
+                        }
+                        M3EShapeBurst(
+                            burstKey = okSignBurstKey,
+                            canvasSize = 54.dp,
+                        ) {
+                            ActionItem(
+                                icon = ImageVector.vectorResource(id = R.drawable.ic_oksign),
+                                contentDescription = stringResource(R.string.title_oksign),
+                                enabled = !isSigning,
+                                onClick = {
+                                    if (!isSigning) {
+                                        pendingOkSignBurst = true
+                                        TiebaUtil.startSign(context)
+                                    }
+                                },
+                            )
+                        }
                     }
                     ActionItem(
                         icon = Icons.Outlined.ViewAgenda,

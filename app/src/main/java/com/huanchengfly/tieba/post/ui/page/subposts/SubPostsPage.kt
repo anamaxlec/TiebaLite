@@ -573,7 +573,9 @@ private fun SubPostItem(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        PostLikeButton(like = item.like, onClick = { onAgree(item) })
+                        if (!LocalHabitSettings.current.hideLike) {
+                            PostLikeButton(like = item.like, onClick = { onAgree(item) })
+                        }
                     }
 
                     Column(

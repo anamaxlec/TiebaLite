@@ -4,8 +4,13 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -15,8 +20,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,8 +35,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
@@ -48,11 +57,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -75,6 +87,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
@@ -83,6 +96,9 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.M3EElevation
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Scroll-reactive visibility state for [M3EFloatingNavDock].
@@ -276,32 +292,94 @@ fun M3EFloatingNavDock(
                         .background(color = containerColor, shape = CircleShape)
                         .then(dockModifier),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .selectableGroup()
-                            .padding(if (showLabels) PaddingValues(horizontal = 6.dp, vertical = 5.dp) else PaddingValues(4.dp)),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(if (showLabels) 4.dp else 0.dp),
-                    ) {
-                        items.fastForEach { item ->
-                            val selected = item.key == selectedKey
-                            val itemShowLabel = showLabels && (!showLabelOnlyWhenSelected || selected)
-                            M3EFloatingNavDockItemView(
-                                item = item,
-                                selected = selected,
-                                showLabel = itemShowLabel,
-                                indicatorColor = indicatorColor,
-                                selectedContentColor = selectedContentColor,
-                                unselectedContentColor = unselectedContentColor,
+                    val reduceMotion = rememberM3EReduceMotion()
+                    val selectedIndex = items.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
+                    val liquidProgress: Animatable<Float, AnimationVector1D> = remember { Animatable(selectedIndex.toFloat()) }
+                    var prevIndex by remember { mutableIntStateOf(selectedIndex) }
+                    LaunchedEffect(selectedIndex, reduceMotion) {
+                        if (reduceMotion) {
+                            liquidProgress.snapTo(selectedIndex.toFloat())
+                        } else if (prevIndex != selectedIndex) {
+                            liquidProgress.animateTo(
+                                targetValue = selectedIndex.toFloat(),
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioLowBouncy,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                ),
+                            )
+                        } else {
+                            liquidProgress.snapTo(selectedIndex.toFloat())
+                        }
+                        prevIndex = selectedIndex
+                    }
+
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val horizontalPadding = if (showLabels) 6.dp else 4.dp
+                        val itemSpacing = if (showLabels) 4.dp else 0.dp
+                        val innerWidth = maxWidth - horizontalPadding * 2
+                        val count = items.size.coerceAtLeast(1)
+                        // width of each weight(1f) child including spacing share: (innerWidth - spacing*(n-1))/n + spacing
+                        val slotPitch = (innerWidth - itemSpacing * (count - 1)) / count + itemSpacing
+                        val pillWidth = slotPitch - itemSpacing - (if (showLabels) 4.dp else 8.dp)
+
+                        // Shared liquid jelly indicator capsule: slides on spring + stretches horizontally mid-flight
+                        if (count > 0) {
+                            Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                onClick = {
-                                    if (selected) onReselect(item) else onSelect(item)
-                                },
+                                    .padding(horizontal = horizontalPadding)
+                                    .offset {
+                                        val pos = liquidProgress.value
+                                        val x = pos * slotPitch.toPx() + (slotPitch - pillWidth).toPx() * 0.5f
+                                        IntOffset(x.roundToInt(), 0)
+                                    }
+                                    .padding(top = if (showLabels) 5.dp else 4.dp, bottom = if (showLabels) 5.dp else 4.dp)
+                                    .width(pillWidth)
+                                    .fillMaxHeight()
+                                    .graphicsLayer {
+                                        if (!reduceMotion) {
+                                            val pos = liquidProgress.value
+                                            // Stretch when fractional slot progress is mid-flight
+                                            val frac = pos - kotlin.math.floor(pos)
+                                            val travel = sin(frac * Math.PI).toFloat()
+                                            val isMidFlight = liquidProgress.isRunning
+                                            scaleX = if (isMidFlight) 1f + 0.14f * travel else 1f
+                                            scaleY = if (isMidFlight) 1f - 0.07f * travel else 1f
+                                        }
+                                    }
+                                    .clip(CircleShape)
+                                    .background(color = indicatorColor, shape = CircleShape)
                             )
                         }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .selectableGroup()
+                                .padding(if (showLabels) PaddingValues(horizontal = 6.dp, vertical = 5.dp) else PaddingValues(4.dp)),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+                        ) {
+                            items.fastForEach { item ->
+                                val selected = item.key == selectedKey
+                                val itemShowLabel = showLabels && (!showLabelOnlyWhenSelected || selected)
+                                M3EFloatingNavDockItemView(
+                                    item = item,
+                                    selected = selected,
+                                    showLabel = itemShowLabel,
+                                    indicatorColor = indicatorColor,
+                                    selectedContentColor = selectedContentColor,
+                                    unselectedContentColor = unselectedContentColor,
+                                    drawOwnIndicator = false,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                    onClick = {
+                                        if (selected) onReselect(item) else onSelect(item)
+                                    },
+                                )
+                            }
+                        }
+
                     }
                 }
             }
@@ -322,13 +400,56 @@ fun M3EFloatingNavDock(
                     val fabContainer = action.containerColor ?: MaterialTheme.colorScheme.primaryContainer
                     val fabContent = action.contentColor ?: MaterialTheme.colorScheme.onPrimaryContainer
                     val haptic = LocalHapticFeedback.current
+                    val fabInteractionSource = remember { MutableInteractionSource() }
+                    val isFabPressed by fabInteractionSource.collectIsPressedAsState()
+                    val reduceMotion = rememberM3EReduceMotion()
+
+                    val isCircleFab = fabShape == CircleShape
+                    val restingCorner by animateDpAsState(
+                        targetValue = if (isCircleFab) dockHeight / 2f else 16.dp,
+                        label = "M3EFabRestingCorner",
+                    )
+                    val pressedCorner by animateDpAsState(
+                        targetValue = if (isCircleFab) 17.dp else 22.dp,
+                        animationSpec = if (reduceMotion) {
+                            tween(durationMillis = 120)
+                        } else {
+                            spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            )
+                        },
+                        label = "M3EFabPressCorner",
+                    )
+                    val cornerRadius = if (isFabPressed) pressedCorner else restingCorner
+                    val fabScale by animateFloatAsState(
+                        targetValue = if (isFabPressed && !reduceMotion) 0.94f else 1f,
+                        animationSpec = if (reduceMotion) {
+                            tween(durationMillis = 100)
+                        } else {
+                            spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            )
+                        },
+                        label = "M3EFabPressScale",
+                    )
+                    val animatedFabShape = if (fabShape == RectangleShape) RectangleShape else RoundedCornerShape(cornerRadius)
 
                     Box(
                         modifier = Modifier
                             .size(dockHeight)
-                            .clip(fabShape)
-                            .background(color = fabContainer, shape = fabShape)
+                            .graphicsLayer {
+                                if (!reduceMotion) {
+                                    scaleX = fabScale
+                                    scaleY = fabScale
+                                }
+                            }
+                            .clip(animatedFabShape)
+                            .background(color = fabContainer, shape = animatedFabShape)
                             .clickable(
+                                interactionSource = fabInteractionSource,
+                                indication = ripple(bounded = true),
                                 role = Role.Button,
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
@@ -381,16 +502,18 @@ private fun M3EFloatingNavDockItemView(
     selectedContentColor: Color,
     unselectedContentColor: Color,
     modifier: Modifier = Modifier,
+    drawOwnIndicator: Boolean = true,
     onClick: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
 
     val indicatorProgress by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
+        targetValue = if (selected && drawOwnIndicator) 1f else 0f,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "M3EDockItemIndicator",
     )
+    val reduceMotion = rememberM3EReduceMotion()
     val contentTint by animateColorAsState(
         targetValue = if (selected) selectedContentColor else unselectedContentColor,
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
@@ -413,19 +536,20 @@ private fun M3EFloatingNavDockItemView(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        // Concentric spring-animated selection pill: 48dp tall inside the 56dp (4dp inset) outer capsule.
-        Box(
-            modifier = Modifier
-                .padding(horizontal = if (showLabel) 2.dp else 4.dp)
-                .fillMaxHeight()
-                .widthIn(max = if (showLabel) 140.dp else 96.dp)
-                .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = lerp(0.72f, 1f, indicatorProgress)
-                    alpha = indicatorProgress.coerceIn(0f, 1f)
-                }
-                .background(color = indicatorColor, shape = CircleShape),
-        )
+        if (drawOwnIndicator) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = if (showLabel) 2.dp else 4.dp)
+                    .fillMaxHeight()
+                    .widthIn(max = if (showLabel) 140.dp else 96.dp)
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = lerp(0.72f, 1f, indicatorProgress)
+                        alpha = indicatorProgress.coerceIn(0f, 1f)
+                    }
+                    .background(color = indicatorColor, shape = CircleShape),
+            )
+        }
 
         CompositionLocalProvider(LocalContentColor provides contentTint) {
             Column(

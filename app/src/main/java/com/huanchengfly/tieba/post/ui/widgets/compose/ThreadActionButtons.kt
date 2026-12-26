@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
@@ -80,12 +81,14 @@ fun ThreadActionButtonRow(
     liked: Boolean,
     onShareClicked: (() -> Unit)? = null,
     onReplyClicked: (() -> Unit)? = null,
-    onAgreeClicked: (() -> Unit)? = null
+    onAgreeClicked: (() -> Unit)? = null,
+    hideLike: Boolean = LocalHabitSettings.current.hideLike,
+    hideReply: Boolean = LocalHabitSettings.current.hideReply,
 ) {
     val context = LocalContext.current
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.End),
     ) {
         ActionBtn(
             text = context.shortNumString(shares, CoreUiR.string.core_ui_title_share),
@@ -94,24 +97,28 @@ fun ThreadActionButtonRow(
             onClick = onShareClicked,
         )
 
-        ActionBtn(
-            text = context.shortNumString(replies.toLong(), R.string.title_reply),
-            icon = TbIcons.CommentNew,
-            contentDescription = stringResource(id = R.string.desc_comment),
-            onClick = onReplyClicked
-        )
+        if (!hideReply && onReplyClicked != null) {
+            ActionBtn(
+                text = context.shortNumString(replies.toLong(), R.string.title_reply),
+                icon = TbIcons.CommentNew,
+                contentDescription = stringResource(id = R.string.desc_comment),
+                onClick = onReplyClicked
+            )
+        }
 
-        ActionBtn(
-            icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-            contentColor = if (liked) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            contentDescription = stringResource(id = CoreUiR.string.core_ui_btn_like),
-            text = context.shortNumString(likes, CoreUiR.string.core_ui_btn_like),
-            onClick = onAgreeClicked
-        )
+        if (!hideLike && onAgreeClicked != null) {
+            ActionBtn(
+                icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                contentColor = if (liked) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                contentDescription = stringResource(id = CoreUiR.string.core_ui_btn_like),
+                text = context.shortNumString(likes, CoreUiR.string.core_ui_btn_like),
+                onClick = onAgreeClicked
+            )
+        }
     }
 }
 

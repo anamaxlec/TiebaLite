@@ -30,10 +30,14 @@ import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
@@ -175,6 +179,10 @@ fun Card(
             }
             .padding(contentPadding)
     ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        ProvideTextStyle(
+            value = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface),
+        ) {
         header()
 
         Column(
@@ -184,6 +192,8 @@ fun Card(
         )
 
         action?.invoke(this)
+        }
+        }
     }
 }
 

@@ -116,7 +116,8 @@ private object HabitSettingsTransformer : PreferenceTransformer<HabitSettings> {
             favoriteSeeLz = it[booleanPreferencesKey(KEY_FAVORITE_SEE_LZ)] ?: true,
             forumSortType = it[intPreferencesKey(KEY_FORUM_SORT_DEFAULT)] ?: ForumSortType.BY_REPLY,
             hideMedia = it[booleanPreferencesKey(KEY_POST_HIDE_MEDIA)] == true,
-            hideReply = it[booleanPreferencesKey(KEY_REPLY_HIDE)] == true,
+            hideLike = it[booleanPreferencesKey(KEY_LIKE_HIDE)] ?: true,
+            hideReply = it[booleanPreferencesKey(KEY_REPLY_HIDE)] ?: true,
             hideReplyWarning = it[booleanPreferencesKey(KEY_REPLY_HIDE_WARNING)] == true,
             imageLoadType = it[intPreferencesKey(KEY_IMAGE_LOAD_TYPE)] ?: ImageLoadType.SMART_ORIGIN,
             imageWatermarkType = it[intPreferencesKey(KEY_IMAGE_WATERMARK_TYPE)] ?: WaterType.FORUM_NAME,
@@ -132,6 +133,7 @@ private object HabitSettingsTransformer : PreferenceTransformer<HabitSettings> {
         it[booleanPreferencesKey(KEY_FAVORITE_SEE_LZ)] = habit.favoriteSeeLz
         it[intPreferencesKey(KEY_FORUM_SORT_DEFAULT)] = habit.forumSortType
         it[booleanPreferencesKey(KEY_POST_HIDE_MEDIA)] = habit.hideMedia
+        it[booleanPreferencesKey(KEY_LIKE_HIDE)] = habit.hideLike
         it[booleanPreferencesKey(KEY_REPLY_HIDE)] = habit.hideReply
         it[booleanPreferencesKey(KEY_REPLY_HIDE_WARNING)] = habit.hideReplyWarning
         it[intPreferencesKey(KEY_IMAGE_LOAD_TYPE)] = habit.imageLoadType
@@ -157,6 +159,7 @@ private object HabitSettingsTransformer : PreferenceTransformer<HabitSettings> {
     private const val KEY_IMAGE_LOAD_TYPE = "img_load_type"
     private const val KEY_IMAGE_WATERMARK_TYPE = "img_watermark"
     private const val KEY_POST_HIDE_MEDIA = "ui_post_hide_media"
+    private const val KEY_LIKE_HIDE = "ui_like_hide"
     private const val KEY_REPLY_HIDE = "ui_reply_hide"
     private const val KEY_REPLY_HIDE_WARNING = "ui_reply_hide_warn"
     private const val KEY_SHOW_NICKNAME = "ui_show_both_name"

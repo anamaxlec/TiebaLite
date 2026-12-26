@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
@@ -324,7 +325,7 @@ private fun PostAuthorRow(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        if (onLikeClick != null) {
+        if (onLikeClick != null && !LocalHabitSettings.current.hideLike) {
             PostLikeButton(like = post.like, onClick = onLikeClick)
             Spacer(modifier = Modifier.width(6.dp))
         }

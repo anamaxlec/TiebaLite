@@ -24,6 +24,7 @@ import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
+import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import java.util.Objects
 
@@ -53,6 +54,13 @@ fun GeneralTabListPage(
         viewModel.onRefresh()
     }
 
+    PullToRefreshBox(
+        isRefreshing = uiState.isRefreshing,
+        onRefresh = viewModel::onRefresh,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        enabled = uiState.threads.isNotEmpty(),
+    ) {
     StateScreen(
         isEmpty = uiState.threads.isEmpty(),
         isLoading = uiState.isRefreshing,
@@ -95,4 +103,5 @@ fun GeneralTabListPage(
             }
         }
     }
+}
 }

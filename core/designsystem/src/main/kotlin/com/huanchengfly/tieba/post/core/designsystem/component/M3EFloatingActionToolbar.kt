@@ -1,10 +1,15 @@
 package com.huanchengfly.tieba.post.core.designsystem.component
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -50,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -172,13 +178,40 @@ fun M3EFloatingToolbarPrimaryFab(
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
 ) {
     val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val reduceMotion = rememberM3EReduceMotion()
+    val pressCorner by animateDpAsState(
+        targetValue = if (isPressed) 11.dp else 16.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "M3EPrimaryFabPressCorner",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && !reduceMotion) 0.94f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "M3EPrimaryFabPressScale",
+    )
+    val activeShape = if (shape is RoundedCornerShape) RoundedCornerShape(pressCorner) else shape
     if (label == null) {
         Box(
             modifier = modifier
                 .size(size)
-                .clip(shape)
-                .background(color = containerColor, shape = shape)
+                .graphicsLayer {
+                    if (!reduceMotion) {
+                        scaleX = pressScale
+                        scaleY = pressScale
+                    }
+                }
+                .clip(activeShape)
+                .background(color = containerColor, shape = activeShape)
                 .clickable(
+                    interactionSource = interactionSource,
                     role = Role.Button,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
@@ -201,7 +234,7 @@ fun M3EFloatingToolbarPrimaryFab(
                 onClick()
             },
             modifier = modifier.height(M3EMetrics.ContextualPrimaryActionSize),
-            shape = RoundedCornerShape(16.dp),
+            shape = activeShape,
             color = containerColor,
             contentColor = contentColor,
             shadowElevation = 0.dp,

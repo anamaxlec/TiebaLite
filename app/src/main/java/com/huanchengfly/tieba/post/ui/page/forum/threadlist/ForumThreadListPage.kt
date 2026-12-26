@@ -51,6 +51,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadContentType
+import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import java.util.Objects
 
@@ -167,6 +168,13 @@ fun ForumThreadList(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    PullToRefreshBox(
+        isRefreshing = uiState.isRefreshing,
+        onRefresh = viewModel::onRefresh,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        enabled = uiState.threads.isNotEmpty(),
+    ) {
     StateScreen(
         isEmpty = uiState.threads.isEmpty(),
         isLoading = uiState.isRefreshing,
@@ -213,6 +221,7 @@ fun ForumThreadList(
             }
         }
     }
+}
 }
 
 fun LazyListScope.forumThreadList(

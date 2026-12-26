@@ -82,7 +82,8 @@ annotation class WaterType {
  * @param favoriteSeeLz 从收藏进入的贴子将自动切换至只看楼主
  * @param forumSortType 吧页面默认排序方式
  * @param hideMedia 隐藏贴子列表的图片和视频
- * @param hideReply 隐藏回贴入口
+ * @param hideLike 隐藏点赞入口（防第三方风控封号，默认隐藏）
+ * @param hideReply 隐藏回贴入口（防第三方风控封号，默认隐藏）
  * @param hideReplyWarning 隐藏回贴风险提示
  * @param imageLoadType 图片加载设置
  * @param imageWatermarkType 图片上传水印设置
@@ -96,7 +97,8 @@ data class HabitSettings(
     val favoriteSeeLz: Boolean = true,
     @ForumSortType val forumSortType: Int = ForumSortType.BY_REPLY,
     val hideMedia: Boolean = false,
-    val hideReply: Boolean = false,
+    val hideLike: Boolean = true,
+    val hideReply: Boolean = true,
     val hideReplyWarning: Boolean = false,
     @ImageLoadType val imageLoadType: Int = ImageLoadType.SMART_ORIGIN,
     @WaterType val imageWatermarkType: Int = WaterType.FORUM_NAME,

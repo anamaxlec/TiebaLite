@@ -71,6 +71,7 @@ import androidx.compose.foundation.background
 import com.huanchengfly.tieba.post.core.navigation.LocalNavigator
 import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.network.model.protos.PollOption
+import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.core.ui.ProvideContentColor
 import com.huanchengfly.tieba.post.core.ui.component.OutlinedIconTextButton
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
@@ -292,8 +293,10 @@ internal fun StateScreenScope.ThreadContent(
     val hasMore = state.pageData.hasMore
     val localUid = state.user?.id
     val immersiveMode = viewModel.isImmersiveMode
-    val clickListeners = remember(viewModel, navigator, localUid, collectPid) {
-        createPostClickListeners(viewModel, navigator, localUid, collectPid)
+    val hideReply = LocalHabitSettings.current.hideReply
+    val hideLike = LocalHabitSettings.current.hideLike
+    val clickListeners = remember(viewModel, navigator, localUid, collectPid, hideReply, hideLike) {
+        createPostClickListeners(viewModel, navigator, localUid, collectPid, hideReply, hideLike)
     }
 
     val onSwipeUpRefresh: (() -> Unit)? = viewModel::requestLoadLatestPosts.takeIf {
@@ -470,6 +473,8 @@ private fun createPostClickListeners(
     navigator: Navigator,
     localUid: Long?,
     collectPid: Long,
+    hideReply: Boolean,
+    hideLike: Boolean,
 ): PostClickListeners {
     val loggedIn = localUid != null
     val onUserClickedListener: (PostData) -> Unit = {
@@ -481,9 +486,9 @@ private fun createPostClickListeners(
     return if (loggedIn) {
         PostClickListeners(
             onUserClick = onUserClickedListener,
-            onLikeClick = viewModel::onPostLikeClicked,
-            onReplyClick = viewModel::onReplyClicked.takeUnless { viewModel.hideReply },
-            onSubPostReplyClick = viewModel::onReplySubPost.takeUnless { viewModel.hideReply },
+            onLikeClick = viewModel::onPostLikeClicked.takeUnless { hideLike },
+            onReplyClick = viewModel::onReplyClicked.takeUnless { hideReply },
+            onSubPostReplyClick = viewModel::onReplySubPost.takeUnless { hideReply },
             onOpenSubPosts = viewModel::onOpenSubPost,
             onMenuCopyClick = {
                 navigator.navigate(CopyText(it))
@@ -501,7 +506,7 @@ private fun createPostClickListeners(
     } else {
         PostClickListeners(
             onUserClick = onUserClickedListener,
-            onLikeClick = viewModel::onPostLikeClicked,
+            onLikeClick = viewModel::onPostLikeClicked.takeUnless { hideLike },
             onOpenSubPosts = viewModel::onOpenSubPost,
             onMenuCopyClick = {
                 navigator.navigate(CopyText(it))

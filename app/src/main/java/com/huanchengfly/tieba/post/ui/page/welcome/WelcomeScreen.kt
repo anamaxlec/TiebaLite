@@ -96,6 +96,7 @@ import com.huanchengfly.tieba.post.ui.page.settings.darkImagePreference
 import com.huanchengfly.tieba.post.ui.page.settings.darkThemeModePreference
 import com.huanchengfly.tieba.post.ui.page.settings.forumListPreference
 import com.huanchengfly.tieba.post.ui.page.settings.forumSortPreference
+import com.huanchengfly.tieba.post.ui.page.settings.hideLikePreference
 import com.huanchengfly.tieba.post.ui.page.settings.hideReplyPreference
 import com.huanchengfly.tieba.post.ui.page.settings.imageLoadPreference
 import com.huanchengfly.tieba.post.ui.page.settings.reduceEffectPreference
@@ -463,6 +464,7 @@ private fun HabitPage(modifier: Modifier = Modifier, habitSettings: Settings<Hab
             collectSeeLzPreference()
 
             hideReplyPreference()
+            hideLikePreference()
 
             imageLoadPreference()
         }

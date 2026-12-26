@@ -2,7 +2,10 @@ package com.huanchengfly.tieba.post.core.designsystem.component
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -10,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -162,20 +167,47 @@ fun M3ECapsuleStatusChip(
     val interactionSource = remember { MutableInteractionSource() }
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        animationSpec = spring(
+            dampingRatio = 0.86f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
         label = "M3ECapsuleProgress",
+    )
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val reduceMotion = rememberM3EReduceMotion()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && !reduceMotion) 0.96f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "M3ECapsulePressScale",
+    )
+    val pressCorner by animateDpAsState(
+        targetValue = if (isPressed) 20.dp else 28.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "M3ECapsulePressCorner",
     )
 
     Row(
         modifier = modifier
-            .clip(CircleShape)
+            .graphicsLayer {
+                if (!reduceMotion) {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+            }
+            .clip(RoundedCornerShape(pressCorner))
             .background(
                 color = if (active) {
                     MaterialTheme.colorScheme.secondaryContainer
                 } else {
                     MaterialTheme.colorScheme.m3eElevatedContainer.copy(alpha = 0.7f)
                 },
-                shape = CircleShape,
+                shape = RoundedCornerShape(pressCorner),
             )
             .pointerInput(Unit) {
                 var upwardDelta = 0f
@@ -276,6 +308,24 @@ fun M3ECapsuleAction(
 ) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val reduceMotion = rememberM3EReduceMotion()
+    val actionCorner by animateDpAsState(
+        targetValue = if (isPressed) 14.dp else 19.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "M3ECapsuleActionCorner",
+    )
+    val actionScale by animateFloatAsState(
+        targetValue = if (isPressed && !reduceMotion) 0.92f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "M3ECapsuleActionScale",
+    )
     val bgColor by animateColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
@@ -306,8 +356,14 @@ fun M3ECapsuleAction(
         Box(
             modifier = modifier
                 .height(38.dp)
-                .clip(CircleShape)
-                .background(color = bgColor, shape = CircleShape)
+                .graphicsLayer {
+                    if (!reduceMotion) {
+                        scaleX = actionScale
+                        scaleY = actionScale
+                    }
+                }
+                .clip(RoundedCornerShape(actionCorner))
+                .background(color = bgColor, shape = RoundedCornerShape(actionCorner))
                 .clickable(
                     interactionSource = interactionSource,
                     indication = ripple(bounded = true),

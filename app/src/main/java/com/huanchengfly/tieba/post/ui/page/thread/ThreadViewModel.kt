@@ -96,7 +96,10 @@ class ThreadViewModel @AssistedInject constructor(
     var isImmersiveMode by mutableStateOf(false)
         private set
 
-    var hideReply by mutableStateOf(false)
+    var hideReply by mutableStateOf(true)
+        private set
+
+    var hideLike by mutableStateOf(true)
         private set
 
     var readingProgressHistory by mutableStateOf<ThreadFloorHistoryPojo?>(null)
@@ -160,7 +163,10 @@ class ThreadViewModel @AssistedInject constructor(
     init {
         requestLoad(page = 0, postId = navKey.postId, scrollToReply = navKey.scrollToReply)
         viewModelScope.launch {
-            hideReply = settingsRepository.habitSettings.snapshot().hideReply
+            settingsRepository.habitSettings.collect { habit -> hideReply = habit.hideReply }
+        }
+        viewModelScope.launch {
+            hideLike = settingsRepository.habitSettings.snapshot().hideLike
             if (navKey.postId <= 0 && !navKey.seeLz && from.isEmpty()) {
                 readingProgressHistory = historyRepo.getThreadReadingHistory(threadId)
             }
@@ -440,6 +446,7 @@ class ThreadViewModel @AssistedInject constructor(
     }
 
     fun onPostLikeClicked(post: PostData) {
+        if (hideLike) return
         if (currentState.user == null) {
             sendUiEvent(ThreadLikeUiEvent.NotLoggedIn); return
         } else if (post.like.loading) {
@@ -468,6 +475,7 @@ class ThreadViewModel @AssistedInject constructor(
     }
 
     fun onThreadLikeClicked(): Unit = launchInVM {
+        if (hideLike) return@launchInVM
         val stateSnapshot = currentState
         val oldThread = stateSnapshot.thread ?: throw NullPointerException()
         val like = oldThread.like
@@ -622,27 +630,34 @@ class ThreadViewModel @AssistedInject constructor(
         isImmersiveMode = !isImmersiveMode
     }
 
-    fun onReplyThread() = sendUiEvent(
-        event = ThreadUiEvent.ToReplyDestination(
-            Reply(forumId = forumId ?: 0, forumName = forumName ?: "", threadId = threadId)
-        )
-    )
-
-    fun onReplyPost(post: PostData) = sendUiEvent(
-        event = ThreadUiEvent.ToReplyDestination(
-            Reply(
-                forumId = forumId ?: 0,
-                forumName = forumName.orEmpty(),
-                threadId = threadId,
-                postId = post.id,
-                replyUserId = post.author.id,
-                replyUserName = post.author.nameShow.takeIf { name -> name.isNotEmpty() } ?: post.author.name,
-                replyUserPortrait = post.author.portrait
+    fun onReplyThread() {
+        if (hideReply) return
+        sendUiEvent(
+            event = ThreadUiEvent.ToReplyDestination(
+                Reply(forumId = forumId ?: 0, forumName = forumName ?: "", threadId = threadId)
             )
         )
-    )
+    }
+
+    fun onReplyPost(post: PostData): Unit {
+        if (hideReply) return
+        sendUiEvent(
+            event = ThreadUiEvent.ToReplyDestination(
+                Reply(
+                    forumId = forumId ?: 0,
+                    forumName = forumName.orEmpty(),
+                    threadId = threadId,
+                    postId = post.id,
+                    replyUserId = post.author.id,
+                    replyUserName = post.author.nameShow.takeIf { name -> name.isNotEmpty() } ?: post.author.name,
+                    replyUserPortrait = post.author.portrait
+                )
+            )
+        )
+    }
 
     fun onReplyClicked(post: PostData) {
+        if (hideReply) return
         if (post.id == firstPostId) {
             onReplyThread()
         } else {
@@ -650,21 +665,24 @@ class ThreadViewModel @AssistedInject constructor(
         }
     }
 
-    fun onReplySubPost(post: PostData, subPost: SubPostItemData) = sendUiEvent(
-        ThreadUiEvent.ToReplyDestination(
-            Reply(
-                forumId = forumId ?: 0,
-                forumName = forumName.orEmpty(),
-                threadId = threadId,
-                postId = post.id,
-                subPostId = subPost.id,
-                replyUserId = subPost.author.id,
-                replyUserName = subPost.author.nameShow.takeIf { name -> name.isNotEmpty() }
-                    ?: subPost.author.name,
-                replyUserPortrait = subPost.author.portrait,
+    fun onReplySubPost(post: PostData, subPost: SubPostItemData) {
+        if (hideReply) return
+        sendUiEvent(
+            ThreadUiEvent.ToReplyDestination(
+                Reply(
+                    forumId = forumId ?: 0,
+                    forumName = forumName.orEmpty(),
+                    threadId = threadId,
+                    postId = post.id,
+                    subPostId = subPost.id,
+                    replyUserId = subPost.author.id,
+                    replyUserName = subPost.author.nameShow.takeIf { name -> name.isNotEmpty() }
+                        ?: subPost.author.name,
+                    replyUserPortrait = subPost.author.portrait,
+                )
             )
         )
-    )
+    }
 
     fun onOpenSubPost(post: PostData, subPostId: Long) {
         val forumId = forumId ?: return
