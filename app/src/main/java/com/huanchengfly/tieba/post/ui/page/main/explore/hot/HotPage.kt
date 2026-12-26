@@ -16,6 +16,13 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material3.Icon
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedButtonGroup
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,7 +37,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,7 +51,6 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.RedA700
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.designsystem.theme.YellowA700
 import com.huanchengfly.tieba.post.core.ui.ProvideContentColor
-import com.huanchengfly.tieba.post.core.ui.component.Chip
 import com.huanchengfly.tieba.post.core.ui.component.FeedGridItemSpacing
 import com.huanchengfly.tieba.post.core.ui.component.FeedLazyVerticalStaggeredGrid
 import com.huanchengfly.tieba.post.core.ui.component.defaultGridCells
@@ -117,12 +122,17 @@ fun HotPage(
             }
             val itemModifier = Modifier.exploreFeedItemModifier(useCardLayout)
 
+            MaterialTheme(shapes = MaterialTheme.shapes.copy(
+                small = RoundedCornerShape(M3ERadius.Media),
+                extraSmall = RoundedCornerShape(M3ERadius.ExtraSmall),
+            )) {
             FeedLazyVerticalStaggeredGrid(
                 columns = defaultGridCells(),
                 state = gridState,
                 modifier = modifier.fillMaxSize().testColumn(),
                 contentPadding = contentPadding,
-                verticalItemSpacing = Dp.Hairline
+                verticalItemSpacing = if (useCardLayout) 12.dp else 10.dp,
+                horizontalArrangement = Arrangement.spacedBy(if (useCardLayout) 12.dp else 0.dp),
             ) {
                 if (topicList.isNotEmpty()) {
                     singleLineItem(key = HotType.TopicHeader, contentType = HotType.TopicHeader) {
@@ -142,7 +152,7 @@ fun HotPage(
                     singleLineItem(key = HotType.TopicList, contentType = HotType.TopicList) {
                         VerticalGrid(
                             column = 2,
-                            modifier = itemModifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                            modifier = itemModifier.padding(horizontal = 8.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             itemsIndexed(items = topicList) { index, (topicId, topicName, topicTag) ->
@@ -245,9 +255,7 @@ fun HotPage(
                     trace(MacrobenchmarkConstant.TRACE_FEED_CARD) {
                         FeedCard(
                             modifier = Modifier
-                                .onCase(useCardLayout) {
-                                    padding(bottom = FeedGridItemSpacing)
-                                }
+                                .padding(horizontal = if (useCardLayout) 0.dp else 8.dp)
                                 .onNotNull(itemPlacementSpec) {
                                     animateItem(fadeInSpec = null, placementSpec = it, fadeOutSpec = null)
                                 }
@@ -265,22 +273,18 @@ fun HotPage(
                     }
                 }
             }
+            }
         }
     }
 }
 
 @Composable
 fun TopicTag(modifier: Modifier = Modifier, isHot: Boolean) {
-    Text(
+    M3EPillTag(
         text = stringResource(id = if (isHot) R.string.topic_tag_hot else R.string.topic_tag_new),
-        fontSize = 10.sp,
-        color = Color.White,
-        modifier = modifier
-            .background(
-                color = if (isHot) RedA700 else OrangeA700,
-                shape = MaterialTheme.shapes.extraSmall
-            )
-            .padding(vertical = 2.dp, horizontal = 4.dp)
+        modifier = modifier,
+        containerColor = if (isHot) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = if (isHot) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
     )
 }
 
@@ -293,18 +297,19 @@ private fun ThreadTabs(
 ) {
     LazyRow(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = if (isWindowWidthCompact()) {
-            Arrangement.SpaceBetween
-        } else {
-            Arrangement.spacedBy(16.dp)
-        },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(items = tabs, key = { it.tabCode }) {
-            Chip(
-                // Default TAB has empty name, get name from resource
-                text = it.name.ifEmpty { stringResource(id = R.string.tab_all_hot_thread) },
-                invertColor = selected.tabCode == it.tabCode,
-                onClick = { onTabSelected(it) }
+        item {
+            M3EConnectedButtonGroup(
+                options = tabs.map { tab ->
+                    M3EConnectedOption(
+                        value = tab,
+                        label = tab.name.ifEmpty { stringResource(id = R.string.tab_all_hot_thread) },
+                    )
+                },
+                selectedValue = selected,
+                onSelect = onTabSelected,
+                fillWidth = false,
             )
         }
     }

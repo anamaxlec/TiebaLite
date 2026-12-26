@@ -13,6 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.plus
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.MacrobenchmarkConstant
@@ -115,9 +120,7 @@ fun PersonalizedPage(
     ) {
         val gridColumns = defaultGridCells()
         PullToRefreshBox(
-            modifier = Modifier.onCase(!gridColumns.isList) {
-                padding(horizontal = FeedGridItemSpacing)
-            },
+            modifier = Modifier.padding(horizontal = 8.dp),
             isRefreshing = isRefreshing,
             onRefresh = viewModel::onRefresh,
             contentPadding = contentPadding
@@ -128,11 +131,17 @@ fun PersonalizedPage(
             val itemPlacementSpec = MaterialTheme.motionScheme.slowSpatialSpec<IntOffset>()
             val itemModifier = Modifier.exploreFeedItemModifier(!gridColumns.isList)
 
+            MaterialTheme(shapes = MaterialTheme.shapes.copy(
+                small = RoundedCornerShape(M3ERadius.Media),
+                extraSmall = RoundedCornerShape(M3ERadius.ExtraSmall),
+            )) {
             FeedLazyVerticalStaggeredGrid(
                 columns = gridColumns,
                 state = gridState,
                 modifier = modifier.fillMaxSize().testColumn(),
-                contentPadding = contentPadding,
+                contentPadding = contentPadding + PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                verticalItemSpacing = if (!gridColumns.isList) 12.dp else 10.dp,
+                horizontalArrangement = Arrangement.spacedBy(if (!gridColumns.isList) 12.dp else 0.dp),
                 isLoading = { uiState.isLoadingMore },
                 onLazyLoad = viewModel::onLoadMore.takeUnless { isRefreshing },
             ) {
@@ -146,7 +155,7 @@ fun PersonalizedPage(
                             hideBlockedContent = hideBlockedContent
                         ) {
                             FeedCard(
-                                modifier = itemModifier,
+                                modifier = itemModifier.padding(horizontal = if (!gridColumns.isList) 0.dp else 8.dp),
                                 thread = thread,
                                 onClick = threadClickListeners.onClicked,
                                 onLike = viewModel::onThreadLikeClicked,
@@ -175,6 +184,7 @@ fun PersonalizedPage(
                         }
                     }
                 }
+            }
             }
 
             StrongBox {

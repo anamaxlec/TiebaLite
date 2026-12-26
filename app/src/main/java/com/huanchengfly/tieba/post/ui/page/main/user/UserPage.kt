@@ -15,23 +15,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
@@ -51,10 +51,23 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedSection
+import com.huanchengfly.tieba.post.core.designsystem.component.M3ESegmentedItem
+import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.LocalNavSuiteScaffoldState
+import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType.Companion.isFloatingNavigationBar
 import com.huanchengfly.tieba.post.core.designsystem.theme.BebasFamily
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.designsystem.util.isDarkScheme
 import com.huanchengfly.tieba.post.core.designsystem.util.isTranslucent
 import com.huanchengfly.tieba.post.core.navigation.Navigator
+import com.huanchengfly.tieba.post.core.ui.component.M3EStatItem
+import com.huanchengfly.tieba.post.core.ui.component.M3EStatPillBar
+import com.huanchengfly.tieba.post.core.ui.component.M3ESwitch
 import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
 import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil
@@ -62,7 +75,6 @@ import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.bottomNavigationPlaceholder
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.ListMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalHazeState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
@@ -81,58 +93,59 @@ private fun StatCardPlaceholder(modifier: Modifier = Modifier) {
         modifier = modifier
             .height(76.dp)
             .fillMaxWidth()
-            .placeholder()
+            .placeholder(shape = RoundedCornerShape(M3ERadius.GroupOuter)),
     )
 }
 
 /**
- * User status card
- * */
+ * User status card. Public signature kept for AppThemePage preview usage.
+ */
 @Composable
 fun StatCard(
     posts: String?,
     fans: String?,
     concerned: String?,
     modifier: Modifier = Modifier,
-    onStatClicked: (Int) -> Unit = {}
+    onStatClicked: (Int) -> Unit = {},
 ) {
-    Row(
-        modifier = modifier
-            .padding(vertical = 16.dp)
-            .height(IntrinsicSize.Min),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        StatCardItem(title = stringResource(R.string.text_stat_posts), stat = posts) {
-            onStatClicked(R.string.text_stat_posts)
-        }
-        VerticalDivider(color = MaterialTheme.colorScheme.outline)
-
-        StatCardItem(title = stringResource(R.string.text_stat_fans), stat = fans) {
-            onStatClicked(R.string.text_stat_fans)
-        }
-        VerticalDivider(color = MaterialTheme.colorScheme.outline)
-
-        StatCardItem(title = stringResource(R.string.text_stat_follow), stat = concerned) {
-            onStatClicked(R.string.text_stat_follow)
-        }
-    }
+    M3EStatPillBar(
+        stats = listOf(
+            M3EStatItem(
+                value = posts ?: "0",
+                label = stringResource(R.string.text_stat_posts),
+                onClick = { onStatClicked(R.string.text_stat_posts) },
+            ),
+            M3EStatItem(
+                value = fans ?: "0",
+                label = stringResource(R.string.text_stat_fans),
+                onClick = { onStatClicked(R.string.text_stat_fans) },
+            ),
+            M3EStatItem(
+                value = concerned ?: "0",
+                label = stringResource(R.string.text_stat_follow),
+                onClick = { onStatClicked(R.string.text_stat_follow) },
+            ),
+        ),
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.m3eGroupedItemContainer,
+    )
 }
 
 @Composable
 private fun InfoCardPlaceHolder(modifier: Modifier = Modifier) {
     Row(
         modifier = modifier,
-        verticalAlignment = Alignment.Bottom
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
                 text = "",
                 fontSize = 20.sp,
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxWidth(0.6f)
                     .placeholder(),
             )
             Text(
@@ -161,97 +174,73 @@ private fun InfoCard(
 ) {
     Row(
         modifier = modifier,
-        verticalAlignment = Alignment.Bottom
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(text = userName, style = MaterialTheme.typography.titleLarge)
-
-            Text(
-                text = userIntro ?: stringResource(id = R.string.tip_no_intro),
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
         if (avatar != null) {
-            Spacer(modifier = Modifier.width(16.dp))
             Avatar(
                 data = avatar,
-                size = Sizes.Large,
+                size = 72.dp,
                 contentDescription = stringResource(id = R.string.desc_user_avatar),
             )
+            Spacer(modifier = Modifier.width(M3ESpacing.Lg))
         }
-    }
-}
 
-@Composable
-private fun RowScope.StatCardItem(
-    title: String,
-    stat: String?,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit = {},
-) {
-    Column(
-        modifier = modifier
-            .weight(1f)
-            .padding(horizontal = 2.dp)
-            .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(text = stat ?: 0.toString(), fontSize = 20.sp, fontFamily = BebasFamily)
-
-        Spacer(modifier = Modifier.height(2.dp))
-
-        Text(
-            text = title,
-            color = LocalContentColor.current.copy(0.84f),
-            style = MaterialTheme.typography.labelMedium,
-        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(M3ESpacing.Xs),
+        ) {
+            Text(
+                text = userName,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = userIntro ?: stringResource(id = R.string.tip_no_intro),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+            )
+        }
     }
 }
 
 @Composable
 private fun LoginTipCard(modifier: Modifier = Modifier) {
-    Row(modifier = modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(
-            modifier = Modifier
-                .weight(1f)
-                .align(Alignment.Bottom),
+            modifier = Modifier.weight(1f),
             text = stringResource(id = R.string.tip_login),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold,
         )
-
         Spacer(modifier = Modifier.width(16.dp))
         Icon(
             imageVector = Icons.Rounded.AccountCircle,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier
-                .size(Sizes.Large)
-                .background(color = MaterialTheme.colorScheme.secondaryContainer, CircleShape)
-                .padding(16.dp),
+                .size(56.dp)
+                .background(color = MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                .padding(12.dp),
         )
     }
 }
 
 @Composable
 fun UserPage(viewModel: UserViewModel = hiltViewModel(), navigator: Navigator) {
-    val colorScheme = MaterialTheme.colorScheme
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val hazeState = LocalHazeState.current
-    val isWindowHeightExpanded by derivedMediaQuery { windowWidth.value >= 800 }
+    val isWindowWidthExpanded by derivedMediaQuery { windowWidth.value >= 800 }
+    val navigationSuiteType = LocalNavSuiteScaffoldState.current.layoutType
+    val isFloatingNav = navigationSuiteType.isFloatingNavigationBar
 
     MyScaffold(
         modifier = Modifier
             .onNotNull(hazeState) { hazeSource(state = it.state) },
         useMD2Layout = true,
-        bottomBar = bottomNavigationPlaceholder, // MainPage BottomNavBar placeholder
-        bottomBarAtop = false,
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
+        bottomBar = bottomNavigationPlaceholder,
+        bottomBarAtop = isFloatingNav,
     ) { contentPaddings ->
         val account = LocalAccount.current
 
@@ -261,70 +250,132 @@ fun UserPage(viewModel: UserViewModel = hiltViewModel(), navigator: Navigator) {
             onRefresh = viewModel::onRefresh,
             contentPadding = contentPaddings,
         ) {
-            Column(
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth(containerWidthFraction().value)
-                    .fillMaxHeight()
-                    .onCase(!isWindowHeightExpanded) { verticalScroll(state = rememberScrollState()) }
-                    .padding(contentPaddings)
+                    .fillMaxSize()
+                    .padding(contentPaddings),
+                contentAlignment = Alignment.TopCenter,
             ) {
-                Spacer(modifier = Modifier.height(8.dp))
-                if (account != null) {
-                    InfoCard(
-                        modifier = Modifier
-                            .clickable {
-                                navigator.navigate(Destination.UserProfile(uid = account.uid))
-                            }
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-                        userName = account.nickname ?: account.name,
-                        userIntro = account.intro?.takeUnless { it.isEmpty() },
-                        avatar = remember { StringUtil.getAvatarUrl(account.portrait) },
-                    )
-
-                    Surface(
-                        modifier = Modifier.padding(16.dp),
-                        shape = MaterialTheme.shapes.small,
-                        color = colorScheme.secondaryContainer,
-                    ) {
-                        account.run {
-                            StatCard(posts, fans, concerned) { resId ->
-                                val navKey = when (resId) {
-                                    R.string.text_stat_follow -> Destination.UserFollowList(uid)
-                                    R.string.text_stat_fans -> Destination.UserFans(uid)
-                                    R.string.text_stat_posts -> Destination.UserPosts(uid)
-                                    else -> return@StatCard
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth(containerWidthFraction().value)
+                        .fillMaxHeight()
+                        .onCase(!isWindowWidthExpanded) { verticalScroll(state = rememberScrollState()) }
+                        .padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Md),
+                    verticalArrangement = Arrangement.spacedBy(M3ESpacing.SectionGap),
+                ) {
+                    if (account != null) {
+                        // Personal header hero card with banner, overlapping avatar & stats card
+                        Surface(
+                            onClick = { navigator.navigate(Destination.UserProfile(uid = account.uid)) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(M3ERadius.GroupOuter),
+                            color = MaterialTheme.colorScheme.m3eCardContainer,
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(96.dp)
+                                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(88.dp)
+                                            .offset(x = 20.dp, y = (-20).dp)
+                                            .background(
+                                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f),
+                                                CircleShape,
+                                            ),
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomStart)
+                                            .padding(start = 36.dp)
+                                            .offset(y = 36.dp),
+                                    ) {
+                                        Avatar(
+                                            data = remember(account.portrait) { StringUtil.getAvatarUrl(account.portrait) },
+                                            size = 72.dp,
+                                            contentDescription = stringResource(id = R.string.desc_user_avatar),
+                                        )
+                                    }
                                 }
-                                navigator.navigate(navKey)
+                                Column(
+                                    modifier = Modifier.padding(
+                                        start = M3ESpacing.Lg,
+                                        end = M3ESpacing.Lg,
+                                        top = 44.dp,
+                                        bottom = M3ESpacing.Lg,
+                                    ),
+                                ) {
+                                    Text(
+                                        text = account.nickname ?: account.name,
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = account.intro?.takeUnless { it.isEmpty() }
+                                            ?: stringResource(id = R.string.tip_no_intro),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+
+                        account.run {
+                            M3EStatPillBar(
+                                stats = listOf(
+                                    M3EStatItem(posts, stringResource(R.string.text_stat_posts)) {
+                                        navigator.navigate(Destination.UserPosts(uid))
+                                    },
+                                    M3EStatItem(fans, stringResource(R.string.text_stat_fans)) {
+                                        navigator.navigate(Destination.UserFans(uid))
+                                    },
+                                    M3EStatItem(concerned, stringResource(R.string.text_stat_follow)) {
+                                        navigator.navigate(Destination.UserFollowList(uid))
+                                    },
+                                ),
+                            )
+                        }
+                    } else if (isLoading) {
+                        Surface(
+                            shape = RoundedCornerShape(M3ERadius.GroupOuter),
+                            color = MaterialTheme.colorScheme.m3eCardContainer,
+                        ) {
+                            InfoCardPlaceHolder(modifier = Modifier.padding(M3ESpacing.Lg))
+                        }
+                        StatCardPlaceholder()
+                    } else {
+                        M3EGroupedSection {
+                            Surface(
+                                shape = RoundedCornerShape(M3ERadius.GroupOuter),
+                                color = MaterialTheme.colorScheme.m3eCardContainer,
+                            ) {
+                                LoginTipCard(modifier = Modifier.padding(M3ESpacing.Lg))
                             }
                         }
                     }
-                } else if (isLoading) {
-                    InfoCardPlaceHolder(modifier = Modifier.padding(16.dp))
-                    StatCardPlaceholder(modifier = Modifier.padding(16.dp))
-                } else {
-                    LoginTipCard(modifier = Modifier.padding(16.dp))
-                }
 
-                if (isWindowHeightExpanded) {
-                    Spacer(modifier = Modifier.weight(0.7f))
-                }
-                UserMenu(
-                    onThreadStoreClicked = { navigator.navigate(Destination.ThreadStore) }.takeIf { account != null },
-                    onHistoryClicked = {
-                        navigator.navigate(Destination.History)
-                    },
-                    onThemeClicked = { navigator.navigate(Destination.AppTheme) },
-                    onServiceCenterClicked = {
-                        navigator.navigate(Destination.WebView(viewModel.getUegServiceCenterUrl()))
-                    }.takeIf { account != null },
-                    onSettingsClicked = { navigator.navigate(SettingsDestination.Settings) },
-                    onAboutClicked = { navigator.navigate(SettingsDestination.About) },
-                    onNavigateUiSettings = {
-                        navigator.navigate(SettingsDestination.UI)
-                    }
-                )
-                if (isWindowHeightExpanded) {
-                    Spacer(modifier = Modifier.weight(0.2f))
+                    UserMenu(
+                        onThreadStoreClicked = { navigator.navigate(Destination.ThreadStore) }.takeIf { account != null },
+                        onHistoryClicked = {
+                            navigator.navigate(Destination.History)
+                        },
+                        onThemeClicked = { navigator.navigate(Destination.AppTheme) },
+                        onServiceCenterClicked = {
+                            navigator.navigate(Destination.WebView(viewModel.getUegServiceCenterUrl()))
+                        }.takeIf { account != null },
+                        onSettingsClicked = { navigator.navigate(SettingsDestination.Settings) },
+                        onAboutClicked = { navigator.navigate(SettingsDestination.About) },
+                        onNavigateUiSettings = {
+                            navigator.navigate(SettingsDestination.UI)
+                        },
+                    )
+                    Spacer(modifier = Modifier.height(M3ESpacing.Lg))
                 }
             }
         }
@@ -344,83 +395,92 @@ private fun UserMenu(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val colorScheme = MaterialTheme.colorScheme
 
-    Column(
-        modifier = modifier
-    ) {
-        if (onThreadStoreClicked != null) {
-            ListMenuItem(
-                icon = ImageVector.vectorResource(id = R.drawable.ic_favorite),
-                text = stringResource(id = R.string.title_my_collect),
-                onClick = onThreadStoreClicked
-            )
+    M3EGroupedSection(modifier = modifier) {
+        val generalItems = buildList {
+            if (onThreadStoreClicked != null) add("store")
+            add("history")
+            add("theme")
+            if (onServiceCenterClicked != null) add("service")
         }
+        generalItems.forEachIndexed { index, key ->
+            val pos = M3EGroupPosition.of(index = index, count = generalItems.size)
+            when (key) {
+                "store" -> M3ESegmentedItem(
+                    position = pos,
+                    headlineContent = { Text(stringResource(id = R.string.title_my_collect)) },
+                    leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_favorite), null) },
+                    trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
+                    onClick = onThreadStoreClicked,
+                )
 
-        ListMenuItem(
-            icon = ImageVector.vectorResource(id = R.drawable.ic_outline_watch_later_24),
-            text = stringResource(id = R.string.title_history),
-            onClick = onHistoryClicked
-        )
+                "history" -> M3ESegmentedItem(
+                    position = pos,
+                    headlineContent = { Text(stringResource(id = R.string.title_history)) },
+                    leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_outline_watch_later_24), null) },
+                    trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
+                    onClick = onHistoryClicked,
+                )
 
-        ListMenuItem(
-            icon = ImageVector.vectorResource(id = R.drawable.ic_brush_24),
-            text = stringResource(id = R.string.title_theme),
-            onClick = onThemeClicked
-        ) {
-            val snackbarHostState = LocalSnackbarHostState.current
-            val colorScheme = MaterialTheme.colorScheme
-            if (colorScheme.isTranslucent) return@ListMenuItem // Translucent theme has no dark/light mode
-            val isDarkMode = colorScheme.isDarkScheme
+                "theme" -> {
+                    val snackbarHostState = LocalSnackbarHostState.current
+                    val isDarkMode = colorScheme.isDarkScheme
+                    val switchEnabled by remember {
+                        computedStateOf { snackbarHostState.currentSnackbarData == null }
+                    }
+                    M3ESegmentedItem(
+                        position = pos,
+                        headlineContent = { Text(stringResource(id = R.string.title_theme)) },
+                        supportingContent = { Text(stringResource(id = R.string.my_info_night), fontSize = 12.sp) },
+                        leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_brush_24), null) },
+                        trailingContent = {
+                            M3ESwitch(
+                                checked = isDarkMode,
+                                enabled = switchEnabled && !colorScheme.isTranslucent,
+                                onCheckedChange = { checked ->
+                                    ThemeUtil.overrideDarkMode(darkMode = checked)
+                                    coroutineScope.launch {
+                                        val result = snackbarHostState.showSnackbar(
+                                            message = context.getString(R.string.message_find_tip),
+                                            actionLabel = context.getString(R.string.title_settings_night_mode),
+                                            duration = SnackbarDuration.Short,
+                                        )
+                                        if (result == SnackbarResult.ActionPerformed) {
+                                            onNavigateUiSettings()
+                                        }
+                                    }
+                                },
+                            )
+                        },
+                        onClick = onThemeClicked,
+                    )
+                }
 
-            val switchEnabled by remember {
-                computedStateOf { snackbarHostState.currentSnackbarData == null }
+                "service" -> M3ESegmentedItem(
+                    position = pos,
+                    headlineContent = { Text(stringResource(id = R.string.my_info_service_center)) },
+                    leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_help_outline_black_24), null) },
+                    trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
+                    onClick = onServiceCenterClicked,
+                )
             }
-
-            Text(text = stringResource(id = R.string.my_info_night), fontSize = 12.sp)
-
-            Switch(
-                checked = isDarkMode,
-                onCheckedChange = { checked ->
-                    // Override night mode temporary
-                    ThemeUtil.overrideDarkMode(darkMode = checked)
-                    // Show night mode settings tip
-                    coroutineScope.launch {
-                        val result = snackbarHostState.showSnackbar(
-                            message = context.getString(R.string.message_find_tip),
-                            actionLabel = context.getString(R.string.title_settings_night_mode),
-                            duration = SnackbarDuration.Short
-                        )
-                        if (result == SnackbarResult.ActionPerformed) {
-                            onNavigateUiSettings()
-                        }
-                    }
-                },
-                thumbContent = {
-                    if (isDarkMode) {
-                        Icon(Icons.Filled.DarkMode, contentDescription = null)
-                    }
-                },
-                enabled = switchEnabled
-            )
         }
+    }
 
-        if (onServiceCenterClicked != null) {
-            ListMenuItem(
-                icon = ImageVector.vectorResource(id = R.drawable.ic_help_outline_black_24),
-                text = stringResource(id = R.string.my_info_service_center),
-                onClick = onServiceCenterClicked,
-            )
-        }
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp))
-        ListMenuItem(
-            icon = ImageVector.vectorResource(id = R.drawable.ic_settings_24),
-            text = stringResource(id = R.string.title_settings),
+    M3EGroupedSection(modifier = modifier.padding(top = M3ESpacing.Sm)) {
+        M3ESegmentedItem(
+            position = M3EGroupPosition.Top,
+            headlineContent = { Text(stringResource(id = R.string.title_settings)) },
+            leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_settings_24), null) },
+            trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
             onClick = onSettingsClicked,
         )
-        ListMenuItem(
-            icon = ImageVector.vectorResource(id = R.drawable.ic_info_black_24),
-            text = stringResource(id = R.string.my_info_about),
+        M3ESegmentedItem(
+            position = M3EGroupPosition.Bottom,
+            headlineContent = { Text(stringResource(id = R.string.my_info_about)) },
+            leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_info_black_24), null) },
+            trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
             onClick = onAboutClicked,
         )
     }

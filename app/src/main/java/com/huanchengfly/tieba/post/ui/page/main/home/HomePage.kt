@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -30,10 +30,11 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,7 +64,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.LazyPagingItems
@@ -78,16 +78,24 @@ import com.google.accompanist.placeholder.PlaceholderDefaults
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.isOverlapping
 import com.huanchengfly.tieba.post.core.database.model.History
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedCard
+import com.huanchengfly.tieba.post.core.designsystem.component.M3ESegmentedItem
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.LocalNavSuiteScaffoldState
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType.Companion.isFloatingNavigationBar
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType.Companion.isNavigationBar
-import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
 import com.huanchengfly.tieba.post.core.designsystem.theme.DefaultDarkColors
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eElevatedContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
 import com.huanchengfly.tieba.post.core.ui.animation.localSharedBounds
 import com.huanchengfly.tieba.post.core.ui.component.ActionItem
-import com.huanchengfly.tieba.post.core.ui.component.Chip
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
+import com.huanchengfly.tieba.post.core.ui.component.M3ESearchPill
 import com.huanchengfly.tieba.post.core.ui.component.PositiveButton
 import com.huanchengfly.tieba.post.core.ui.context.LocalUISettings
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowHeightCompact
@@ -133,77 +141,87 @@ private fun DummySearchBoxPreview() {
         }
 
         TiebaLiteTheme(colorSchemeExt = DefaultDarkColors) {
-            DummySearchBox(onClick =  {})
+            DummySearchBox(onClick = {})
         }
     }
 }
 
 @Composable
 private fun DummySearchBox(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(
+    M3ESearchPill(
+        placeholder = stringResource(id = R.string.hint_search),
         onClick = onClick,
-        modifier = Modifier
-            .widthIn(max = 480.dp)
-            .fillMaxWidth()
-            .then(modifier),
-        shape = MaterialTheme.shapes.small,
-        tonalElevation = 6.dp
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = null,
-                modifier = Modifier.size(Sizes.Tiny),
-            )
-            Spacer(modifier = Modifier.width(16.dp))
-            Text(text = stringResource(id = R.string.hint_search), style = MaterialTheme.typography.bodyMedium)
-        }
-    }
+        modifier = modifier,
+    )
 }
 
 @Composable
-private fun Header(text: String, modifier: Modifier = Modifier, invert: Boolean = false) {
-    Box(modifier = modifier) {
-        Chip(text = text, modifier = Modifier.padding(start = 16.dp), invertColor = invert)
+private fun Header(
+    text: String,
+    modifier: Modifier = Modifier,
+    trailingContent: (@Composable RowScope.() -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = M3ESpacing.Xs, vertical = M3ESpacing.Sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        if (trailingContent != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Xs),
+                content = trailingContent,
+            )
+        }
     }
 }
 
 @Composable
 private fun ForumItemPlaceholder(showAvatar: Boolean) {
-    Row(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
+        shape = RoundedCornerShape(M3ERadius.GroupOuter),
+        color = MaterialTheme.colorScheme.m3eCardContainer,
     ) {
-        val placeholderColor = PlaceholderDefaults.color()
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val placeholderColor = PlaceholderDefaults.color()
 
-        if (showAvatar) {
+            if (showAvatar) {
+                Box(
+                    modifier = Modifier
+                        .size(FORUM_AVATAR_SIZE)
+                        .placeholder(color = placeholderColor, shape = CircleShape),
+                )
+                Spacer(modifier = Modifier.width(14.dp))
+            }
+
+            Text(
+                text = "",
+                modifier = Modifier
+                    .weight(1.0f)
+                    .placeholder(color = placeholderColor),
+            )
+
+            Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier
-                    .size(FORUM_AVATAR_SIZE)
+                    .width(48.dp)
+                    .height(22.dp)
                     .placeholder(color = placeholderColor, shape = CircleShape),
             )
-            Spacer(modifier = Modifier.width(14.dp))
-        }
-
-        Text(
-            text = "",
-            modifier = Modifier
-                .weight(1.0f)
-                .placeholder(color = placeholderColor),
-            fontSize = 15.sp,
-        )
-
-        Spacer(modifier = Modifier.width(8.dp))
-        Box(
-            modifier = Modifier
-                .width(54.dp)
-                .padding(vertical = 4.dp)
-                .placeholder(color = placeholderColor)
-        ) {
-            Text(text = "0", fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -215,66 +233,82 @@ fun HistoryItem(
     avatar: @Composable RowScope.() -> Unit,
     color: Color,
     contentColor: Color,
-    onClick: () -> Unit = {}
+    onClick: () -> Unit = {},
 ) {
-    Row(
-        modifier = modifier
-            .height(IntrinsicSize.Min)
-            .clip(shape = CircleShape)
-            .background(color = color)
-            .clickable(onClick = onClick)
-            .padding(start = 4.dp, top = 4.dp, end = 8.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(IntrinsicSize.Min),
+        shape = CircleShape,
+        color = color,
+        contentColor = contentColor,
     ) {
-        avatar()
-        Text(text = title, color = contentColor, style = MaterialTheme.typography.labelMedium)
+        Row(
+            modifier = Modifier.padding(start = 6.dp, top = 4.dp, end = 14.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+        ) {
+            avatar()
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
 @Composable
-private fun HistoryRow(modifier: Modifier = Modifier, history: List<History>, onClick: (History) -> Unit) {
+private fun HistoryCard(
+    modifier: Modifier = Modifier,
+    history: List<History>,
+    onClick: (History) -> Unit,
+) {
     var expandHistoryForum by rememberSaveable { mutableStateOf(true) }
-
     val degrees by animateFloatAsState(
-        targetValue = if (expandHistoryForum) 90f else 0f,
-        label = "ExpandRotateAnim"
+        targetValue = if (expandHistoryForum) 180f else 0f,
+        label = "ExpandRotateAnim",
     )
-    val colorScheme = MaterialTheme.colorScheme
 
-    Column(modifier = modifier) {
+    M3EGroupedCard(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.m3eCardContainer,
+        contentPadding = PaddingValues(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Sm),
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
+                .clip(CircleShape)
                 .clickableNoIndication { expandHistoryForum = !expandHistoryForum }
-                .padding(vertical = 8.dp)
-                .padding(end = 16.dp)
+                .padding(vertical = M3ESpacing.Xs),
         ) {
-            Header(text = stringResource(id = R.string.title_history_forum))
-
+            Text(
+                text = stringResource(id = R.string.title_history_forum),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
             Spacer(modifier = Modifier.weight(1f))
-
             Icon(
-                imageVector = TbIcons.KeyboardArrowRight,
+                imageVector = Icons.Rounded.KeyboardArrowDown,
                 contentDescription = stringResource(id = R.string.desc_show),
-                modifier = Modifier.graphicsLayer {
-                    rotationZ = degrees
-                }
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.graphicsLayer { rotationZ = degrees },
             )
         }
 
         AnimatedVisibility(visible = expandHistoryForum) {
             LazyRow(
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                contentPadding = PaddingValues(vertical = M3ESpacing.Xs),
+                horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
             ) {
                 items(items = history, key = { it.id }) {
                     HistoryItem(
                         title = it.name,
                         avatar = { Avatar(data = it.avatar, size = Sizes.Tiny) },
-                        color = colorScheme.surfaceContainer,
-                        contentColor = colorScheme.onSurface,
-                        onClick = { onClick(it) }
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        onClick = { onClick(it) },
                     )
                 }
             }
@@ -284,65 +318,56 @@ private fun HistoryRow(modifier: Modifier = Modifier, history: List<History>, on
 
 @NonRestartableComposable
 @Composable
-private fun ForumItemContent(forum: LikedForum, showAvatar: Boolean) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (showAvatar) {
-            Avatar(
-                data = forum.avatar,
-                modifier = Modifier
-                    .padding(end = 14.dp)
-                    .size(FORUM_AVATAR_SIZE)
-                    .localSharedBounds(key = ForumAvatarSharedBoundsKey(forum.name, null)),
-            )
-        }
-
-        Box(modifier = Modifier.weight(1.0f)) {  // Boxing for transition animation
-            Text(
-                text = forum.name,
-                modifier = Modifier.onCase(showAvatar) { // Enable transition on List Mode (showAvatar)
-                    localSharedBounds(key = ForumTitleSharedBoundsKey(forum.name, null))
-                },
-                overflow = TextOverflow.MiddleEllipsis,
-                maxLines = 1,
-                style = MaterialTheme.typography.titleSmall
-            )
-        }
-
-        Surface(
-            modifier = Modifier.width(54.dp),
-            shape = MaterialTheme.shapes.extraSmall,
-            color = MaterialTheme.colorScheme.secondary,
-        ) {
-            Row(
-                modifier = Modifier.padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(text = forum.level, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-
-                if (forum.signed) {
-                    Spacer(modifier = Modifier.width(4.dp))
-
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = stringResource(id = R.string.tip_signed),
-                        modifier = Modifier.size(12.dp),
-                    )
-                }
+private fun ForumItemContent(
+    forum: LikedForum,
+    showAvatar: Boolean,
+    position: M3EGroupPosition = M3EGroupPosition.Single,
+) {
+    val levelColor = Color(com.huanchengfly.tieba.post.utils.ColorUtils.getIconColorByLevel(forum.level.filter { it.isDigit() }.toIntOrNull() ?: 1))
+    M3ESegmentedItem(
+        position = position,
+        containerColor = MaterialTheme.colorScheme.m3eCardContainer,
+        contentPadding = PaddingValues(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Md),
+        leadingContent = if (showAvatar) {
+            {
+                Avatar(
+                    data = forum.avatar,
+                    size = FORUM_AVATAR_SIZE,
+                    modifier = Modifier.localSharedBounds(key = ForumAvatarSharedBoundsKey(forum.name, null)),
+                )
             }
-        }
-    }
+        } else {
+            null
+        },
+        headlineContent = {
+            Box {
+                Text(
+                    text = forum.name,
+                    modifier = Modifier.onCase(showAvatar) {
+                        localSharedBounds(key = ForumTitleSharedBoundsKey(forum.name, null))
+                    },
+                    overflow = TextOverflow.MiddleEllipsis,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+        },
+        trailingContent = {
+            M3EPillTag(
+                text = forum.level,
+                leadingIcon = if (forum.signed) Icons.Rounded.Check else null,
+                containerColor = if (forum.signed) levelColor.copy(alpha = 0.18f) else MaterialTheme.colorScheme.m3eElevatedContainer,
+                contentColor = if (forum.signed) levelColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+    )
 }
 
 private fun LazyGridScope.forumItems(
     forums: LazyPagingItems<LikedForum>,
     isTopPinnedForum: Boolean,
     showAvatar: Boolean,
+    listSingle: Boolean,
     onClick: (forum: LikedForum) -> Unit,
     onUnfollow: (forum: LikedForum) -> Unit,
     onPinnedForumChanged: (forum: LikedForum, isTop: Boolean) -> Unit,
@@ -351,9 +376,20 @@ private fun LazyGridScope.forumItems(
         if (showAvatar) ForumType.ListItem else ForumType.GridItem
     }
 
-    items(count = forums.itemCount, key = forums.itemKey { it.id }, contentType = contentType) {
+    items(count = forums.itemCount, key = forums.itemKey { it.id }, contentType = contentType) { index ->
         val context = LocalContext.current
-        val forum = forums[it]
+        val forum = forums[index]
+        val position = if (listSingle) {
+            M3EGroupPosition.of(index = index, count = forums.itemCount)
+        } else {
+            M3EGroupPosition.Single
+        }
+        val spacingModifier = if (listSingle) {
+            Modifier.padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.GroupItemGap / 2)
+        } else {
+            Modifier.padding(horizontal = M3ESpacing.Sm, vertical = M3ESpacing.Sm)
+        }
+
         if (forum != null) {
             LongClickMenu(
                 menuContent = {
@@ -367,13 +403,18 @@ private fun LazyGridScope.forumItems(
                         onUnfollow(forum)
                     }
                 },
-                modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
-                onClick = { onClick(forum) }
+                modifier = Modifier
+                    .animateItem(fadeInSpec = null, fadeOutSpec = null)
+                    .then(spacingModifier),
+                shape = RoundedCornerShape(M3ERadius.GroupOuter),
+                onClick = { onClick(forum) },
             ) {
-                ForumItemContent(forum, showAvatar)
+                ForumItemContent(forum = forum, showAvatar = showAvatar, position = position)
             }
         } else {
-            ForumItemPlaceholder(showAvatar)
+            Box(modifier = spacingModifier) {
+                ForumItemPlaceholder(showAvatar)
+            }
         }
     }
 }
@@ -383,10 +424,10 @@ private val DefaultGridSpan: LazyGridItemSpanScope.() -> GridItemSpan = {
 }
 
 private sealed interface ForumType {
-    object Header: ForumType
-    object History: ForumType
-    object ListItem: ForumType
-    object GridItem: ForumType
+    object Header : ForumType
+    object History : ForumType
+    object ListItem : ForumType
+    object GridItem : ForumType
 }
 
 @Composable
@@ -417,7 +458,7 @@ fun AnimatedContentScope.HomePage(
                 viewModel.onDislikeForum(forum = it)
             },
             onDismiss = { unfollowForum = null },
-            title = { Text(text = stringResource(R.string.button_unfollow)) }
+            title = { Text(text = stringResource(R.string.button_unfollow)) },
         ) {
             Text(text = stringResource(R.string.title_dialog_unfollow_forum, it.name))
         }
@@ -425,46 +466,41 @@ fun AnimatedContentScope.HomePage(
 
     MyScaffold(
         useMD2Layout = hazeState == null,
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
         topBar = {
             TopAppBarPaged(
                 modifier = Modifier
                     .topAppBarBlurEffect(
                         hazeState = hazeState,
-                        blurEnabled = { gridState.canScrollBackward || scrollBehavior?.isOverlapping == true }
+                        blurEnabled = { gridState.canScrollBackward || scrollBehavior?.isOverlapping == true },
                     ),
                 title = {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (!isNavigationBar) {
-                            Text(text = stringResource(R.string.title_main))
+                            Text(
+                                text = stringResource(R.string.title_main),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
                         }
                         DummySearchBox(
                             modifier = Modifier
-                                .padding(end = 16.dp)
+                                .weight(1f)
                                 .localSharedBounds(SearchToolbarSharedBoundsKey, zIndexInOverlay = 2.0f),
-                            onClick = onSearchClicked
+                            onClick = onSearchClicked,
                         )
                     }
                 },
                 actions = {
-                    if (loggedIn) {
-                        val isSinging by viewModel.isOkSignWorkerRunning.collectAsStateWithLifecycle(true)
-                        ActionItem(
-                            icon = ImageVector.vectorResource(id = R.drawable.ic_oksign),
-                            contentDescription = R.string.title_oksign,
-                            enabled = !isSinging
-                        ) {
-                            TiebaUtil.startSign(context)
-                        }
-
-                        ActionItem(
-                            icon = Icons.Outlined.ViewAgenda,
-                            contentDescription = R.string.title_switch_list_single,
-                            onClick = viewModel::onListModeChanged
-                        )
-                    }
+                    ActionItem(
+                        icon = Icons.Outlined.ViewAgenda,
+                        contentDescription = R.string.title_switch_list_single,
+                        onClick = viewModel::onListModeChanged,
+                    )
                 },
                 scrollBehavior = scrollBehavior,
                 canScrollBackward = {
@@ -476,7 +512,7 @@ fun AnimatedContentScope.HomePage(
                 }
             }
         },
-        bottomBar = bottomNavigationPlaceholder, // MainPage BottomNavBar placeholder
+        bottomBar = bottomNavigationPlaceholder,
         bottomBarAtop = isFloatingNavigationBar,
     ) { contentPaddings ->
         val coroutineScope = rememberCoroutineScope()
@@ -504,77 +540,124 @@ fun AnimatedContentScope.HomePage(
             scrollableState = { gridState },
         )
 
-        PullToRefreshBox(
-            isRefreshing = historyForums != null && uiState.isLoading,
-            onRefresh = viewModel::onRefresh,
-            enabled = loggedIn,
-            contentPadding = contentPaddings
-        ) {
-            StateScreen(
-                modifier = Modifier
-                    .onNotNull(hazeState?.state) { hazeSource(state = it) },
-                isEmpty = isEmpty,
-                isError = uiState.error != null,
-                isLoading = historyForums == null || uiState.isLoading,
-                onReload = viewModel::onRefresh.takeIf { loggedIn },
-                emptyScreen = {
-                    if (loggedIn) {
-                        EmptyScreen(onExploreClicked = onExploreClicked)
-                    } else {
-                        GuestScreen(onExploreClicked = onExploreClicked, onLoginClicked = onLoginClicked)
-                    }
-                },
-                loadingScreen = {
-                    HomePageSkeletonScreen(listSingle = listSingle, gridCells = gridCells)
-                },
-                errorScreen = { ErrorScreen(error = uiState.error) },
-                screenPadding = contentPaddings
+        Box(modifier = Modifier.fillMaxSize()) {
+            PullToRefreshBox(
+                isRefreshing = historyForums != null && uiState.isLoading,
+                onRefresh = viewModel::onRefresh,
+                enabled = loggedIn,
+                contentPadding = contentPaddings,
             ) {
-                MyLazyVerticalGrid(
-                    columns = gridCells,
+                StateScreen(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .onNotNull(scrollBehavior) { nestedScroll(it.nestedScrollConnection) },
-                    state = gridState,
-                    contentPadding = contentPaddings,
-                ) {
-                    historyForums?.takeUnless { it.isEmpty() }?.let {
-                        item(key = ForumType.History.hashCode(), DefaultGridSpan, { ForumType.History }) {
-                            HistoryRow(history = it, onClick = onHistoryClicked)
+                        .onNotNull(hazeState?.state) { hazeSource(state = it) },
+                    isEmpty = isEmpty,
+                    isError = uiState.error != null,
+                    isLoading = historyForums == null || uiState.isLoading,
+                    onReload = viewModel::onRefresh.takeIf { loggedIn },
+                    emptyScreen = {
+                        if (loggedIn) {
+                            EmptyScreen(onExploreClicked = onExploreClicked)
+                        } else {
+                            GuestScreen(onExploreClicked = onExploreClicked, onLoginClicked = onLoginClicked)
                         }
-                    }
+                    },
+                    loadingScreen = {
+                        HomePageSkeletonScreen(listSingle = listSingle, gridCells = gridCells)
+                    },
+                    errorScreen = { ErrorScreen(error = uiState.error) },
+                    screenPadding = contentPaddings,
+                ) {
+                    MyLazyVerticalGrid(
+                        columns = gridCells,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .onNotNull(scrollBehavior) { nestedScroll(it.nestedScrollConnection) },
+                        state = gridState,
+                        contentPadding = if (loggedIn) {
+                            contentPaddings + PaddingValues(bottom = 52.dp)
+                        } else {
+                            contentPaddings
+                        },
+                    ) {
+                        historyForums?.takeUnless { it.isEmpty() }?.let { history ->
+                            item(key = ForumType.History.hashCode(), DefaultGridSpan, { ForumType.History }) {
+                                HistoryCard(
+                                    history = history,
+                                    onClick = onHistoryClicked,
+                                    modifier = Modifier.padding(bottom = M3ESpacing.Sm),
+                                )
+                            }
+                        }
 
-                    if (isPinnedNotEmpty) {
-                        item(key = R.string.title_top_forum, DefaultGridSpan, { ForumType.Header }) {
-                            Header(
-                                text = stringResource(id = R.string.title_top_forum),
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                invert = true
+                        if (isPinnedNotEmpty) {
+                            item(key = R.string.title_top_forum, DefaultGridSpan, { ForumType.Header }) {
+                                Header(
+                                    text = stringResource(id = R.string.title_top_forum),
+                                    modifier = Modifier.padding(top = M3ESpacing.Xs),
+                                )
+                            }
+                            forumItems(
+                                forums = pinnedForums,
+                                isTopPinnedForum = true,
+                                showAvatar = listSingle,
+                                listSingle = listSingle,
+                                onClick = onForumClicked,
+                                onUnfollow = onUnfollow,
+                                onPinnedForumChanged = viewModel::onPinnedForumChanged,
                             )
                         }
+
+                        if (!historyForums.isNullOrEmpty() || isPinnedNotEmpty) {
+                            item(key = R.string.forum_list_title, DefaultGridSpan, { ForumType.Header }) {
+                                Header(
+                                    text = stringResource(id = R.string.forum_list_title),
+                                    modifier = Modifier.padding(top = M3ESpacing.Sm),
+                                )
+                            }
+                        }
                         forumItems(
-                            forums = pinnedForums,
-                            isTopPinnedForum = true,
+                            forums = forums,
+                            isTopPinnedForum = false,
                             showAvatar = listSingle,
+                            listSingle = listSingle,
                             onClick = onForumClicked,
                             onUnfollow = onUnfollow,
                             onPinnedForumChanged = viewModel::onPinnedForumChanged,
                         )
                     }
+                }
+            }
 
-                    if (!historyForums.isNullOrEmpty() || isPinnedNotEmpty) {
-                        item(key = R.string.forum_list_title, DefaultGridSpan, { ForumType.Header }) {
-                            Header(text = stringResource(id = R.string.forum_list_title))
-                        }
+            if (loggedIn) {
+                val isSinging by viewModel.isOkSignWorkerRunning.collectAsStateWithLifecycle(true)
+                Surface(
+                    onClick = { if (!isSinging) TiebaUtil.startSign(context) },
+                    enabled = !isSinging,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(contentPaddings)
+                        .padding(end = M3ESpacing.ScreenHorizontal, bottom = M3ESpacing.Lg),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+                    ) {
+                        Icon(
+                            imageVector = ImageVector.vectorResource(id = R.drawable.ic_oksign),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = stringResource(id = R.string.title_oksign),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
-                    forumItems(
-                        forums = forums,
-                        isTopPinnedForum = false,
-                        showAvatar = listSingle,
-                        onClick = onForumClicked,
-                        onUnfollow = onUnfollow,
-                        onPinnedForumChanged = viewModel::onPinnedForumChanged,
-                    )
                 }
             }
         }
@@ -598,12 +681,12 @@ private fun ExploreButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
 private fun HomePageSkeletonScreen(
     modifier: Modifier = Modifier,
     listSingle: Boolean,
-    gridCells: GridCells
+    gridCells: GridCells,
 ) {
     MyLazyVerticalGrid(
         columns = gridCells,
-        modifier = modifier,
-        userScrollEnabled = false
+        modifier = modifier.padding(horizontal = M3ESpacing.Sm),
+        userScrollEnabled = false,
     ) {
         items(24, key = { it }) {
             ForumItemPlaceholder(listSingle)
@@ -615,7 +698,7 @@ private fun HomePageSkeletonScreen(
 private fun GuestScreen(
     modifier: Modifier = Modifier,
     onExploreClicked: () -> Unit,
-    onLoginClicked: () -> Unit
+    onLoginClicked: () -> Unit,
 ) {
     TipScreen(
         title = {
@@ -630,7 +713,7 @@ private fun GuestScreen(
                 iterations = LottieConstants.IterateForever,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(2f)
+                    .aspectRatio(2f),
             )
         },
         message = {
@@ -642,7 +725,7 @@ private fun GuestScreen(
 
                 ExploreButton(modifier = Modifier.fillMaxWidth(), onClick = onExploreClicked)
             }
-        }
+        },
     )
 }
 
@@ -661,7 +744,7 @@ private fun EmptyScreen(modifier: Modifier = Modifier, onExploreClicked: () -> U
                 iterations = LottieConstants.IterateForever,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(2f)
+                    .aspectRatio(2f),
             )
         },
         actions = {
@@ -685,9 +768,13 @@ private fun ForumItemContentPreview() = TiebaLiteTheme {
         LikedForum(id = i.toLong(), name = "Forum $i", level = "Lv.${Random.nextInt(1, 99)}")
     }
     Surface {
-        Column {
-            forums.forEach {
-                ForumItemContent(it, showAvatar = false)
+        Column(verticalArrangement = Arrangement.spacedBy(M3ESpacing.GroupItemGap)) {
+            forums.forEachIndexed { index, forum ->
+                ForumItemContent(
+                    forum = forum,
+                    showAvatar = false,
+                    position = M3EGroupPosition.of(index, forums.size),
+                )
             }
         }
     }
