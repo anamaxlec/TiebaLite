@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.plus
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,9 +48,14 @@ import com.huanchengfly.tieba.post.core.network.model.protos.topicList.NewTopicL
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.explore.hot.TopicTag
 import com.huanchengfly.tieba.post.ui.utils.rememberScrollOrientationConnection
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlurScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.CenterAlignedTopAppBar
+import com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eElevatedContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultBackToTopFAB
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
@@ -62,22 +69,19 @@ import kotlinx.coroutines.launch
 @Composable
 private fun TopicImage(
     index: Int,
-    imageUri: String
+    imageUri: String,
 ) {
     val boxModifier = if (index < 3) {
         Modifier
             .fillMaxWidth()
             .aspectRatio(2.39f)
-            .clip(MaterialTheme.shapes.medium)
+            .clip(RoundedCornerShape(M3ERadius.Media))
     } else {
         Modifier
             .size(Sizes.Medium)
-            .aspectRatio(1f)
-            .clip(MaterialTheme.shapes.extraSmall)
+            .clip(RoundedCornerShape(M3ERadius.Small))
     }
-    Box(
-        modifier = boxModifier
-    ) {
+    Box(modifier = boxModifier) {
         NetworkImage(
             modifier = Modifier.fillMaxSize(),
             imageUrl = imageUri,
@@ -87,18 +91,20 @@ private fun TopicImage(
             text = "${index + 1}",
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
-            color = Grey300,
+            color = MaterialTheme.colorScheme.onPrimary,
             fontFamily = BebasFamily,
             modifier = Modifier
+                .align(Alignment.TopStart)
                 .background(
-                    when (index) {
+                    color = when (index) {
                         0 -> RedA700
                         1 -> OrangeA700
                         2 -> YellowA700
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                        else -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
+                    },
+                    shape = RoundedCornerShape(topStart = M3ERadius.Small, bottomEnd = M3ERadius.ExtraSmall),
                 )
-                .padding(4.dp)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
         )
     }
 }
@@ -116,7 +122,8 @@ private fun TopicBody(
             Text(
                 text = item.topic_name,
                 modifier = Modifier.weight(1.0f),
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
             )
             when (item.topic_tag) {
                 2 -> TopicTag(isHot = true)
@@ -130,10 +137,11 @@ private fun TopicBody(
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyMedium
         )
-        Text(
+        M3EPillTag(
             text = stringResource(id = R.string.hot_num, item.discuss_num.getShortNumString()),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            containerColor = MaterialTheme.colorScheme.m3eElevatedContainer,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
         )
     }
 }
@@ -158,16 +166,19 @@ private fun HotTopicList(
         val scrollOrientationConnection = rememberScrollOrientationConnection()
 
         BlurScaffold(
+            backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
             topHazeBlock = {
                 blurEnabled = scrollBehavior.isOverlapping
             },
             topBar = {
-                CenterAlignedTopAppBar(
-                    titleRes = R.string.title_hot_message_list,
-                    navigationIcon = {
-                        BackNavigationIcon(onBackPressed = navigateUp)
-                    },
-                    scrollBehavior = scrollBehavior
+                M3ETopAppBar(
+                    title = stringResource(id = R.string.title_hot_message_list),
+                    onBack = navigateUp,
+                    scrollBehavior = scrollBehavior,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.m3ePageCanvas,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
                 )
             },
             floatingActionButton = {
@@ -184,9 +195,7 @@ private fun HotTopicList(
         ) { contentPaddings ->
             Container {
                 PullToRefreshBox(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
+                    modifier = Modifier.fillMaxSize(),
                     isRefreshing = uiState.isRefreshing,
                     onRefresh = onRefresh,
                     contentPadding = contentPaddings,
@@ -195,8 +204,11 @@ private fun HotTopicList(
                         modifier = Modifier
                             .nestedScroll(connection = scrollOrientationConnection)
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = contentPaddings,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = contentPaddings + PaddingValues(
+                            horizontal = 16.dp,
+                            vertical = 12.dp,
+                        ),
                     ) {
                         item {
                             Spacer(modifier = Modifier.height(8.dp))
@@ -208,26 +220,31 @@ private fun HotTopicList(
                         ) { index, item ->
                             val topicClickedListener: () -> Unit = { onTopicClicked(item) }
 
-                            if (index < 3) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable(onClick = topicClickedListener),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    TopicImage(index = index, imageUri = item.topic_image)
-                                    TopicBody(index = index, item = item)
-                                }
-                            } else {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable(onClick = topicClickedListener),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    TopicImage(index = index, imageUri = item.topic_image)
-                                    TopicBody(index = index, item = item)
+                            androidx.compose.material3.Surface(
+                                onClick = topicClickedListener,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(M3ERadius.Card),
+                                color = MaterialTheme.colorScheme.m3eCardContainer,
+                            ) {
+                                if (index < 3) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        TopicImage(index = index, imageUri = item.topic_image)
+                                        TopicBody(index = index, item = item)
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        TopicImage(index = index, imageUri = item.topic_image)
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            TopicBody(index = index, item = item)
+                                        }
+                                    }
                                 }
                             }
                         }

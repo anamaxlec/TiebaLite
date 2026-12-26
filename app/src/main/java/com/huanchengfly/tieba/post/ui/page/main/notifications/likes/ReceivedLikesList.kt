@@ -14,9 +14,14 @@ import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.plus
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eElevatedContainer
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,7 +43,6 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.LoadStatus
 import com.huanchengfly.tieba.post.arch.PagerState
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
-import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.ui.models.message.Like
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
@@ -48,7 +52,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
-import com.huanchengfly.tieba.post.ui.widgets.compose.cardBottomDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.defaultBottomIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
@@ -110,7 +113,8 @@ private fun ReceivedLikesList(
             ) {
                 SwipeUpLazyLoadColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = contentPadding + PaddingValues(vertical = 4.dp),
+                    contentPadding = contentPadding + PaddingValues(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Sm),
+                    verticalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
                     state = listState,
                     isLoading = refreshing,
                     onLazyLoad = onLoadMore.takeIf { list.hasMore && list.append == LoadStatus.Idle },
@@ -118,11 +122,7 @@ private fun ReceivedLikesList(
                 ) {
                     itemsIndexed(items = list.items, key = { _, group -> group.key }) { index, group ->
                         LikeRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onCase(index < list.items.lastIndex) {
-                                    cardBottomDivider(color = DividerDefaults.color)
-                                },
+                            modifier = Modifier.fillMaxWidth(),
                             group = group,
                             onOpen = onOpen,
                             onOpenUser = onOpenUser
@@ -146,11 +146,17 @@ private fun LikeRow(
     val colors = MaterialTheme.colorScheme
     val time = remember { DateTimeUtils.getRelativeTimeString(context, like.time) }
 
+    val isFresh = indexIsRecent(group)
+    androidx.compose.material3.Surface(
+        onClick = { onOpen(like) },
+        enabled = !like.deleted,
+        shape = RoundedCornerShape(M3ERadius.Card),
+        color = if (isFresh) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.m3eCardContainer,
+        modifier = modifier.alpha(if (like.deleted) 0.55f else 1f),
+    ) {
     Column(
-        modifier = modifier
-            .then(if (like.deleted) Modifier.alpha(0.55f) else Modifier.clickable { onOpen(like) })
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Md),
+        verticalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
     ) {
         UserHeader(
             avatar = {
@@ -184,14 +190,21 @@ private fun LikeRow(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.secondaryContainer, MaterialTheme.shapes.medium)
+                .background(colors.m3eElevatedContainer.copy(alpha = 0.6f), RoundedCornerShape(M3ERadius.Small))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
-            color = colors.onSecondaryContainer,
+            color = colors.onSurface,
             fontSize = 14.sp,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
     }
+    }
+}
+
+private fun indexIsRecent(group: LikeGroup): Boolean {
+    // Grouped by newest first; within 24h considered fresh tonal highlight
+    val nowSec = System.currentTimeMillis() / 1000
+    return (nowSec - group.latest.time) in 0..86400
 }
 
 /** One avatar, or for several likers the newest two, one over the other's corner. */

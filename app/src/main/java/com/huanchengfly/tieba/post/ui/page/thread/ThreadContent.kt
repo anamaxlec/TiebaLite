@@ -1,9 +1,9 @@
 package com.huanchengfly.tieba.post.ui.page.thread
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,7 +29,6 @@ import androidx.compose.material.icons.sharp.AccessTime
 import androidx.compose.material.icons.sharp.Check
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +36,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.NonRestartableComposable
@@ -61,6 +59,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.MacrobenchmarkConstant.testColumn
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eElevatedContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
+import com.huanchengfly.tieba.post.core.designsystem.component.m3eFloatingToolbarBottomPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import com.huanchengfly.tieba.post.core.navigation.LocalNavigator
 import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.network.model.protos.PollOption
@@ -111,24 +117,22 @@ private fun PollOption(
     onClick: (() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val optionColor = colorScheme.background.copy(0.3f)
-    val progressColor = if (polled) colorScheme.primaryContainer else colorScheme.background
+    val progressColor = if (polled) colorScheme.secondaryContainer else colorScheme.m3eElevatedContainer.copy(alpha = 0.65f)
 
     Row(
         modifier = Modifier
-            .border(width = 1.5.dp, color = progressColor, shape = CircleShape)
             .clip(shape = CircleShape)
             .onNotNull(onClick) { clickable(onClick = it) }
             .drawBehind {
-                drawRect(color = optionColor)
-                if (num > 0) {
+                drawRect(color = colorScheme.m3eGroupedItemContainer)
+                if (num > 0 && total > 0) {
                     drawRect(
                         color = progressColor,
                         size = size.copy(width = size.width * num / total.toFloat()),
                     )
                 }
             }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AnimatedVisibility(polled) {
@@ -136,13 +140,13 @@ private fun PollOption(
                 imageVector = Icons.Sharp.Check,
                 contentDescription = null,
                 modifier = Modifier.padding(end = ButtonDefaults.IconSpacing).size(14.dp),
-                tint = colorScheme.onPrimaryContainer
+                tint = colorScheme.onSecondaryContainer,
             )
         }
         Text(
             text = title,
             modifier = Modifier.weight(1.0f),
-            color = if (polled) colorScheme.onPrimaryContainer else LocalContentColor.current,
+            color = if (polled) colorScheme.onSecondaryContainer else LocalContentColor.current,
             maxLines = 1,
             style = MaterialTheme.typography.labelLarge,
         )
@@ -172,8 +176,8 @@ private fun ThreadPoll(modifier: Modifier = Modifier, info: ThreadPollInfo, onPu
 
     Surface(
         modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        tonalElevation = 2.dp,
+        shape = RoundedCornerShape(M3ERadius.Card),
+        color = MaterialTheme.colorScheme.m3eCardContainer,
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -328,7 +332,7 @@ internal fun StateScreenScope.ThreadContent(
                     state.thread?.originThreadInfo?.let { info ->
                         OriginThreadCard(
                             originThreadInfo = info,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp)
                         ) {
                             val threadId = info.item.tid.toLong()
                             navigator.navigate(Thread(threadId, forumId = info.get { fid }))
@@ -337,16 +341,13 @@ internal fun StateScreenScope.ThreadContent(
 
                     state.thread?.pollInfo?.let { pollInfo ->
                         ThreadPoll(
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
                             info = pollInfo,
                             onPull = viewModel::requestPollPost.takeIf { localUid != null },
                         )
                     }
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                        thickness = 2.dp
-                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
 
@@ -440,13 +441,23 @@ private fun LazyListScope.postTipItem(isDesc: Boolean) = this.item("LatestPostsT
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        HorizontalDivider(modifier = Modifier.weight(1f))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(0.5.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+        )
         Text(
             text = stringResource(if (isDesc) R.string.above_is_latest_post else R.string.below_is_latest_post),
             color = MaterialTheme.colorScheme.secondary,
             style = MaterialTheme.typography.bodySmall,
         )
-        HorizontalDivider(modifier = Modifier.weight(1f))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(0.5.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+        )
     }
 }
 
@@ -516,47 +527,44 @@ fun ThreadHeader(
     isSeeLz: Boolean,
     onSeeLzChanged: () -> Unit = {},
 ) = Row(
-        modifier = modifier
-            .height(IntrinsicSize.Min)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = stringResource(R.string.title_thread_header, replyNum.toString()),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-        )
+    modifier = modifier
+        .fillMaxWidth()
+        .padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Sm),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+) {
+    Text(
+        text = stringResource(R.string.title_thread_header, replyNum.toString()),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 
-        VerticalDivider(modifier = Modifier.padding(horizontal = 8.dp))
+    Spacer(modifier = Modifier.weight(1f))
 
-        SelectableText(
-            text = stringResource(R.string.title_see_lz),
-            modifier = Modifier.clickableNoIndication(onClick = onSeeLzChanged),
-            selected = isSeeLz,
-        )
+    com.huanchengfly.tieba.post.core.ui.component.M3EPillTag(
+        text = stringResource(R.string.title_see_lz),
+        onClick = onSeeLzChanged,
+        containerColor = if (isSeeLz) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.m3eElevatedContainer,
+        contentColor = if (isSeeLz) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 
-        Spacer(modifier = Modifier.weight(1f))
-
-        SelectableText(
-            text = stringResource(R.string.title_asc),
-            modifier = Modifier.clickableNoIndication(
-                enabled = sortType == ThreadSortType.BY_DESC,
-                onClick = { onSortTypeChanged(ThreadSortType.BY_ASC) }
+    com.huanchengfly.tieba.post.core.ui.component.M3EConnectedButtonGroup(
+        options = listOf(
+            com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption(
+                value = ThreadSortType.BY_ASC,
+                label = stringResource(R.string.title_asc),
             ),
-            selected = sortType == ThreadSortType.BY_ASC ,
-        )
-
-        VerticalDivider(modifier = Modifier.padding(horizontal = 8.dp))
-
-        SelectableText(
-            text = stringResource(R.string.title_desc),
-            modifier = Modifier.clickableNoIndication(
-                enabled = sortType == ThreadSortType.BY_ASC,
-                onClick = { onSortTypeChanged(ThreadSortType.BY_DESC) }
+            com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption(
+                value = ThreadSortType.BY_DESC,
+                label = stringResource(R.string.title_desc),
             ),
-            selected = sortType == ThreadSortType.BY_DESC,
-        )
-    }
+        ),
+        selectedValue = sortType,
+        onSelect = onSortTypeChanged,
+        fillWidth = false,
+    )
+}
 
 @NonRestartableComposable
 @Composable

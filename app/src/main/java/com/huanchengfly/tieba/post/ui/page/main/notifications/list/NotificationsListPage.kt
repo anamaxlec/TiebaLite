@@ -9,16 +9,31 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.plus
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Badge
+import androidx.compose.material3.Surface
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eElevatedContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -111,83 +126,105 @@ private fun NotificationsListContent(
             BlockTip { Text(text = stringResource(id = R.string.tip_blocked_message)) }
         }
 
+        val groupedItems = uiState.items
         SwipeUpLazyLoadColumn(
             modifier = modifier.fillMaxSize(),
             state = listState,
-            contentPadding = contentPadding,
+            contentPadding = contentPadding + PaddingValues(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Sm),
+            verticalArrangement = Arrangement.spacedBy(M3ESpacing.GroupItemGap),
             isLoading = isLoadingMore,
             onLazyLoad = onLoadMore.takeIf { uiState.hasMore },
             bottomIndicator = defaultBottomIndicator,
         ) {
-            items(items = uiState.items, key = { it.lazyListItemKey }) { info ->
+            itemsIndexed(items = groupedItems, key = { _, it -> it.lazyListItemKey }) { index, info ->
+                val isRecent = (System.currentTimeMillis() / 1000 - info.time) in 0..86400
+                val containerColor = if (isRecent) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                } else {
+                    MaterialTheme.colorScheme.m3eCardContainer
+                }
                 BlockableContent(
                     blocked = info.isBlocked,
                     blockedTip = blockedTip,
                     hideBlockedContent = hideBlocked
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .clickable {
-                                val route = if (info.isFloor) {
-                                    Destination.SubPosts(
-                                        threadId = info.threadId,
-                                        //quotePid引用不确定，可能为postId，也可能未subPostId,导致子楼加载失败或者子回复异常
-                                        //先传0，在子楼页面获取正确的postId
-                                        postId = 0,
-                                        subPostId = info.postId,
-                                        isSheet = false,
-                                    )
-                                } else {
-                                    Destination.Thread(threadId = info.threadId, postId = info.postId)
-                                }
-                                onNavigate(route)
+                    Surface(
+                        onClick = {
+                            val route = if (info.isFloor) {
+                                Destination.SubPosts(
+                                    threadId = info.threadId,
+                                    postId = 0,
+                                    subPostId = info.postId,
+                                    isSheet = false,
+                                )
+                            } else {
+                                Destination.Thread(threadId = info.threadId, postId = info.postId)
                             }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            onNavigate(route)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = m3eGroupedShape(
+                            position = M3EGroupPosition.of(index = index, count = groupedItems.size),
+                        ),
+                        color = containerColor,
                     ) {
-                        UserHeader(
-                            name = info.replyUser.nameShow,
-                            avatar = info.replyUser.avatarUrl,
-                            onClick = {
-                                onNavigate(Destination.UserProfile(info.replyUser.id))
-                            },
-                            desc = remember { DateTimeUtils.getRelativeTimeString(context, info.time) }
-                        )
-
-                        if (info.content != null) {
-                            BasicPbContentText(text = info.content)
-                        }
-
-                        val quoteText = if (type == NotificationsType.ReplyMe && info.isFloor) {
-                            info.quoteContent
-                        } else {
-                            info.title
-                        }
-                        if (quoteText.isNullOrEmpty()) return@Column
-
-                        BasicPbContentText(
-                            text = quoteText,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.small)
-                                .clickable {
-                                    val route = if (info.isFloor) {
-                                        Destination.SubPosts(
-                                            threadId = info.threadId,
-                                            postId = info.quotePid ?: 0,
-                                            subPostId = info.postId,
-                                            isSheet = false,
-                                        )
-                                    } else {
-                                        Destination.Thread(info.threadId)
-                                    }
-                                    onNavigate(route)
+                        Column(
+                            modifier = Modifier.padding(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Md),
+                            verticalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+                        ) {
+                            UserHeader(
+                                name = info.replyUser.nameShow,
+                                avatar = info.replyUser.avatarUrl,
+                                onClick = {
+                                    onNavigate(Destination.UserProfile(info.replyUser.id))
+                                },
+                                desc = remember { DateTimeUtils.getRelativeTimeString(context, info.time) }
+                            ) {
+                                if (isRecent) {
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(start = 8.dp)
+                                            .size(8.dp)
+                                            .background(MaterialTheme.colorScheme.primary, CircleShape),
+                                    )
                                 }
-                                .background(MaterialTheme.colorScheme.secondaryContainer)
-                                .padding(8.dp),
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            fontSize = 12.sp,
-                        )
+                            }
+
+                            if (info.content != null) {
+                                BasicPbContentText(text = info.content)
+                            }
+
+                            val quoteText = if (type == NotificationsType.ReplyMe && info.isFloor) {
+                                info.quoteContent
+                            } else {
+                                info.title
+                            }
+                            if (!quoteText.isNullOrEmpty()) {
+                                BasicPbContentText(
+                                    text = quoteText,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(M3ERadius.Small))
+                                        .clickable {
+                                            val route = if (info.isFloor) {
+                                                Destination.SubPosts(
+                                                    threadId = info.threadId,
+                                                    postId = info.quotePid ?: 0,
+                                                    subPostId = info.postId,
+                                                    isSheet = false,
+                                                )
+                                            } else {
+                                                Destination.Thread(info.threadId)
+                                            }
+                                            onNavigate(route)
+                                        }
+                                        .background(MaterialTheme.colorScheme.m3eElevatedContainer.copy(alpha = 0.65f))
+                                        .padding(M3ESpacing.Md),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                        }
                     }
                 }
             }

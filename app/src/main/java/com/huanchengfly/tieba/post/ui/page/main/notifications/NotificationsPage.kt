@@ -8,27 +8,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
+import androidx.compose.ui.text.font.FontWeight
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedButtonGroup
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption
+import com.huanchengfly.tieba.post.core.ui.component.M3EBackButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.fastForEachIndexed
 import androidx.navigation3.runtime.NavKey
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.LocalNavSuiteScaffoldState
@@ -43,10 +39,7 @@ import com.huanchengfly.tieba.post.ui.page.main.bottomNavigationPlaceholder
 import com.huanchengfly.tieba.post.ui.page.main.notifications.likes.ReceivedLikesListPage
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsListPage
 import com.huanchengfly.tieba.post.core.data.model.NotificationsType
-import com.huanchengfly.tieba.post.core.ui.component.shapes
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlurNavigationBarPlaceHolder
-import com.huanchengfly.tieba.post.ui.widgets.compose.FancyAnimatedIndicatorWithModifier
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarPaged
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberPagerListStates
@@ -127,63 +120,23 @@ fun NotificationsPage(
 private fun MainTabRow(
     modifier: Modifier = Modifier,
     pagerState: PagerState,
+    fillWidth: Boolean = true,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val colors = ToggleButtonDefaults.colors(
-        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    )
-    val shapes = ToggleButtonDefaults.shapes(checkedShape = CircleShape)
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Type.entries.fastForEachIndexed { index, type ->
-            ToggleButton(
-                checked = pagerState.currentPage == index,
-                onCheckedChange = {
-                    coroutineScope.launch {
-                        pagerState.animateScrollToPage(index)
-                    }
-                },
-                shapes = shapes,
-                colors = colors,
-            ) {
-                Text(text = stringResource(type.titleRes), letterSpacing = 2.sp)
-            }
-        }
-    }
-}
-
-@Composable
-private fun PrimaryTab(
-    modifier: Modifier = Modifier,
-    pagerState: PagerState,
-) {
-    val coroutineScope = rememberCoroutineScope()
-    PrimaryTabRow(
-        selectedTabIndex = pagerState.currentPage,
-        modifier = modifier.fillMaxWidth(),
-        indicator = {
-            FancyAnimatedIndicatorWithModifier(pagerState.currentPage)
+    M3EConnectedButtonGroup(
+        options = Type.entries.map { type ->
+            M3EConnectedOption(value = type, label = stringResource(type.titleRes))
         },
-        containerColor = Color.Transparent // Use Toolbar color
-    ) {
-        Type.entries.fastForEachIndexed { index, type ->
-            Tab(
-                text = {
-                    Text(text = stringResource(type.titleRes), letterSpacing = 0.75.sp)
-                },
-                selected = pagerState.currentPage == index,
-                onClick = {
-                    coroutineScope.launch {
-                        pagerState.animateScrollToPage(index)
-                    }
-                },
-                unselectedContentColor = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
+        selectedValue = Type.entries.getOrElse(pagerState.currentPage) { Type.ReplyMe },
+        onSelect = { target ->
+            val index = Type.entries.indexOf(target)
+            if (index >= 0 && index != pagerState.currentPage) {
+                coroutineScope.launch { pagerState.animateScrollToPage(index) }
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+        fillWidth = fillWidth,
+    )
 }
 
 @Composable
@@ -201,9 +154,16 @@ private fun NotificationsToolBar(
         TopAppBarPaged(
             title = {
                 if (compactTopAppBar) {
-                    MainTabRow(pagerState = pagerState)
+                    MainTabRow(
+                        modifier = Modifier.padding(end = 8.dp),
+                        pagerState = pagerState,
+                    )
                 } else {
-                    Text(text = stringResource(R.string.title_notifications))
+                    Text(
+                        text = stringResource(R.string.title_notifications),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             },
             actions = {
@@ -218,8 +178,8 @@ private fun NotificationsToolBar(
         ) {
             if (!compactTopAppBar) {
                 MainTabRow(
-                    modifier = Modifier.padding(start = 14.dp, bottom = 8.dp),
-                    pagerState = pagerState
+                    modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                    pagerState = pagerState,
                 )
             }
         }
@@ -228,12 +188,22 @@ private fun NotificationsToolBar(
             title = { Text(text = stringResource(R.string.title_notifications)) },
             titleHorizontalAlignment = Alignment.CenterHorizontally,
             navigationIcon = {
-                BackNavigationIcon(onBackPressed = onBack)
+                M3EBackButton(onClick = onBack, modifier = Modifier.padding(start = 8.dp))
+            },
+            actions = {
+                ActionItem(
+                    icon = Icons.Rounded.Search,
+                    contentDescription = stringResource(id = R.string.title_search),
+                    onClick = onSearchClicked,
+                )
             },
             scrollBehavior = scrollBehavior,
-            canScrollBackward = canScrollBackward
+            canScrollBackward = canScrollBackward,
         ) {
-            PrimaryTab(pagerState = pagerState)
+            MainTabRow(
+                modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                pagerState = pagerState,
+            )
         }
     }
 }

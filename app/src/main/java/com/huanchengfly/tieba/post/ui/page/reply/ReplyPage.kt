@@ -51,7 +51,6 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -75,6 +74,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -100,6 +100,22 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.CommonUiEvent
 import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eElevatedContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
+import com.huanchengfly.tieba.post.core.ui.component.M3EModalBottomSheet
+import com.huanchengfly.tieba.post.core.ui.component.M3ESwitch
+import com.huanchengfly.tieba.post.core.ui.component.M3ELoadingIndicator
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.core.ui.modifier.block
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
@@ -169,7 +185,9 @@ fun ReplyPageBottomSheet(
         Box(modifier = Modifier.matchParentSize().clickableNoIndication(onClick = onBack))
 
         Surface(
-            color = MaterialTheme.colorScheme.background
+            shape = RoundedCornerShape(topStart = M3ERadius.Sheet, topEnd = M3ERadius.Sheet),
+            color = MaterialTheme.colorScheme.m3eFloatingContainer,
+            shadowElevation = 8.dp,
         ) {
             ReplyPageContent(
                 viewModel = viewModel,
@@ -285,14 +303,19 @@ private fun ReplyPageContent(
 
     Column(
         modifier = Modifier
-            .background(TiebaLiteTheme.extendedColorScheme.navigationContainer)
+            .background(MaterialTheme.colorScheme.m3eFloatingContainer)
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.Bottom
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            com.huanchengfly.tieba.post.core.ui.component.M3EBackButton(
+                onClick = onBack,
+                contentDescription = stringResource(id = R.string.button_back),
+            )
             if (account != null) {
                 Avatar(
                     data = remember { StringUtil.getAvatarUrl(account.portrait) },
@@ -309,10 +332,10 @@ private fun ReplyPageContent(
                 modifier = Modifier.weight(1f),
                 fontWeight = FontWeight.Bold
             )
-            Text(
+            M3EPillTag(
                 text = inputLength.toString(),
-                color = colors.onSurfaceVariant,
-                style = MaterialTheme.typography.labelMedium,
+                containerColor = colors.m3eElevatedContainer,
+                contentColor = colors.onSurfaceVariant,
             )
         }
 
@@ -320,9 +343,11 @@ private fun ReplyPageContent(
             ThreadTitleTextField(value = threadTitle, onValueChange = setThreadTitle)
         }
 
-        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
         Box(
             modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .background(colors.m3eGroupedItemContainer, RoundedCornerShape(M3ERadius.Card))
                 .wrapContentHeight()
                 .imeNestedScroll(textFieldScrollState),
         ) {
@@ -489,7 +514,9 @@ private fun ThreadTitleTextField(
         },
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, top = Dp.Hairline, end = 16.dp, bottom = 8.dp),
+            .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+            .clip(RoundedCornerShape(M3ERadius.Medium))
+            .padding(horizontal = 12.dp, vertical = 4.dp),
         singleLine = true,
         textStyle = textStyle,
         keyboardOptions = KeyboardOptions(
@@ -502,7 +529,7 @@ private fun ThreadTitleTextField(
                 style = textStyle,
             )
         },
-        colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent)
+        colors = TextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.m3eCardContainer, focusedContainerColor = MaterialTheme.colorScheme.m3eCardContainer, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
     )
 }
 
@@ -513,75 +540,86 @@ private fun ImeActionRow(
     selectedImageSize: (() -> Int)?, // Null to disable ImagePanel
     isReplying: Boolean = false,
     canReply: () -> Boolean = { true },
-    onReplyClicked: () -> Unit = {}
+    onReplyClicked: () -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    Row(
-        modifier = modifier.padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(24.dp)
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        shape = CircleShape,
+        color = colorScheme.m3eGroupedItemContainer,
     ) {
-        IconButton(
-            onClick = { onPanelClicked(EMOJI) },
-            modifier = Modifier.size(size = Sizes.Tiny)
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Outlined.EmojiEmotions,
-                contentDescription = stringResource(id = R.string.insert_emotions),
-            )
-        }
-
-        if (selectedImageSize != null) {
-            Box (
-                modifier = Modifier
-                    .size(size = Sizes.Tiny)
-                    .clickableNoIndication(onClick = { onPanelClicked(IMAGE) })
+            androidx.compose.material3.FilledTonalIconButton(
+                onClick = { onPanelClicked(EMOJI) },
+                modifier = Modifier.size(40.dp),
             ) {
+                Icon(
+                    imageVector = Icons.Outlined.EmojiEmotions,
+                    contentDescription = stringResource(id = R.string.insert_emotions),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            if (selectedImageSize != null) {
                 BadgedBox(
                     badge = {
                         if (selectedImageSize() > 0) {
                             Badge(
                                 containerColor = colorScheme.primary,
                                 contentColor = colorScheme.onPrimary,
-                                content = { Text(text = selectedImageSize().toString()) }
+                                content = { Text(text = selectedImageSize().toString()) },
                             )
                         }
-                    }
+                    },
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.InsertPhoto,
-                        contentDescription = stringResource(id = R.string.insert_photo),
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    androidx.compose.material3.FilledTonalIconButton(
+                        onClick = { onPanelClicked(IMAGE) },
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.InsertPhoto,
+                            contentDescription = stringResource(id = R.string.insert_photo),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
-        }
-//            IconButton(
-//                onClick = { switchToPanel(VOICE) },
-//                modifier = Modifier.size(24.dp)
-//            ) {
-//                Icon(
-//                    imageVector = Icons.Outlined.KeyboardVoice,
-//                    contentDescription = stringResource(id = R.string.insert_voice),
-//                    modifier = Modifier.size(24.dp)
-//                )
-//            }
-        Spacer(modifier = Modifier.weight(1f))
-        if (isReplying) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(Sizes.Tiny),
-                strokeWidth = 2.dp,
-                color = colorScheme.primary
-            )
-        } else {
-            IconButton(
-                onClick = onReplyClicked,
-                enabled = canReply(),
-                modifier = Modifier.size(Sizes.Tiny)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Send,
-                    contentDescription = stringResource(id = R.string.send_reply)
-                )
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            if (isReplying) {
+                Box(
+                    modifier = Modifier.size(44.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    com.huanchengfly.tieba.post.core.ui.component.M3ELoadingIndicator(
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
+            } else {
+                Button(
+                    onClick = onReplyClicked,
+                    enabled = canReply(),
+                    shape = CircleShape,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.Send,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(id = R.string.send_reply),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
     }
@@ -604,13 +642,21 @@ private fun EmoticonPanel(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(emoticons) { emoticon ->
-                EmoticonInlineImage(
-                    modifier = Modifier.clickable { onEmoticonClick(emoticon) },
-                    id = emoticon.id,
-                    size = emoSize,
-                    description = emoticon.name,
-                )
+            items(emoticons, key = { it.id }) { emoticon ->
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(M3ERadius.Small))
+                        .background(MaterialTheme.colorScheme.m3eGroupedItemContainer)
+                        .clickable { onEmoticonClick(emoticon) }
+                        .padding(6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    EmoticonInlineImage(
+                        id = emoticon.id,
+                        size = emoSize,
+                        description = emoticon.name,
+                    )
+                }
             }
         }
     }
@@ -651,13 +697,16 @@ private fun ImagePanel(
                     AsyncImage(
                         model = imageUri,
                         contentDescription = stringResource(id = R.string.desc_image),
-                        modifier = Modifier.matchParentSize(),
+                        modifier = Modifier.matchParentSize().clip(RoundedCornerShape(M3ERadius.Media)),
                         contentScale = ContentScale.Crop,
                     )
 
                     IconButton(
                         onClick = { onRemoveImage(index) },
-                        modifier = Modifier.align(Alignment.TopEnd),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(4.dp)
+                            .size(28.dp),
                         colors = iconButtonColors,
                     ) {
                         Icon(
@@ -673,7 +722,8 @@ private fun ImagePanel(
                         modifier = Modifier
                             .fillMaxHeight()
                             .aspectRatio(1f)
-                            .background(MaterialTheme.colorScheme.secondary)
+                            .clip(RoundedCornerShape(M3ERadius.Media))
+                            .background(MaterialTheme.colorScheme.m3eElevatedContainer)
                             .clickable(onClick = onAddImageClicked),
                         contentAlignment = Alignment.Center
                     ) {
@@ -681,7 +731,7 @@ private fun ImagePanel(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = stringResource(id = R.string.desc_add_image),
                             modifier = Modifier.minimumInteractiveComponentSize(),
-                            tint = MaterialTheme.colorScheme.onSecondary
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
@@ -696,7 +746,7 @@ private fun ImagePanel(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Checkbox(checked = isOriginImage, onCheckedChange = onIsOriginImageChanged)
+            M3ESwitch(checked = isOriginImage, onCheckedChange = onIsOriginImageChanged)
             Text(text = stringResource(id = R.string.origin_image))
         }
     }

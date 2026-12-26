@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,9 +33,9 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Face6
-import androidx.compose.material.icons.rounded.FaceRetouchingOff
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.FaceRetouchingOff
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Report
 import androidx.compose.material.icons.rounded.RocketLaunch
@@ -44,8 +43,6 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.VerticalAlignTop
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarExitDirection.Companion.Bottom
@@ -54,15 +51,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
@@ -83,7 +77,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -109,9 +102,29 @@ import com.huanchengfly.tieba.post.arch.isFullyCollapsed
 import com.huanchengfly.tieba.post.arch.isOverlapping
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.core.common.ktx.fastIndexOf
-import com.huanchengfly.tieba.post.core.designsystem.layout.NoWindowInsets
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.designsystem.util.isTranslucent
+import dev.chrisbanes.haze.HazeTint
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingActionToolbar
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingToolbarAction
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingToolbarPrimaryFab
+import com.huanchengfly.tieba.post.core.designsystem.component.m3eFloatingToolbarBottomPadding
+import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EFloatingToolbarScrollBehavior
+import com.huanchengfly.tieba.post.core.ui.component.M3EModalBottomSheet
+import com.huanchengfly.tieba.post.core.designsystem.component.M3ESegmentedItem
+import androidx.compose.foundation.layout.PaddingValues
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import androidx.compose.foundation.layout.plus
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.SwapVert
 import com.huanchengfly.tieba.post.core.media.state.LocalVoicePlaybackStateState
 import com.huanchengfly.tieba.post.core.navigation.LocalBackButtonState
 import com.huanchengfly.tieba.post.core.navigation.Navigator
@@ -123,7 +136,6 @@ import com.huanchengfly.tieba.post.core.ui.animation.animateEnterExit
 import com.huanchengfly.tieba.post.core.ui.animation.defaultVerticalEnterTransition
 import com.huanchengfly.tieba.post.core.ui.animation.defaultVerticalExitTransition
 import com.huanchengfly.tieba.post.core.ui.component.ActionItem
-import com.huanchengfly.tieba.post.core.ui.component.PlainTooltipBox
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.core.ui.layout.AdaptiveThreadContainer
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
@@ -140,20 +152,17 @@ import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadViewModel.Companion.ThreadVmFactory
 import com.huanchengfly.tieba.post.ui.page.threadstore.ThreadStoreUiEvent
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.CardHorizontalSpacing
 import com.huanchengfly.tieba.post.ui.widgets.compose.CenterAlignedTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
-import com.huanchengfly.tieba.post.ui.widgets.compose.ListMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.StickyHeaderOverlay
 import com.huanchengfly.tieba.post.ui.widgets.compose.StrongBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeToDismissSnackbarHost
 import com.huanchengfly.tieba.post.ui.widgets.compose.TbHazeState
-import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalGrid
 import com.huanchengfly.tieba.post.ui.widgets.compose.collapsedFraction
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialogProperties
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.DirectionState
@@ -168,19 +177,16 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.useStickyHeaderWorkaround
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.trace
-import dev.chrisbanes.haze.HazeTint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.huanchengfly.tieba.post.core.ui.R as CoreUiR
 
-private val ThreadToolbarContainerHeight = 48.dp
 
 /**
  * Offset from the edge of the screen used for [ThreadFloatingToolbar].
  * */
-private val ThreadToolbarScreenOffset = FloatingToolbarDefaults.ScreenOffset / 2
 
 @Composable
 private fun ToggleButton(
@@ -257,7 +263,7 @@ fun ThreadPage(
     } else {
         TopAppBarDefaults.enterAlwaysScrollBehavior()
     }
-    val toolbarScrollBehavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior(exitDirection = Bottom)
+    val toolbarScrollBehavior = rememberM3EFloatingToolbarScrollBehavior()
 
     var showBottomSheet by remember { mutableStateOf(false) }
     val bottomSheetState = rememberBottomSheetState(
@@ -450,7 +456,10 @@ fun ThreadPage(
                     },
                     navigationIcon = {
                         if (LocalBackButtonState.current) {
-                            BackNavigationIcon(onBackPressed = onBackPressedCallback)
+                            com.huanchengfly.tieba.post.core.ui.component.M3EBackButton(
+                                onClick = onBackPressedCallback,
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
                         }
                     },
                     actions = {
@@ -470,6 +479,20 @@ fun ThreadPage(
                                 }
                             }
                         }
+
+                        IconButton(onClick = { viewModel.onThreadLikeClicked() }) {
+                            Icon(
+                                imageVector = if (state.thread?.like?.liked == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                contentDescription = stringResource(CoreUiR.string.core_ui_btn_like),
+                                tint = if (state.thread?.like?.liked == true) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                            )
+                        }
+                        IconButton(onClick = { showBottomSheet = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = stringResource(R.string.btn_more),
+                            )
+                        }
                     },
                     scrollBehavior = topAppBarScrollBehavior
                 ) {
@@ -488,37 +511,18 @@ fun ThreadPage(
                     }
                 }
             },
-            bottomBar = {
-                AdaptiveThreadContainer {
-                    ThreadFloatingToolbar(
-                        modifier = Modifier
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                            .offset(y = -ThreadToolbarScreenOffset)
-                            .padding(horizontal = CardHorizontalSpacing)
-                            .withNonNull(LocalSharedTransitionScope.current) {
-                                Modifier.animateEnterExit(
-                                    animatedVisibilityScope = animatedContentScope,
-                                    enter = defaultVerticalEnterTransition(topToBottom = false),
-                                    exit = defaultVerticalExitTransition(topToBottom = false),
-                                )
-                            },
-                        user = state.user,
-                        onClickReply = viewModel::onReplyThread.takeUnless { viewModel.hideReply },
-                        onClickMore =  { showBottomSheet = true },
-                        onJumpPage = jumpToPageDialogState::show,
-                        like = state.thread?.like ?: LikeZero,
-                        onLiked = viewModel::onThreadLikeClicked,
-                        hazeState = hazeState,
-                        scrollBehavior = toolbarScrollBehavior
-                    )
-                }
-            },
+            bottomBar = {},
             bottomBarAtop = true,
             snackbarHostState = snackbarHostState,
-            snackbarHost = { SwipeToDismissSnackbarHost(hostState = snackbarHostState) },
-            backgroundColor = Color.Transparent,
+            snackbarHost = {
+                SwipeToDismissSnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.padding(bottom = M3EMetrics.FloatingSnackbarBottomOffset),
+                )
+            },
+            backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
         ) { padding ->
-            // Ignore Scaffold padding top changes if workaround enabled
+            // Draw list first so floating toolbar & FAB layer above content
             val contentPadding = padding.fixedTopBarPadding()
             AdaptiveThreadContainer {
                 ThreadContent(
@@ -529,21 +533,83 @@ fun ThreadPage(
                     viewModel = viewModel,
                     lazyListState = lazyListState,
                     threadStickyAvatarState = threadStickyAvatarState,
-                    contentPadding = contentPadding,
+                    contentPadding = contentPadding + PaddingValues(bottom = M3EMetrics.FloatingToolbarBottomClearance),
                     topAppBarScrollBehavior = topAppBarScrollBehavior,
-                    useStickyHeader = useStickyHeader && !useStickyHeaderWorkaround
+                    useStickyHeader = useStickyHeader && !useStickyHeaderWorkaround,
                 )
             }
 
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(contentPadding),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                M3EFloatingActionToolbar(
+                    scrollBehavior = toolbarScrollBehavior,
+                    modifier = Modifier
+                        .withNonNull(LocalSharedTransitionScope.current) {
+                            Modifier.animateEnterExit(
+                                animatedVisibilityScope = animatedContentScope,
+                                enter = defaultVerticalEnterTransition(topToBottom = false),
+                                exit = defaultVerticalExitTransition(topToBottom = false),
+                            )
+                        },
+                    floatingActionButton = {
+                        if (!viewModel.hideReply) {
+                            M3EFloatingToolbarPrimaryFab(
+                                icon = Icons.Rounded.Edit,
+                                contentDescription = stringResource(R.string.tip_reply_thread),
+                                onClick = { viewModel.onReplyThread() },
+                            )
+                        }
+                    },
+                ) {
+                    M3EFloatingToolbarAction(
+                        icon = if (state.seeLz) Icons.Rounded.Face6 else Icons.Rounded.FaceRetouchingOff,
+                        contentDescription = stringResource(R.string.title_see_lz),
+                        selected = state.seeLz,
+                        onClick = viewModel::onSeeLzChanged,
+                    )
+                    M3EFloatingToolbarAction(
+                        icon = Icons.AutoMirrored.Rounded.Sort,
+                        contentDescription = stringResource(R.string.title_sort),
+                        selected = state.sortType == ThreadSortType.BY_DESC,
+                        onClick = {
+                            val sortType = if (state.sortType != ThreadSortType.BY_DESC) ThreadSortType.BY_DESC else ThreadSortType.DEFAULT
+                            viewModel.onSortChanged(sortType)
+                        },
+                    )
+                    M3EFloatingToolbarAction(
+                        icon = if (state.thread?.collected == true) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                        contentDescription = stringResource(if (state.thread?.collected == true) R.string.title_collected else R.string.title_uncollected),
+                        selected = state.thread?.collected == true,
+                        onClick = {
+                            if (state.user == null) {
+                                context.toastShort(R.string.title_not_logged_in)
+                            } else if (state.thread?.collected == true) {
+                                viewModel.removeFromCollections()
+                            } else {
+                                lazyListState.middleVisiblePost(state)?.let { post ->
+                                    viewModel.updateCollections(markedPost = post)
+                                }
+                            }
+                        },
+                    )
+                    M3EFloatingToolbarAction(
+                        icon = Icons.Rounded.RocketLaunch,
+                        contentDescription = stringResource(R.string.title_jump_page),
+                        onClick = jumpToPageDialogState::show,
+                    )
+                }
+            }
+
             if (showBottomSheet) {
-                ModalBottomSheet(
+                M3EModalBottomSheet(
                     onDismissRequest = { showBottomSheet = false },
                     sheetState = bottomSheetState,
-                    containerColor = Color.Transparent, // Set background for blurring
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    scrimColor = Color.Transparent,
-                    dragHandle = null,
-                    contentWindowInsets = { NoWindowInsets } // Handle it inside the content for blurring
+                    title = stringResource(R.string.title_thread),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                 ) {
                     val isMyThread by remember(state.lz) {
                         derivedStateOf { state.user != null && state.lz?.id == state.user?.id }
@@ -588,17 +654,9 @@ fun ThreadPage(
                         },
                         onDeleteClick = viewModel::onDeleteThread.takeIf { isMyThread },
                         requestCloseMenu = { showBottomSheet = false },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = padding.calculateStartPadding(LocalLayoutDirection.current),
-                                end = padding.calculateEndPadding(LocalLayoutDirection.current),
-                            )
-                            .withNonNull(hazeState) { Modifier.defaultHazeEffect() }
-                            .background(TiebaLiteTheme.extendedColorScheme.sheetContainerColor)
-                            .padding(top = 16.dp)
-                            .windowInsetsPadding(BottomSheetDefaults.modalWindowInsets)
+                        modifier = Modifier.fillMaxWidth(),
                     )
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
 
@@ -683,108 +741,69 @@ private fun ThreadMenu(
 ) {
     Column(
         modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
     ) {
-        Box(
-            modifier = Modifier
-                .height(4.dp)
-                .fillMaxWidth(0.2f)
-                .background(color = MaterialTheme.colorScheme.onSurfaceVariant, shape = CircleShape)
-        )
-        VerticalGrid(
-            column = 2,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            rowModifier = Modifier.height(IntrinsicSize.Min),
-            modifier = Modifier.padding(horizontal = 16.dp),
-        ) {
-            item {
-                ToggleButton(
-                    text = stringResource(id = R.string.title_see_lz),
-                    checked = isSeeLz,
-                    onClick = {
-                        requestCloseMenu()
-                        onSeeLzClick()
-                    },
+        com.huanchengfly.tieba.post.core.ui.component.M3EConnectedButtonGroup(
+            options = listOf(
+                com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption(
+                    value = "lz",
+                    label = stringResource(id = R.string.title_see_lz),
                     icon = if (isSeeLz) Icons.Rounded.Face6 else Icons.Rounded.FaceRetouchingOff,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            item {
-                ToggleButton(
-                    text = stringResource(id = if (isCollected) R.string.title_collected else R.string.title_uncollected),
-                    checked = isCollected,
-                    onClick = {
-                        requestCloseMenu()
-                        onCollectClick()
-                    },
+                ),
+                com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption(
+                    value = "collect",
+                    label = stringResource(id = if (isCollected) R.string.title_collected else R.string.title_uncollected),
                     icon = if (isCollected) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            item {
-                ToggleButton(
-                    text = stringResource(id = R.string.title_pure_read),
-                    checked = isImmersiveMode,
-                    onClick = {
-                        requestCloseMenu()
-                        onImmersiveModeClick()
-                    },
-                    icon = if (isImmersiveMode) Icons.AutoMirrored.Rounded.ChromeReaderMode else Icons.AutoMirrored.Outlined.ChromeReaderMode,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            item {
-                ToggleButton(
-                    text = stringResource(id = R.string.title_sort),
-                    checked = isDesc,
-                    onClick = {
-                        requestCloseMenu()
-                        onDescClick()
-                    },
-                    icon = Icons.AutoMirrored.Rounded.Sort,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-        }
-        Column {
-            ListMenuItem(
-                icon = Icons.Rounded.Share,
-                text = stringResource(id = CoreUiR.string.core_ui_title_share),
+                ),
+            ),
+            selectedValue = when {
+                isSeeLz -> "lz"
+                isCollected -> "collect"
+                else -> ""
+            },
+            onSelect = { key ->
+                requestCloseMenu()
+                if (key == "lz") onSeeLzClick() else if (key == "collect") onCollectClick()
+            },
+            modifier = Modifier.fillMaxWidth(),
+            fillWidth = true,
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            M3ESegmentedItem(
+                position = M3EGroupPosition.Top,
+                headlineContent = { Text(stringResource(id = R.string.title_pure_read)) },
+                leadingContent = { Icon(if (isImmersiveMode) Icons.AutoMirrored.Rounded.ChromeReaderMode else Icons.AutoMirrored.Outlined.ChromeReaderMode, null) },
+                trailingContent = { com.huanchengfly.tieba.post.core.ui.component.M3ESwitch(checked = isImmersiveMode, onCheckedChange = null) },
                 onClick = {
                     requestCloseMenu()
-                    onShareClick()
+                    onImmersiveModeClick()
                 },
-                modifier = Modifier.fillMaxWidth(),
             )
-            ListMenuItem(
-                icon = Icons.Rounded.ContentCopy,
-                text = stringResource(id = R.string.title_copy_link),
-                onClick = {
-                    requestCloseMenu()
-                    onCopyLinkClick()
-                },
-                modifier = Modifier.fillMaxWidth(),
+            M3ESegmentedItem(
+                position = if (onDeleteClick != null) M3EGroupPosition.Middle else M3EGroupPosition.Bottom,
+                headlineContent = { Text(stringResource(CoreUiR.string.core_ui_title_share)) },
+                leadingContent = { Icon(Icons.Rounded.Share, null) },
+                onClick = { requestCloseMenu(); onShareClick() },
             )
-            ListMenuItem(
-                icon = Icons.Rounded.Report,
-                text = stringResource(id = R.string.title_report),
-                onClick = {
-                    requestCloseMenu()
-                    onReportClick()
-                },
-                modifier = Modifier.fillMaxWidth(),
+            M3ESegmentedItem(
+                position = if (onDeleteClick != null) M3EGroupPosition.Middle else M3EGroupPosition.Bottom,
+                headlineContent = { Text(stringResource(id = R.string.title_copy_link)) },
+                leadingContent = { Icon(Icons.Rounded.ContentCopy, null) },
+                onClick = { requestCloseMenu(); onCopyLinkClick() },
+            )
+            M3ESegmentedItem(
+                position = if (onDeleteClick != null) M3EGroupPosition.Middle else M3EGroupPosition.Bottom,
+                headlineContent = { Text(stringResource(id = R.string.title_report)) },
+                leadingContent = { Icon(Icons.Rounded.Report, null) },
+                onClick = { requestCloseMenu(); onReportClick() },
             )
             if (onDeleteClick != null) {
-                ListMenuItem(
-                    icon = Icons.Rounded.Delete,
-                    text = stringResource(id = R.string.title_delete),
-                    onClick = {
-                        requestCloseMenu()
-                        onDeleteClick()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
+                M3ESegmentedItem(
+                    position = M3EGroupPosition.Bottom,
+                    headlineContent = { Text(stringResource(id = R.string.title_delete)) },
+                    leadingContent = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                    onClick = { requestCloseMenu(); onDeleteClick() },
                 )
             }
         }
@@ -893,140 +912,3 @@ private fun ThreadOrPostDeleteDialog(
     }
 }
 
-@Composable
-private fun ThreadFloatingToolbar(
-    modifier: Modifier = Modifier,
-    user: UserData? = null,
-    onClickReply: (() -> Unit)? = null,
-    onClickMore: () -> Unit = {},
-    onJumpPage: () -> Unit = {},
-    like: Like = LikeZero,
-    onLiked: () -> Unit = {},
-    hazeState: TbHazeState? = null,
-    scrollBehavior: FloatingToolbarScrollBehavior? = null,
-    shadowElevation: Dp = FloatingToolbarDefaults.ContainerExpandedElevationWithFab,
-) {
-    val animatedContentScope = LocalNavAnimatedContentScope.current
-    val colorScheme = MaterialTheme.colorScheme
-    // Default: FloatingToolbarTokens.VibrantContainerColor
-    val toolbarContainerColor = colorScheme.primaryContainer.let {
-        if (hazeState != null) it.copy(alpha = 0.7f) else it
-    }
-
-    ProvideContentColor(colorScheme.onPrimaryContainer) {
-        Row(
-            modifier = modifier
-                .onNotNull(scrollBehavior) { this then it.floatingScrollBehaviorModifier }
-                .height(ThreadToolbarContainerHeight)
-                .graphicsLayer {
-                    this.shadowElevation = shadowElevation.toPx()
-                    this.shape = CircleShape
-                    this.clip = true
-                }
-                .withNonNull(hazeState) {
-                    Modifier.defaultHazeEffect(fallbackTint = HazeTint(colorScheme.primaryContainer)) {
-                        blurEnabled = !animatedContentScope.transition.isRunning
-                    }
-                }
-                .background(color = toolbarContainerColor, shape = CircleShape)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val avatarContentDescription = user?.name ?: stringResource(R.string.title_not_logged_in)
-            PlainTooltipBox(
-                positionProvider = rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                contentDescription = avatarContentDescription
-            ) {
-                Avatar(
-                    modifier = Modifier.size(40.dp),
-                    data = user?.avatarUrl ?: R.drawable.ic_launcher_new_round,
-                    contentDescription = avatarContentDescription
-                )
-            }
-
-            if (onClickReply != null) {
-                Text(
-                    text = stringResource(id = R.string.tip_reply_thread),
-                    modifier = Modifier
-                        .padding(horizontal = 8.dp)
-                        .weight(1.0f)
-                        .clickableNoIndication(onClick = onClickReply),
-                    color = LocalContentColor.current.copy(alpha = 0.85f),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            } else {
-                Spacer(modifier = Modifier.weight(1f))
-            }
-
-            ActionItem(
-                icon = Icons.Rounded.RocketLaunch,
-                contentDescription = stringResource(R.string.title_jump_page),
-                positionProvider = rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                onClick = onJumpPage,
-            )
-
-            LikeAction(like = like, onClick = onLiked)
-
-            ActionItem(
-                icon = Icons.Rounded.MoreVert,
-                contentDescription = stringResource(id = R.string.btn_more),
-                positionProvider = rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                onClick = onClickMore
-            )
-        }
-    }
-}
-
-@Composable
-private fun LikeAction(modifier: Modifier = Modifier, like: Like, onClick: () -> Unit) {
-    val contentDescription = stringResource(id = CoreUiR.string.core_ui_btn_like)
-    PlainTooltipBox(
-        modifier = modifier,
-        positionProvider = rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        contentDescription = contentDescription,
-        hasAction = true,
-    ) {
-        BadgedBox(
-            badge = {
-                if (like.count > 0) {
-                    Surface(
-                        modifier = Modifier.graphicsLayer {
-                            translationX = -size.width * if (like.count > 999) 0.45f else 0.3f
-                            translationY = size.height * 0.25f
-                        },
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.tertiary,
-                    ) {
-                        Text(
-                            text = remember(like.count) { like.count.getShortNumString() },
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Medium,
-                            autoSize = TextAutoSize.StepBased(4.sp, 9.sp),
-                            lineHeight = 10.sp,
-                            maxLines = 1
-                        )
-                    }
-                }
-            },
-        ) {
-            val animatedColor by animateColorAsState(
-                targetValue = if (like.liked) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-            )
-            IconButton(onClick = onClick) {
-                Icon(
-                    imageVector = if (like.liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    modifier = Modifier.size(24.dp),
-                    contentDescription = null,
-                    tint = animatedColor
-                )
-            }
-        }
-    }
-}
-
-@Preview("LikeAction")
-@Composable
-private fun LikeActionPreview() = TiebaLiteTheme {
-    LikeAction(like = Like(liked = true, count = 999)) { }
-}

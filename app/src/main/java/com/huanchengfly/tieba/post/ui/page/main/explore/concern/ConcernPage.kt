@@ -1,11 +1,18 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore.concern
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.layout.plus
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -51,27 +58,32 @@ fun ConcernPage(
         screenPadding = contentPadding,
     ) {
         val gridColumns = defaultGridCells()
-        val itemModifier = Modifier.exploreFeedItemModifier(!gridColumns.isList)
+        val isCardLayout = !gridColumns.isList
+        val itemModifier = Modifier.exploreFeedItemModifier(isCardLayout)
 
         PullToRefreshBox(
-            modifier = Modifier.onCase(!gridColumns.isList) {
-                padding(horizontal = FeedGridItemSpacing)
-            },
+            modifier = Modifier.padding(horizontal = 8.dp),
             isRefreshing = isRefreshing,
             onRefresh = viewModel::onRefresh,
             contentPadding = contentPadding
         ) {
+            MaterialTheme(shapes = MaterialTheme.shapes.copy(
+                small = RoundedCornerShape(M3ERadius.Media),
+                extraSmall = RoundedCornerShape(M3ERadius.ExtraSmall),
+            )) {
             FeedLazyVerticalStaggeredGrid(
                 columns = gridColumns,
                 state = gridState,
                 modifier = modifier.fillMaxSize(),
-                contentPadding = contentPadding,
+                contentPadding = contentPadding + PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                verticalItemSpacing = if (isCardLayout) 12.dp else 10.dp,
+                horizontalArrangement = Arrangement.spacedBy(if (isCardLayout) 12.dp else 0.dp),
                 isLoading = { uiState.isLoadingMore },
                 onLazyLoad = viewModel::onLoadMore.takeIf { uiState.hasMore },
             ) {
                 itemsIndexed(uiState.data, key = { _, it -> it.id }, ThreadContentType) { _, thread ->
                     FeedCard(
-                        modifier = itemModifier,
+                        modifier = itemModifier.padding(horizontal = if (isCardLayout) 0.dp else 8.dp),
                         thread = thread,
                         onClick = threadClickListeners.onClicked,
                         onLike = viewModel::onThreadLikeClicked,
@@ -81,6 +93,7 @@ fun ConcernPage(
                         onClickOriginThread = threadClickListeners.onOriginThreadClicked,
                     )
                 }
+            }
             }
         }
     }

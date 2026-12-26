@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -16,13 +18,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
@@ -146,12 +146,9 @@ fun ForumSearchPostPage(
                             )
                         },
                         prependIcon = {
-                            Icon(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable(onClick = navigator::navigateUp),
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(id = R.string.button_back)
+                            com.huanchengfly.tieba.post.core.ui.component.M3EBackButton(
+                                onClick = navigator::navigateUp,
+                                modifier = Modifier.padding(end = 4.dp),
                             )
                         }
                     )
@@ -209,15 +206,17 @@ fun ForumSearchPostPage(
                             .fillMaxSize()
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
                         contentPadding = contentPadding,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
                         isLoading = isLoadingMore,
                         onLazyLoad = viewModel::onLoadMore.takeIf { hasMore },
                         bottomIndicator = defaultBottomIndicator
                     ) {
                         itemsIndexed(data) { index, item ->
-                            if (index > 0) {
-                                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                            }
                             SearchThreadItem(
+                                modifier = Modifier
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius.Card))
+                                    .background(MaterialTheme.colorScheme.m3eCardContainer),
                                 item = item,
                                 onClick = threadClickListener,
                                 onValidUserClick = {
@@ -304,33 +303,22 @@ private fun SortToolBar(
         }
         Spacer(modifier = Modifier.weight(1f))
 
-        filterTypes.fastForEachIndexed { index, type ->
-            val selected = type == filterType()
-
-            Text(
-                text = stringResource(
-                    id = when (type) {
-                        ForumSearchPostFilterType.ALL -> R.string.title_search_filter_all
-
-                        ForumSearchPostFilterType.ONLY_THREAD -> R.string.title_search_filter_only_thread
-
-                        else -> throw RuntimeException("Invalid type: $type")
-                    }
-                ),
-                color = if (selected) selectedTextColor else textColor,
-                fontSize = 13.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                modifier = Modifier
-                    .clickableNoIndication(
-                        role = Role.RadioButton,
-                        enabled = !selected,
-                        onClick = { onFilterTypeChanged(type) }
-                    )
-            )
-
-            if (index != filterTypes.lastIndex) {
-                VerticalDivider(modifier = Modifier.padding(horizontal = 8.dp))
-            }
-        }
+        com.huanchengfly.tieba.post.core.ui.component.M3EConnectedButtonGroup(
+            options = filterTypes.map { type ->
+                com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption(
+                    value = type,
+                    label = stringResource(
+                        id = when (type) {
+                            ForumSearchPostFilterType.ALL -> R.string.title_search_filter_all
+                            ForumSearchPostFilterType.ONLY_THREAD -> R.string.title_search_filter_only_thread
+                            else -> R.string.title_search_filter_all
+                        },
+                    ),
+                )
+            },
+            selectedValue = filterType(),
+            onSelect = onFilterTypeChanged,
+            fillWidth = false,
+        )
     }
 }

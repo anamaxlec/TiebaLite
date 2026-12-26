@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -39,6 +40,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.designsystem.theme.BebasFamily
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eElevatedContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import com.huanchengfly.tieba.post.core.ui.component.Chip
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.core.ui.modifier.withNonNull
@@ -51,7 +62,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MenuScope
 import com.huanchengfly.tieba.post.ui.widgets.compose.PbContentText
-import com.huanchengfly.tieba.post.ui.widgets.compose.SharedTransitionUserName
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.utils.LocalAccount
@@ -115,8 +125,9 @@ internal fun PostCard(
 ) {
     val context = LocalContext.current
     val hasPadding = post.floor > 1 && !immersiveMode
-    val paddingModifier = if (hasPadding) Modifier.padding(start = ThreadAvatarSize + 8.dp) else Modifier
+    val contentIndent = if (hasPadding) Modifier.padding(start = ThreadAvatarSize + 8.dp) else Modifier
     val author = post.author
+    val levelColor = Color(com.huanchengfly.tieba.post.utils.ColorUtils.getIconColorByLevel(author.levelId))
 
     BlockableContent(
         blocked = post.blocked,
@@ -133,73 +144,130 @@ internal fun PostCard(
                 clickListeners.postMenuItems(post, isCollected)
             },
             indication = null,
+            shape = RoundedCornerShape(M3ERadius.Card),
         ) {
-            var floorHeight by remember { mutableIntStateOf(0) }
-            Column(
+            Surface(
                 modifier = Modifier
-                    .padding(PostContainerPadding)
-                    .onSizeChanged { floorHeight = it.height },
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .fillMaxWidth(),
+                shape = RoundedCornerShape(M3ERadius.Card),
+                color = MaterialTheme.colorScheme.m3eCardContainer,
             ) {
-                if (!immersiveMode) {
-                    UserHeader(
-                        modifier = Modifier,
-                        avatar = {
-                            FloorBadge(post = post, floorHeight = floorHeight) {
-                                clickListeners.onUserClick(post)
-                            }
-                        },
-                        name = {
-                            SharedTransitionUserName(
-                                name = author.userShowBothName ?: author.nameShow,
-                                userLevel = author.levelId,
-                                isLz = author.isLz,
-                                bawuType = author.bawuType,
-                                extraKey = post.id,
-                            )
-                        },
-                        desc = { Text(text = remember { post.getDescText(context) }) },
-                    ) {
-                        if (post.floor > 1 && clickListeners.onLikeClick != null) {
-                            PostLikeButton(like = post.like) {
-                                clickListeners.onLikeClick(post)
+                var floorHeight by remember { mutableIntStateOf(0) }
+                Column(
+                    modifier = Modifier
+                        .padding(
+                            horizontal = M3ESpacing.CardPadding,
+                            vertical = if (post.floor == 1) M3ESpacing.Xl else M3ESpacing.Lg,
+                        )
+                        .onSizeChanged { floorHeight = it.height },
+                    verticalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
+                ) {
+                    if (!immersiveMode) {
+                        UserHeader(
+                            modifier = Modifier,
+                            avatar = {
+                                FloorBadge(post = post, floorHeight = floorHeight) {
+                                    clickListeners.onUserClick(post)
+                                }
+                            },
+                            name = {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+                                ) {
+                                    Text(
+                                        text = author.userShowBothName ?: author.nameShow,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    M3EPillTag(
+                                        text = author.levelId.toString(),
+                                        containerColor = levelColor.copy(alpha = 0.16f),
+                                        contentColor = levelColor,
+                                    )
+                                    if (author.isLz) {
+                                        M3EPillTag(text = stringResource(id = R.string.tip_lz))
+                                    }
+                                    if (!author.bawuType.isNullOrBlank()) {
+                                        M3EPillTag(
+                                            text = author.bawuType,
+                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
+                                    }
+                                }
+                            },
+                            desc = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+                                ) {
+                                    Text(
+                                        text = remember(post.time, post.floor) {
+                                            buildString {
+                                                if (post.time != 0L) {
+                                                    append(com.huanchengfly.tieba.post.utils.DateTimeUtils.getRelativeTimeString(context, post.time))
+                                                }
+                                                if (post.floor > 1) {
+                                                    if (isNotEmpty()) append(" · ")
+                                                    append(post.floor).append("L")
+                                                }
+                                            }
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    if (author.ip.isNotEmpty()) {
+                                        M3EPillTag(
+                                            text = author.ip,
+                                            containerColor = MaterialTheme.colorScheme.m3eElevatedContainer,
+                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            },
+                        ) {
+                            if (post.floor > 1 && clickListeners.onLikeClick != null) {
+                                PostLikeButton(like = post.like) {
+                                    clickListeners.onLikeClick(post)
+                                }
                             }
                         }
                     }
-                }
 
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = paddingModifier.fillMaxWidth(),
-                ) {
-                    if (!post.title.isNullOrEmpty() && post.floor == 1) {
-                        Text(
-                            text = post.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontSize = 15.sp
-                        )
-                    }
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = contentIndent.fillMaxWidth(),
+                    ) {
+                        if (!post.title.isNullOrEmpty() && post.floor == 1) {
+                            Text(
+                                text = post.title,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                lineHeight = 26.sp,
+                            )
+                        }
 
-                    AnimatedVisibility(isCollected) {
-                        Chip(
-                            text = stringResource(id = R.string.title_collected_floor),
-                            invertColor = true,
-                            prefixIcon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.Star,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        )
-                    }
+                        AnimatedVisibility(isCollected) {
+                            M3EPillTag(
+                                text = stringResource(id = R.string.title_collected_floor),
+                                leadingIcon = Icons.Rounded.Star,
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            )
+                        }
 
-                    post.contentRenders.fastForEach {
-                        it.Render()
-                    }
+                        post.contentRenders.fastForEach {
+                            it.Render()
+                        }
 
-                    if (!post.subPosts.isNullOrEmpty() && !immersiveMode) {
-                        SubPostContent(post, clickListeners, modifier = Modifier.fillMaxWidth())
+                        if (!post.subPosts.isNullOrEmpty() && !immersiveMode) {
+                            SubPostContent(post, clickListeners, modifier = Modifier.fillMaxWidth())
+                        }
                     }
                 }
             }
@@ -237,7 +305,7 @@ private fun FloorBadge(modifier: Modifier = Modifier, post: PostData, floorHeigh
                     translationY = FloorBadgePaddingTop.toPx()
                 }
                 .widthIn(max = Gutter)
-                .background(MaterialTheme.colorScheme.surface, CircleShape)
+                .background(MaterialTheme.colorScheme.m3eCardContainer, CircleShape)
                 .padding(2.dp)
                 .background(MaterialTheme.colorScheme.tertiaryContainer, CircleShape)
                 .padding(horizontal = 5.dp),
@@ -268,8 +336,8 @@ private fun SubPostContent(
 
     Surface(
         modifier = modifier,
-        shape = MaterialTheme.shapes.small,
-        tonalElevation = 4.dp
+        shape = RoundedCornerShape(M3ERadius.Small),
+        color = MaterialTheme.colorScheme.m3eGroupedItemContainer,
     ) {
         Column(
             modifier = Modifier.padding(vertical = 10.dp),

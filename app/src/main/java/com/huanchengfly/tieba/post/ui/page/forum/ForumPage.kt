@@ -1,7 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.forum
 
 import android.content.Context
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -14,8 +13,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +22,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -38,8 +38,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FloatingActionButtonMenu
-import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -84,6 +82,18 @@ import com.huanchengfly.tieba.post.arch.isScrolling
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.core.data.model.settings.ForumFAB
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingActionToolbar
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingToolbarAction
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingToolbarPrimaryFab
+import com.huanchengfly.tieba.post.core.designsystem.component.m3eFloatingToolbarBottomPadding
+import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EFloatingToolbarScrollBehavior
+import com.huanchengfly.tieba.post.core.ui.component.M3ELinearWavyProgress
+import com.huanchengfly.tieba.post.core.ui.component.M3ESplitActionButton
+import com.huanchengfly.tieba.post.core.ui.component.M3EBackButton
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.plus
 import com.huanchengfly.tieba.post.core.navigation.LocalBackButtonState
 import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.network.model.protos.FrsTabInfo
@@ -91,7 +101,6 @@ import com.huanchengfly.tieba.post.core.ui.FloatProducer
 import com.huanchengfly.tieba.post.core.ui.animation.localSharedBounds
 import com.huanchengfly.tieba.post.core.ui.component.ActionItem
 import com.huanchengfly.tieba.post.core.ui.component.Chip
-import com.huanchengfly.tieba.post.core.ui.component.OutlinedIconTextButton
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowHeightCompact
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
@@ -116,15 +125,12 @@ import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadLikeUiEvent
 import com.huanchengfly.tieba.post.ui.utils.rememberScrollOrientationConnection
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlurScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingAvatarTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
-import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultToggleFloatingActionButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCardPlaceholder
-import com.huanchengfly.tieba.post.ui.widgets.compose.LinearProgressIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.MenuScope
 import com.huanchengfly.tieba.post.ui.widgets.compose.MoreMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeToDismissSnackbarHost
@@ -219,6 +225,7 @@ fun ForumPage(
     val listStates by rememberUpdatedState(rememberPagerListStates(pagerState.pageCount))
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val scrollOrientationConnection = rememberScrollOrientationConnection()
+    val toolbarScrollBehavior = rememberM3EFloatingToolbarScrollBehavior()
 
     viewModel.uiEvent.collectUiEventWithLifecycle {
         val message = when (it) {
@@ -313,13 +320,10 @@ fun ForumPage(
         coroutineScope.emitGlobalEvent(event)
     }
 
-    var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
-    val onFabExpandChanged: (Boolean) -> Unit = {
-        fabMenuExpanded = it
-    }
 
     BlurScaffold(
         modifier = modifier,
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
         topHazeBlock = {
             blurEnabled = (listStates[pagerState.currentPage].canScrollBackward ||
                     scrollBehavior.isOverlapping) && uiState.error == null
@@ -358,7 +362,7 @@ fun ForumPage(
                 },
                 navigationIcon = {
                     if (LocalBackButtonState.current) {
-                        BackNavigationIcon(onBackPressed = navigator::navigateUp)
+                        M3EBackButton(onClick = navigator::navigateUp, modifier = Modifier.padding(start = 8.dp))
                     }
                 },
                 actions = {
@@ -436,25 +440,9 @@ fun ForumPage(
             }
         },
         snackbarHostState = snackbarHostState,
-        snackbarHost = { SwipeToDismissSnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            if (forumData == null) return@BlurScaffold
-            // FAB visibility: no error, scrolling forward, pager is not scrolling
-            val fabVisible by remember {
-                computedStateOf {
-                    uiState.error == null && scrollOrientationConnection.isScrollingForward &&
-                            navigator.state.currentKey is Destination.Forum && // No FAB on list pane
-                            !pagerState.isScrolling
-                }
-            }
-
-            ForumFAB(expanded = fabMenuExpanded, onExpandChanged = onFabExpandChanged, visible = fabVisible) { fab ->
-                val currentPage = pagerState.currentPage
-                val currentTabId = forumTabs.getOrNull(currentPage)?.tabId ?: return@ForumFAB
-                viewModel.onFabClicked(fab, currentTabId)
-            }
-        }
+        snackbarHost = { SwipeToDismissSnackbarHost(hostState = snackbarHostState, modifier = Modifier.padding(bottom = M3EMetrics.FloatingSnackbarBottomOffset)) },
     ) { contentPadding ->
+        Box(modifier = Modifier.fillMaxSize()) {
         StateScreen(
             modifier = Modifier
                 .fillMaxSize()
@@ -468,9 +456,12 @@ fun ForumPage(
             screenPadding = contentPadding
         ) {
             if (forumData != null) {
+                val listContentPadding = contentPadding + PaddingValues(bottom = M3EMetrics.FloatingToolbarBottomClearance)
                 HorizontalPager(
                     state = pagerState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(toolbarScrollBehavior),
                     flingBehavior = PagerDefaults.flingBehavior(pagerState, snapPositionalThreshold = 0.75f),
                     key = { it },
                     verticalAlignment = Alignment.Top,
@@ -479,7 +470,7 @@ fun ForumPage(
                     val initialSortType = forumSortTypes.getOrDefault(key = currentTab.tabId, defaultSortType)
                     when (currentTab.tabId) {
                         TAB_FORUM_LATEST, TAB_FORUM_GOOD -> {
-                            forumThreadPages[page](contentPadding, forumData, initialSortType)
+                            forumThreadPages[page](listContentPadding, forumData, initialSortType)
                         }
                         else -> {
                             GeneralTabListPage(
@@ -488,7 +479,7 @@ fun ForumPage(
                                 initialSortType = initialSortType,
                                 navTabInfo = currentTab,
                                 threadClickListeners = threadClickListeners,
-                                contentPadding = contentPadding,
+                                contentPadding = listContentPadding,
                                 listState = listStates[page],
                             )
                         }
@@ -497,8 +488,52 @@ fun ForumPage(
             }
         }
 
-        if (fabMenuExpanded) {
-            Spacer(modifier = Modifier.fillMaxSize().clickableNoIndication { onFabExpandChanged(false) })
+        if (forumData != null) {
+            val toolbarVisible by remember {
+                computedStateOf {
+                    uiState.error == null &&
+                            navigator.state.currentKey is Destination.Forum &&
+                            !pagerState.isScrolling
+                }
+            }
+            M3EFloatingActionToolbar(
+                expanded = toolbarVisible,
+                scrollBehavior = toolbarScrollBehavior,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter),
+                floatingActionButton = {
+                    M3EFloatingToolbarPrimaryFab(
+                        icon = Icons.Rounded.PostAdd,
+                        contentDescription = stringResource(R.string.btn_post),
+                        label = stringResource(R.string.btn_post),
+                        onClick = {
+                            val currentTabId = forumTabs.getOrNull(pagerState.currentPage)?.tabId ?: TAB_FORUM_LATEST
+                            viewModel.onFabClicked(ForumFAB.POST, currentTabId)
+                        },
+                    )
+                },
+            ) {
+                M3EFloatingToolbarAction(
+                    icon = Icons.Rounded.Refresh,
+                    contentDescription = stringResource(R.string.btn_refresh),
+                    onClick = {
+                        viewModel.onFabClicked(ForumFAB.REFRESH, forumTabs.getOrNull(pagerState.currentPage)?.tabId ?: TAB_FORUM_LATEST)
+                    },
+                )
+                M3EFloatingToolbarAction(
+                    icon = Icons.Rounded.VerticalAlignTop,
+                    contentDescription = stringResource(R.string.btn_back_to_top),
+                    onClick = {
+                        viewModel.onFabClicked(ForumFAB.BACK_TO_TOP, forumTabs.getOrNull(pagerState.currentPage)?.tabId ?: TAB_FORUM_LATEST)
+                    },
+                )
+                M3EFloatingToolbarAction(
+                    icon = Icons.Rounded.Search,
+                    contentDescription = stringResource(R.string.btn_search_in_forum),
+                    onClick = { forumData?.let { navigator.navigate(ForumSearchPost(forumName, it.id)) } },
+                )
+            }
+        }
         }
     }
 }
@@ -513,24 +548,40 @@ private fun ForumSignFollowActionButton(
     onSignIn: () -> Unit,
     collapsedFraction: FloatProducer,
 ) {
-    OutlinedIconTextButton (
+    val label = when {
+        !forum.liked -> stringResource(R.string.button_follow)
+        forum.signed -> stringResource(R.string.button_signed_in, forum.signedDays)
+        else -> stringResource(R.string.button_sign_in)
+    }
+    androidx.compose.material3.Button(
         onClick = if (forum.liked) onSignIn else onFollow,
         modifier = modifier.graphicsLayer {
             alpha = lerp(1f, 0f, collapsedFraction() * (1 / SignActionVisibilityThreshold))
         },
         enabled = !forum.signed || !forum.liked,
-        vectorIcon = when {
-            !forum.liked -> ImageVector.vectorResource(id = R.drawable.ic_favorite)
+        shape = CircleShape,
+        colors = if (!forum.liked) {
+            ButtonDefaults.buttonColors()
+        } else {
+            ButtonDefaults.filledTonalButtonColors()
+        },
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+    ) {
+        val iconRes = when {
+            !forum.liked -> R.drawable.ic_favorite
             forum.signed -> null
-            else -> ImageVector.vectorResource(id = R.drawable.ic_oksign)
-        },
-        text = when {
-            !forum.liked -> stringResource(R.string.button_follow)
-            forum.signed -> stringResource(R.string.button_signed_in, forum.signedDays)
-            else -> stringResource(R.string.button_sign_in)
-        },
-        border = ButtonDefaults.outlinedButtonBorder(enabled = true),
-    )
+            else -> R.drawable.ic_oksign
+        }
+        if (iconRes != null) {
+            Icon(
+                imageVector = ImageVector.vectorResource(id = iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+        }
+        Text(text = label, style = MaterialTheme.typography.labelLarge)
+    }
 }
 
 /** Menu item version of [ForumSignFollowActionButton] */
@@ -559,10 +610,9 @@ private fun ForumSubtitle(modifier: Modifier = Modifier, forum: ForumData) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                LinearProgressIndicator(
+                M3ELinearWavyProgress(
                     progress = { progressAnimatable.value },
                     modifier = Modifier
-                        .height(6.dp)
                         .fillMaxWidth(0.75f)
                         .clip(CircleShape),
                 )
@@ -585,54 +635,6 @@ private fun ForumSubtitle(modifier: Modifier = Modifier, forum: ForumData) {
         if (!forum.liked && !forum.slogan.isNullOrEmpty()) {
             Text(text = forum.slogan, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-    }
-}
-
-@Composable
-private fun ForumFAB(
-    modifier: Modifier = Modifier,
-    expanded: Boolean,
-    onExpandChanged: (Boolean) -> Unit,
-    visible: Boolean,
-    onClick: (Int) -> Unit
-) {
-    val context = LocalContext.current
-
-    val items = remember {
-        persistentListOf(
-            Triple(ForumFAB.POST, Icons.Rounded.PostAdd, context.getString(R.string.btn_post)),
-            Triple(ForumFAB.REFRESH, Icons.Rounded.Refresh, context.getString(R.string.btn_refresh)),
-            Triple(ForumFAB.BACK_TO_TOP, Icons.Rounded.VerticalAlignTop, context.getString(R.string.btn_back_to_top)),
-        )
-    }
-
-    BackHandler(enabled = expanded) { onExpandChanged(false) }
-
-    AnimatedVisibility(
-        visible = visible,
-        modifier = modifier,
-        enter = fadeIn() + slideInHorizontally { it },
-        exit = fadeOut() + slideOutHorizontally { it }
-    ) {
-        FloatingActionButtonMenu(
-            expanded = expanded,
-            button = { DefaultToggleFloatingActionButton(expanded, onExpandChanged) },
-        ) {
-            items.fastForEach { (forumFab, icon, menuText) ->
-                FloatingActionButtonMenuItem(
-                    onClick = {
-                        onExpandChanged(false)
-                        onClick(forumFab)
-                    },
-                    icon = { Icon(imageVector = icon, contentDescription = null) },
-                    text = { Text(text = menuText) },
-                )
-            }
-        }
-    }
-
-    if (!visible && expanded) {
-        LaunchedEffect(Unit) { onExpandChanged(false) }
     }
 }
 

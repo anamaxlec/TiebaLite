@@ -2,6 +2,8 @@ package com.huanchengfly.tieba.post.ui.page.forum.rule
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -41,11 +43,9 @@ fun ForumRuleDetailPage(
     ) {
         Scaffold(
             topBar = {
-                TitleCentredToolbar(
+                com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar(
                     title = stringResource(id = R.string.title_forum_rule),
-                    navigationIcon = {
-                        BackNavigationIcon(onBackPressed = onBack)
-                    }
+                    onBack = onBack,
                 )
             }
         ) { contentPadding ->
@@ -77,18 +77,35 @@ fun ForumRuleDetailPage(
                     Text(text = forumRule.preface, style = ruleContentStyle)
                 }
 
+                item(key = "rule_header_card") {
+                    com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedCard(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Text(text = forumRule.headLine, style = MaterialTheme.typography.titleLarge)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        forumRule.author?.let {
+                            SharedTransitionUserHeader(
+                                user = it,
+                                desc = forumRule.publishTime,
+                                onClick = { onNavigateUser(it) },
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+                        Text(text = forumRule.preface, style = ruleContentStyle)
+                    }
+                }
+
                 items(
                     items = forumRule.data,
                     key = { it -> it.hashCode() },
                     contentType = { R.string.title_forum_rule }
-                ) {
-                    Column(
-                        modifier = Modifier.padding(top = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) { section ->
+                    com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedCard(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
-                        Text(text = it.title, style = ruleTitleStyle)
-
-                        it.content?.let { content ->
+                        Text(text = section.title, style = ruleTitleStyle)
+                        section.content?.let { content ->
+                            Spacer(modifier = Modifier.height(8.dp))
                             Text(text = content, style = ruleContentStyle)
                         }
                     }

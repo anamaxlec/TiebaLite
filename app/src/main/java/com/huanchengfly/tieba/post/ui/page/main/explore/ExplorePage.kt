@@ -15,15 +15,12 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
@@ -44,14 +41,16 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.fastForEachIndexed
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.arch.isScrolling
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.LocalNavSuiteScaffoldState
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedButtonGroup
+import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType.Companion.isFloatingNavigationBar
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType.Companion.isNavigationBar
@@ -60,7 +59,6 @@ import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.network.model.protos.OriginThreadInfo
 import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
 import com.huanchengfly.tieba.post.core.ui.component.ActionItem
-import com.huanchengfly.tieba.post.core.ui.component.shapes
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowHeightCompact
 import com.huanchengfly.tieba.post.core.ui.modifier.withNonNull
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
@@ -80,7 +78,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LocalHazeState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TbHazeState
 import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarPaged
-import com.huanchengfly.tieba.post.ui.widgets.compose.cardBottomDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.hazeSource
 import com.huanchengfly.tieba.post.utils.BooleanBitSet
 import kotlinx.coroutines.launch
@@ -139,39 +136,27 @@ fun createThreadClickListeners(
 private fun ExploreTabRow(
     modifier: Modifier = Modifier,
     pagerState: PagerState,
-    pages: List<ExploreType>
+    pages: List<ExploreType>,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val colors = ToggleButtonDefaults.colors(
-        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    )
-    val shapes = ToggleButtonDefaults.shapes(checkedShape = CircleShape)
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        pages.fastForEachIndexed { index, item ->
-            val selected = pagerState.currentPage == index
-            ToggleButton(
-                checked = selected,
-                onCheckedChange = {
-                    if (selected) return@ToggleButton
-                    coroutineScope.launch {
-                        if (abs(pagerState.currentPage - index) > 1) {
-                            pagerState.scrollToPage(index)
-                        } else {
-                            pagerState.animateScrollToPage(index)
-                        }
-                    }
-                },
-                shapes = shapes,
-                colors = colors,
-            ) {
-                Text(text = stringResource(id = item.title), letterSpacing = 2.sp)
+    val selectedIndex = pagerState.currentPage.coerceIn(0, pages.lastIndex)
+    M3EConnectedButtonGroup(
+        options = pages.map { type -> M3EConnectedOption(value = type, label = stringResource(id = type.title)) },
+        selectedValue = pages[selectedIndex],
+        onSelect = { target ->
+            val index = pages.indexOf(target)
+            if (index < 0 || index == pagerState.currentPage) return@M3EConnectedButtonGroup
+            coroutineScope.launch {
+                if (abs(pagerState.currentPage - index) > 1) {
+                    pagerState.scrollToPage(index)
+                } else {
+                    pagerState.animateScrollToPage(index)
+                }
             }
-        }
-    }
+        },
+        modifier = modifier.fillMaxWidth(),
+        fillWidth = true,
+    )
 }
 
 @Composable
@@ -232,7 +217,11 @@ fun AnimatedContentScope.ExplorePage(
                     ),
                 title = {
                     if (compactTopAppBar) {
-                        ExploreTabRow(pagerState = pagerState, pages = pages)
+                        ExploreTabRow(
+                    modifier = Modifier.padding(end = 8.dp),
+                    pagerState = pagerState,
+                    pages = pages,
+                )
                     } else {
                         Text(text = stringResource(R.string.title_explore))
                     }
@@ -252,7 +241,7 @@ fun AnimatedContentScope.ExplorePage(
             ) {
                 if (!compactTopAppBar) {
                     ExploreTabRow(
-                        modifier = Modifier.padding(start = 14.dp, bottom = 8.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).padding(bottom = 4.dp),
                         pagerState = pagerState,
                         pages = pages,
                     )
@@ -340,17 +329,14 @@ fun Modifier.topAppBarBlurEffect(
 
 private val exploreFeedItemBackground: Color
     @ReadOnlyComposable @Composable get() = with(MaterialTheme.colorScheme) {
-        if (!isTranslucent) surfaceContainerLowest else surfaceColorAtElevation(2.dp)
+        if (!isTranslucent) m3eCardContainer else surfaceColorAtElevation(2.dp)
     }
 
 @Composable
 fun Modifier.exploreFeedItemModifier(cardLayout: Boolean): Modifier {
-    return this then if (cardLayout) {
-        Modifier.clip(shape = MaterialTheme.shapes.medium)
-            .background(color = exploreFeedItemBackground)
-    } else {
-        Modifier.cardBottomDivider(color = DividerDefaults.color)
-    }
+    return this
+        .clip(RoundedCornerShape(M3ERadius.Card))
+        .background(color = exploreFeedItemBackground)
 }
 
 @Composable
