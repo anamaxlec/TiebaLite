@@ -42,9 +42,9 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -186,7 +186,8 @@ private typealias NavEntryContentKeyList = List<Any>
 @Stable
 val MainDestination.titleRes: Int
     @StringRes get() = when(this) {
-        MainDestination.Home -> R.string.title_main
+        MainDestination.Home -> R.string.title_aggregate_home
+        MainDestination.Forums -> R.string.title_forums_tab
         MainDestination.Explore -> R.string.title_explore
         MainDestination.Notification -> R.string.title_notifications
         MainDestination.User -> R.string.title_user
@@ -196,6 +197,7 @@ val MainDestination.titleRes: Int
 val MainDestination.iconRes: Int
     @DrawableRes get() = when(this) {
         MainDestination.Home -> R.drawable.ic_animated_rounded_inventory_2
+        MainDestination.Forums -> R.drawable.ic_round_forum
         MainDestination.Explore -> R.drawable.ic_animated_toy_fans
         MainDestination.Notification -> R.drawable.ic_animated_rounded_notifications
         MainDestination.User -> R.drawable.ic_animated_rounded_person
@@ -235,10 +237,10 @@ fun MainPage(
     val navigationState = navigator.state
     val account = LocalAccount.current
     val loggedIn = account != null
-    val mainDestinations: List<MainDestination> = remember(loggedIn, uiSettings.hideExplore) {
+    val mainDestinations: List<MainDestination> = remember(loggedIn) {
         listOfNotNull(
             MainDestination.Home,
-            MainDestination.Explore.takeUnless { uiSettings.hideExplore },
+            MainDestination.Forums,
             MainDestination.Notification.takeIf { loggedIn },
             MainDestination.User,
         )
@@ -368,50 +370,23 @@ fun MainPage(
                         contentDescription = label,
                         badgeText = if (dest === MainDestination.Notification) messageCount else null,
                         icon = { selected ->
-                            if (dest !== MainDestination.User || userAvatar == null) {
-                                Icon(
-                                    painter = rememberAnimatedVectorPainter(
-                                        animatedImageVector = AnimatedImageVector.animatedVectorResource(dest.iconRes),
-                                        atEnd = selected,
-                                    ),
-                                    modifier = Modifier.size(Sizes.Tiny),
-                                    contentDescription = label,
-                                )
-                            } else {
+                            if (dest === MainDestination.User && userAvatar != null) {
                                 UserNavigationItemIcon(selected, userAvatar)
+                            } else {
+                                MainDestinationIcon(dest = dest, selected = selected, contentDescription = label)
                             }
                         },
                     )
                 }
 
+                // Persistent global search FAB on the right of the dock, never changing per tab.
                 val currentTopLevel = navigationState.currentTopLevelKey
-                val contextualAction = when (currentTopLevel) {
-                    MainDestination.Home -> M3EFloatingDockAction(
-                        key = MainDestination.Home,
-                        icon = Icons.Rounded.Search,
-                        contentDescription = stringResource(R.string.title_search),
-                        onClick = { navigator.navigate(Destination.Search) },
-                    )
-                    MainDestination.Explore -> M3EFloatingDockAction(
-                        key = MainDestination.Explore,
-                        icon = Icons.Rounded.Whatshot,
-                        contentDescription = stringResource(R.string.title_hot),
-                        onClick = { navigator.navigate(Destination.HotTopicList) },
-                    )
-                    MainDestination.Notification -> M3EFloatingDockAction(
-                        key = MainDestination.Notification,
-                        icon = Icons.Rounded.Search,
-                        contentDescription = stringResource(R.string.title_search),
-                        onClick = { navigator.navigate(Destination.Search) },
-                    )
-                    MainDestination.User -> M3EFloatingDockAction(
-                        key = MainDestination.User,
-                        icon = Icons.Rounded.Settings,
-                        contentDescription = stringResource(R.string.title_settings),
-                        onClick = { navigator.navigate(SettingsDestination.Settings) },
-                    )
-                    else -> null
-                }
+                val contextualAction = M3EFloatingDockAction(
+                    key = "global_search",
+                    icon = Icons.Rounded.Search,
+                    contentDescription = stringResource(R.string.title_search),
+                    onClick = { navigator.navigate(Destination.Search) },
+                )
 
                 val isDockVisible = scaffoldState.targetValue.isVisible
                 val extendedColorScheme = TiebaLiteTheme.extendedColorScheme
@@ -420,7 +395,11 @@ fun MainPage(
 
                 M3EFloatingNavDock(
                     items = dockItems,
-                    selectedKey = currentTopLevel,
+                    selectedKey = if (currentTopLevel == MainDestination.Explore) {
+                        MainDestination.Home
+                    } else {
+                        currentTopLevel
+                    },
                     onSelect = { item ->
                         val dest = item.key as MainDestination
                         navigator.navigate(key = dest)
@@ -631,6 +610,34 @@ private fun UserNavigationItemIcon(selected: Boolean, userAvatar: String, modifi
 }
 
 @Composable
+private fun MainDestinationIcon(
+    dest: MainDestination,
+    selected: Boolean,
+    contentDescription: String?,
+) {
+    if (dest === MainDestination.Forums) {
+        Icon(
+            imageVector = if (selected) {
+                Icons.Filled.Forum
+            } else {
+                Icons.Outlined.Forum
+            },
+            contentDescription = contentDescription,
+            modifier = Modifier.size(22.dp),
+        )
+    } else {
+        Icon(
+            painter = rememberAnimatedVectorPainter(
+                animatedImageVector = AnimatedImageVector.animatedVectorResource(dest.iconRes),
+                atEnd = selected,
+            ),
+            modifier = Modifier.size(Sizes.Tiny),
+            contentDescription = contentDescription,
+        )
+    }
+}
+
+@Composable
 private fun MainNavigationItems(
     items: List<MainDestination>,
     isSelected: (MainDestination) -> Boolean,
@@ -652,17 +659,14 @@ private fun MainNavigationItems(
                 if (selected) onReSelect(destination) else onSelect(destination)
             },
             icon = {
-                if (destination !== MainDestination.User || userAvatar == null) {
-                    Icon(
-                        painter = rememberAnimatedVectorPainter(
-                            animatedImageVector = AnimatedImageVector.animatedVectorResource(destination.iconRes),
-                            atEnd = selected
-                        ),
-                        modifier = Modifier.size(Sizes.Tiny),
+                if (destination === MainDestination.User && userAvatar != null) {
+                    UserNavigationItemIcon(selected, userAvatar)
+                } else {
+                    MainDestinationIcon(
+                        dest = destination,
+                        selected = selected,
                         contentDescription = stringResource(destination.titleRes),
                     )
-                } else {
-                    UserNavigationItemIcon(selected, userAvatar)
                 }
             },
             label = if (!isWindowHeightCompact && bottomNavLabel.visible(selected)) {

@@ -1,49 +1,53 @@
 package com.huanchengfly.tieba.post.ui.page.main.home
 
-import androidx.activity.compose.ReportDrawnWhen
-import androidx.compose.animation.AnimatedContentScope
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
-import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ViewAgenda
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,730 +56,625 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.paging.compose.LazyPagingItems
-import androidx.paging.compose.collectAsLazyPagingItems
-import androidx.paging.compose.itemContentType
-import androidx.paging.compose.itemKey
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.rememberLottieComposition
-import com.google.accompanist.placeholder.PlaceholderDefaults
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.arch.isOverlapping
-import com.huanchengfly.tieba.post.core.database.model.History
-import com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedCard
-import com.huanchengfly.tieba.post.core.designsystem.component.M3ESegmentedItem
-import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.LocalNavSuiteScaffoldState
-import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType.Companion.isFloatingNavigationBar
-import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType.Companion.isNavigationBar
-import com.huanchengfly.tieba.post.core.designsystem.theme.DefaultDarkColors
+import com.huanchengfly.tieba.post.arch.GlobalEvent
+import com.huanchengfly.tieba.post.arch.emitGlobalEvent
+import com.huanchengfly.tieba.post.core.designsystem.component.LocalM3EFloatingDockClearance
+import com.huanchengfly.tieba.post.core.designsystem.component.LocalM3EFloatingDockState
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
-import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
-import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
-import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
-import com.huanchengfly.tieba.post.core.designsystem.theme.m3eElevatedContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
 import com.huanchengfly.tieba.post.core.ui.animation.localSharedBounds
-import com.huanchengfly.tieba.post.core.ui.component.ActionItem
-import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
-import com.huanchengfly.tieba.post.core.ui.component.M3ESearchPill
-import com.huanchengfly.tieba.post.core.ui.component.PositiveButton
-import com.huanchengfly.tieba.post.core.ui.context.LocalUISettings
-import com.huanchengfly.tieba.post.core.ui.layout.isWindowHeightCompact
-import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
-import com.huanchengfly.tieba.post.core.ui.modifier.onCase
-import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
-import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
-import com.huanchengfly.tieba.post.ui.ForumTitleSharedBoundsKey
-import com.huanchengfly.tieba.post.ui.SearchToolbarSharedBoundsKey
+import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.ui.models.LikedForum
+import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.MainDestination
 import com.huanchengfly.tieba.post.ui.page.main.OnMainNavigationScrollTopEvent
-import com.huanchengfly.tieba.post.ui.page.main.bottomNavigationPlaceholder
-import com.huanchengfly.tieba.post.ui.page.main.explore.topAppBarBlurEffect
+import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
+import com.huanchengfly.tieba.post.ui.page.main.explore.concern.ConcernPage
+import com.huanchengfly.tieba.post.ui.page.main.explore.createThreadClickListeners
+import com.huanchengfly.tieba.post.ui.page.main.explore.hot.HotPage
+import com.huanchengfly.tieba.post.ui.page.main.explore.personalized.PersonalizedPage
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
-import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
-import com.huanchengfly.tieba.post.ui.widgets.compose.LocalHazeState
-import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyVerticalGrid
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
-import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
-import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarPaged
-import com.huanchengfly.tieba.post.ui.widgets.compose.color
-import com.huanchengfly.tieba.post.ui.widgets.compose.placeholder
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
-import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.utils.ColorUtils
 import com.huanchengfly.tieba.post.utils.LocalAccount
-import com.huanchengfly.tieba.post.utils.TiebaUtil
-import dev.chrisbanes.haze.hazeSource
-import kotlin.random.Random
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
-private val FORUM_AVATAR_SIZE = 40.dp
+private enum class AggregateTab(val labelRes: Int) {
+    Pinned(R.string.title_top_forum),
+    Concern(R.string.title_concern),
+    Personalized(R.string.title_personalized),
+    Hot(R.string.title_hot),
+}
 
-@Preview("DummySearchBox")
+private const val PillSectionHeightDp = 64f
+private const val CollapseTravelDp = 64f
+private const val TabStripHeightDp = 50f
+
+/**
+ * Tab 1 — Re:Source-style aggregate home.
+ *
+ * Pinned forum pills (avatar + name + Lv badge) and the 置顶/关注/推荐/热榜 feed live on one shared
+ * canvas with no top app bar. Scrolling up collapses the pill strip 1:1 (height + fade + parallax +
+ * depth scale) until the trackless tonal tab strip pins cleanly below the status bar.
+ */
 @Composable
-private fun DummySearchBoxPreview() {
-    Column {
-        TiebaLiteTheme {
-            DummySearchBox(onClick = {})
-        }
-
-        TiebaLiteTheme(colorSchemeExt = DefaultDarkColors) {
-            DummySearchBox(onClick = {})
-        }
-    }
-}
-
-@Composable
-private fun DummySearchBox(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    M3ESearchPill(
-        placeholder = stringResource(id = R.string.hint_search),
-        onClick = onClick,
-        modifier = modifier,
-    )
-}
-
-@Composable
-private fun Header(
-    text: String,
-    modifier: Modifier = Modifier,
-    trailingContent: (@Composable RowScope.() -> Unit)? = null,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = M3ESpacing.Xs, vertical = M3ESpacing.Sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        if (trailingContent != null) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Xs),
-                content = trailingContent,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ForumItemPlaceholder(showAvatar: Boolean) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp),
-        shape = RoundedCornerShape(M3ERadius.GroupOuter),
-        color = MaterialTheme.colorScheme.m3eCardContainer,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val placeholderColor = PlaceholderDefaults.color()
-
-            if (showAvatar) {
-                Box(
-                    modifier = Modifier
-                        .size(FORUM_AVATAR_SIZE)
-                        .placeholder(color = placeholderColor, shape = CircleShape),
-                )
-                Spacer(modifier = Modifier.width(14.dp))
-            }
-
-            Text(
-                text = "",
-                modifier = Modifier
-                    .weight(1.0f)
-                    .placeholder(color = placeholderColor),
-            )
-
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .width(48.dp)
-                    .height(22.dp)
-                    .placeholder(color = placeholderColor, shape = CircleShape),
-            )
-        }
-    }
-}
-
-@Composable
-fun HistoryItem(
-    modifier: Modifier = Modifier,
-    title: String,
-    avatar: @Composable RowScope.() -> Unit,
-    color: Color,
-    contentColor: Color,
-    onClick: () -> Unit = {},
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.height(IntrinsicSize.Min),
-        shape = CircleShape,
-        color = color,
-        contentColor = contentColor,
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 6.dp, top = 4.dp, end = 14.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
-        ) {
-            avatar()
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun HistoryCard(
-    modifier: Modifier = Modifier,
-    history: List<History>,
-    onClick: (History) -> Unit,
-) {
-    var expandHistoryForum by rememberSaveable { mutableStateOf(true) }
-    val degrees by animateFloatAsState(
-        targetValue = if (expandHistoryForum) 180f else 0f,
-        label = "ExpandRotateAnim",
-    )
-
-    M3EGroupedCard(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.m3eCardContainer,
-        contentPadding = PaddingValues(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Sm),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickableNoIndication { expandHistoryForum = !expandHistoryForum }
-                .padding(vertical = M3ESpacing.Xs),
-        ) {
-            Text(
-                text = stringResource(id = R.string.title_history_forum),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
-                contentDescription = stringResource(id = R.string.desc_show),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.graphicsLayer { rotationZ = degrees },
-            )
-        }
-
-        AnimatedVisibility(visible = expandHistoryForum) {
-            LazyRow(
-                contentPadding = PaddingValues(vertical = M3ESpacing.Xs),
-                horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
-            ) {
-                items(items = history, key = { it.id }) {
-                    HistoryItem(
-                        title = it.name,
-                        avatar = { Avatar(data = it.avatar, size = Sizes.Tiny) },
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        onClick = { onClick(it) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@NonRestartableComposable
-@Composable
-private fun ForumItemContent(
-    forum: LikedForum,
-    showAvatar: Boolean,
-    position: M3EGroupPosition = M3EGroupPosition.Single,
-) {
-    val levelColor = Color(com.huanchengfly.tieba.post.utils.ColorUtils.getIconColorByLevel(forum.level.filter { it.isDigit() }.toIntOrNull() ?: 1))
-    M3ESegmentedItem(
-        position = position,
-        containerColor = MaterialTheme.colorScheme.m3eCardContainer,
-        contentPadding = PaddingValues(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Md),
-        leadingContent = if (showAvatar) {
-            {
-                Avatar(
-                    data = forum.avatar,
-                    size = FORUM_AVATAR_SIZE,
-                    modifier = Modifier.localSharedBounds(key = ForumAvatarSharedBoundsKey(forum.name, null)),
-                )
-            }
-        } else {
-            null
-        },
-        headlineContent = {
-            Box {
-                Text(
-                    text = forum.name,
-                    modifier = Modifier.onCase(showAvatar) {
-                        localSharedBounds(key = ForumTitleSharedBoundsKey(forum.name, null))
-                    },
-                    overflow = TextOverflow.MiddleEllipsis,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.titleSmall,
-                )
-            }
-        },
-        trailingContent = {
-            M3EPillTag(
-                text = forum.level,
-                leadingIcon = if (forum.signed) Icons.Rounded.Check else null,
-                containerColor = if (forum.signed) levelColor.copy(alpha = 0.18f) else MaterialTheme.colorScheme.m3eElevatedContainer,
-                contentColor = if (forum.signed) levelColor else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-    )
-}
-
-private fun LazyGridScope.forumItems(
-    forums: LazyPagingItems<LikedForum>,
-    isTopPinnedForum: Boolean,
-    showAvatar: Boolean,
-    listSingle: Boolean,
-    onClick: (forum: LikedForum) -> Unit,
-    onUnfollow: (forum: LikedForum) -> Unit,
-    onPinnedForumChanged: (forum: LikedForum, isTop: Boolean) -> Unit,
-) {
-    val contentType: (index: Int) -> Any? = forums.itemContentType {
-        if (showAvatar) ForumType.ListItem else ForumType.GridItem
-    }
-
-    items(count = forums.itemCount, key = forums.itemKey { it.id }, contentType = contentType) { index ->
-        val context = LocalContext.current
-        val forum = forums[index]
-        val position = if (listSingle) {
-            M3EGroupPosition.of(index = index, count = forums.itemCount)
-        } else {
-            M3EGroupPosition.Single
-        }
-        val spacingModifier = if (listSingle) {
-            Modifier.padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.GroupItemGap / 2)
-        } else {
-            Modifier.padding(horizontal = M3ESpacing.Sm, vertical = M3ESpacing.Sm)
-        }
-
-        if (forum != null) {
-            LongClickMenu(
-                menuContent = {
-                    TextMenuItem(text = if (isTopPinnedForum) R.string.menu_top_del else R.string.menu_top) {
-                        onPinnedForumChanged(forum, !isTopPinnedForum)
-                    }
-                    TextMenuItem(text = R.string.title_copy_forum_name) {
-                        TiebaUtil.copyText(context, forum.name)
-                    }
-                    TextMenuItem(text = R.string.button_unfollow) {
-                        onUnfollow(forum)
-                    }
-                },
-                modifier = Modifier
-                    .animateItem(fadeInSpec = null, fadeOutSpec = null)
-                    .then(spacingModifier),
-                shape = RoundedCornerShape(M3ERadius.GroupOuter),
-                onClick = { onClick(forum) },
-            ) {
-                ForumItemContent(forum = forum, showAvatar = showAvatar, position = position)
-            }
-        } else {
-            Box(modifier = spacingModifier) {
-                ForumItemPlaceholder(showAvatar)
-            }
-        }
-    }
-}
-
-private val DefaultGridSpan: LazyGridItemSpanScope.() -> GridItemSpan = {
-    GridItemSpan(maxLineSpan)
-}
-
-private sealed interface ForumType {
-    object Header : ForumType
-    object History : ForumType
-    object ListItem : ForumType
-    object GridItem : ForumType
-}
-
-@Composable
-fun AnimatedContentScope.HomePage(
-    onExploreClicked: () -> Unit = {},
-    onLoginClicked: () -> Unit,
-    onSearchClicked: () -> Unit,
+fun AggregateHomePage(
     onForumClicked: (LikedForum) -> Unit,
-    onHistoryClicked: (History) -> Unit,
-    viewModel: HomeViewModel = hiltViewModel<HomeViewModel>(),
+    onNavigate: (Destination) -> Unit,
+    onGoToForums: () -> Unit,
+    onLoginClicked: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: HomeAggregateViewModel = hiltViewModel(),
 ) {
     val loggedIn = LocalAccount.current != null
-    val hazeState = LocalHazeState.current
-    val sharedTransitionScope = LocalSharedTransitionScope.current
     val context = LocalContext.current
-    val navigationSuiteType = LocalNavSuiteScaffoldState.current.layoutType
-    val isFloatingNavigationBar = navigationSuiteType.isFloatingNavigationBar
-    val isNavigationBar = isFloatingNavigationBar || navigationSuiteType.isNavigationBar
-    val gridState = rememberLazyGridState()
-    val scrollBehavior = if (hazeState != null) TopAppBarDefaults.pinnedScrollBehavior() else null
+    val coroutineScope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val canvasColor = MaterialTheme.colorScheme.m3ePageCanvas
+    val dockState = LocalM3EFloatingDockState.current
+    val dockClearance = LocalM3EFloatingDockClearance.current
 
-    var unfollowForum by remember { mutableStateOf<LikedForum?>(null) }
-    val confirmUnfollowDialog = rememberDialogState()
-    unfollowForum?.let {
-        ConfirmDialog(
-            dialogState = confirmUnfollowDialog,
-            onConfirm = {
-                viewModel.onDislikeForum(forum = it)
-            },
-            onDismiss = { unfollowForum = null },
-            title = { Text(text = stringResource(R.string.button_unfollow)) },
+    val pinnedForumsOrNull by viewModel.pinnedForums.collectAsStateWithLifecycle()
+    val pinnedForums = pinnedForumsOrNull.orEmpty()
+    val suggestedForums by viewModel.suggestedForums.collectAsStateWithLifecycle()
+
+    val tabs = AggregateTab.entries
+    // Default to 推荐 for guests; logged-in users start on 置顶 (falling back to 推荐 when nothing pinned).
+    val pagerState = rememberPagerState(initialPage = if (loggedIn) 0 else 2, pageCount = { tabs.size })
+    val gridStates = remember {
+        List(tabs.size) { LazyStaggeredGridState() }
+    }
+
+    var defaultTabResolved by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(pinnedForums, loggedIn) {
+        if (!defaultTabResolved && pinnedForumsOrNull != null) {
+            defaultTabResolved = true
+            val target = when {
+                !loggedIn -> 2 // 推荐
+                pinnedForums.isEmpty() -> 2 // 推荐 when nothing pinned
+                else -> 0 // 置顶
+            }
+            if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
+                pagerState.scrollToPage(target)
+            }
+        }
+    }
+
+    // Also re-evaluate 置顶 -> 推荐 fallback later if user unpins everything while sitting on 置顶.
+    LaunchedEffect(pinnedForums, loggedIn, defaultTabResolved) {
+        if (defaultTabResolved && loggedIn && pinnedForums.isEmpty() &&
+            tabs.getOrNull(pagerState.currentPage) == AggregateTab.Pinned
         ) {
-            Text(text = stringResource(R.string.title_dialog_unfollow_forum, it.name))
+            pagerState.animateScrollToPage(2)
         }
     }
 
-    MyScaffold(
-        useMD2Layout = hazeState == null,
-        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
-        topBar = {
-            TopAppBarPaged(
-                modifier = Modifier
-                    .topAppBarBlurEffect(
-                        hazeState = hazeState,
-                        blurEnabled = { gridState.canScrollBackward || scrollBehavior?.isOverlapping == true },
-                    ),
-                title = {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (!isNavigationBar) {
-                            Text(
-                                text = stringResource(R.string.title_main),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                        DummySearchBox(
-                            modifier = Modifier
-                                .weight(1f)
-                                .localSharedBounds(SearchToolbarSharedBoundsKey, zIndexInOverlay = 2.0f),
-                            onClick = onSearchClicked,
-                        )
-                    }
-                },
-                actions = {
-                    ActionItem(
-                        icon = Icons.Outlined.ViewAgenda,
-                        contentDescription = R.string.title_switch_list_single,
-                        onClick = viewModel::onListModeChanged,
-                    )
-                },
-                scrollBehavior = scrollBehavior,
-                canScrollBackward = {
-                    sharedTransitionScope?.isTransitionActive != true && !transition.isRunning && gridState.canScrollBackward
-                },
-            ) {
-                if (!isNavigationBar) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                }
-            }
-        },
-        bottomBar = bottomNavigationPlaceholder,
-        bottomBarAtop = isFloatingNavigationBar,
-    ) { contentPaddings ->
-        val coroutineScope = rememberCoroutineScope()
-        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-        val forums = viewModel.forums.collectAsLazyPagingItems()
-        val pinnedForums = viewModel.pinnedForums.collectAsLazyPagingItems()
-        val historyForums by viewModel.historyFlow.collectAsStateWithLifecycle()
+    val density = LocalDensity.current
+    val collapseRangePx = with(density) { CollapseTravelDp.dp.toPx() }
 
-        val isEmpty = pinnedForums.itemCount == 0 && forums.itemCount == 0
-        val isPinnedNotEmpty = pinnedForums.itemCount > 0
-
-        val listSingle = LocalUISettings.current.homeForumList
-        val gridCells = remember(listSingle) {
-            if (listSingle) GridCells.Fixed(1) else GridCells.Adaptive(180.dp)
-        }
-
-        val onUnfollow: (LikedForum) -> Unit = {
-            unfollowForum = it
-            confirmUnfollowDialog.show()
-        }
-
-        OnMainNavigationScrollTopEvent<MainDestination.Home>(
-            coroutineScope = coroutineScope,
-            topAppBarState = scrollBehavior?.state,
-            scrollableState = { gridState },
+    // Fraction lives in snapshot state read only inside layout/graphicsLayer phases (no recomposition).
+    var collapseFraction by remember { mutableFloatStateOf(0f) }
+    var springJob by remember { mutableStateOf<Job?>(null) }
+    val expressiveSpringExplicit = remember {
+        spring<Float>(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+            visibilityThreshold = 0.002f,
         )
+    }
 
-        Box(modifier = Modifier.fillMaxSize()) {
-            PullToRefreshBox(
-                isRefreshing = historyForums != null && uiState.isLoading,
-                onRefresh = viewModel::onRefresh,
-                enabled = loggedIn,
-                contentPadding = contentPaddings,
-            ) {
-                StateScreen(
-                    modifier = Modifier
-                        .onNotNull(hazeState?.state) { hazeSource(state = it) },
-                    isEmpty = isEmpty,
-                    isError = uiState.error != null,
-                    isLoading = historyForums == null || uiState.isLoading,
-                    onReload = viewModel::onRefresh.takeIf { loggedIn },
-                    emptyScreen = {
-                        if (loggedIn) {
-                            EmptyScreen(onExploreClicked = onExploreClicked)
-                        } else {
-                            GuestScreen(onExploreClicked = onExploreClicked, onLoginClicked = onLoginClicked)
-                        }
-                    },
-                    loadingScreen = {
-                        HomePageSkeletonScreen(listSingle = listSingle, gridCells = gridCells)
-                    },
-                    errorScreen = { ErrorScreen(error = uiState.error) },
-                    screenPadding = contentPaddings,
-                ) {
-                    MyLazyVerticalGrid(
-                        columns = gridCells,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .onNotNull(scrollBehavior) { nestedScroll(it.nestedScrollConnection) },
-                        state = gridState,
-                        contentPadding = if (loggedIn) {
-                            contentPaddings + PaddingValues(bottom = 52.dp)
-                        } else {
-                            contentPaddings
-                        },
-                    ) {
-                        historyForums?.takeUnless { it.isEmpty() }?.let { history ->
-                            item(key = ForumType.History.hashCode(), DefaultGridSpan, { ForumType.History }) {
-                                HistoryCard(
-                                    history = history,
-                                    onClick = onHistoryClicked,
-                                    modifier = Modifier.padding(bottom = M3ESpacing.Sm),
-                                )
-                            }
-                        }
-
-                        if (isPinnedNotEmpty) {
-                            item(key = R.string.title_top_forum, DefaultGridSpan, { ForumType.Header }) {
-                                Header(
-                                    text = stringResource(id = R.string.title_top_forum),
-                                    modifier = Modifier.padding(top = M3ESpacing.Xs),
-                                )
-                            }
-                            forumItems(
-                                forums = pinnedForums,
-                                isTopPinnedForum = true,
-                                showAvatar = listSingle,
-                                listSingle = listSingle,
-                                onClick = onForumClicked,
-                                onUnfollow = onUnfollow,
-                                onPinnedForumChanged = viewModel::onPinnedForumChanged,
-                            )
-                        }
-
-                        if (!historyForums.isNullOrEmpty() || isPinnedNotEmpty) {
-                            item(key = R.string.forum_list_title, DefaultGridSpan, { ForumType.Header }) {
-                                Header(
-                                    text = stringResource(id = R.string.forum_list_title),
-                                    modifier = Modifier.padding(top = M3ESpacing.Sm),
-                                )
-                            }
-                        }
-                        forumItems(
-                            forums = forums,
-                            isTopPinnedForum = false,
-                            showAvatar = listSingle,
-                            listSingle = listSingle,
-                            onClick = onForumClicked,
-                            onUnfollow = onUnfollow,
-                            onPinnedForumChanged = viewModel::onPinnedForumChanged,
-                        )
-                    }
-                }
-            }
-
-            if (loggedIn) {
-                val isSinging by viewModel.isOkSignWorkerRunning.collectAsStateWithLifecycle(true)
-                Surface(
-                    onClick = { if (!isSinging) TiebaUtil.startSign(context) },
-                    enabled = !isSinging,
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    shadowElevation = 4.dp,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(contentPaddings)
-                        .padding(end = M3ESpacing.ScreenHorizontal, bottom = M3ESpacing.Lg),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
-                    ) {
-                        Icon(
-                            imageVector = ImageVector.vectorResource(id = R.drawable.ic_oksign),
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            text = stringResource(id = R.string.title_oksign),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
+    fun settleTo(target: Float, immediate: Boolean = false) {
+        springJob?.cancel()
+        springJob = coroutineScope.launch {
+            if (immediate) {
+                collapseFraction = target
+            } else {
+                animate(
+                    initialValue = collapseFraction,
+                    targetValue = target,
+                    animationSpec = expressiveSpringExplicit,
+                ) { value, _ -> collapseFraction = value }
             }
         }
-
-        ReportDrawnWhen { !uiState.isLoading }
     }
-}
 
-@NonRestartableComposable
-@Composable
-private fun ExploreButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    PositiveButton(
-        textRes = R.string.button_go_to_explore,
-        modifier = modifier,
-        colors = ButtonDefaults.filledTonalButtonColors(),
-        onClick = onClick,
-    )
-}
+    val collapseConnection = remember(collapseRangePx, coroutineScope) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                val dy = available.y
+                if (dy == 0f) return androidx.compose.ui.geometry.Offset.Zero
+                springJob?.cancel()
+                // Finger moves up (dy < 0) -> collapse grows; pull down (dy > 0) -> expand.
+                collapseFraction = (collapseFraction - dy / collapseRangePx).coerceIn(0f, 1f)
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
 
-@Composable
-private fun HomePageSkeletonScreen(
-    modifier: Modifier = Modifier,
-    listSingle: Boolean,
-    gridCells: GridCells,
-) {
-    MyLazyVerticalGrid(
-        columns = gridCells,
-        modifier = modifier.padding(horizontal = M3ESpacing.Sm),
-        userScrollEnabled = false,
+            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                if (collapseFraction <= 0.001f) return androidx.compose.ui.unit.Velocity.Zero
+                val target = when {
+                    available.y < -250f -> 1f
+                    available.y > 250f -> 0f
+                    collapseFraction >= 0.5f -> 1f
+                    else -> 0f
+                }
+                if (kotlin.math.abs(target - collapseFraction) > 0.01f) {
+                    animate(
+                        initialValue = collapseFraction,
+                        targetValue = target,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow,
+                            visibilityThreshold = 0.002f,
+                        ),
+                    ) { value, _ -> collapseFraction = value }
+                }
+                return androidx.compose.ui.unit.Velocity.Zero
+            }
+        }
+    }
+
+    // Reselect handling: reset collapse and scroll active sub-list to top.
+    com.huanchengfly.tieba.post.arch.onGlobalEvent<GlobalEvent.ScrollToTop>(
+        coroutineScope,
+        filter = { it.tag is MainDestination.Home },
     ) {
-        items(24, key = { it }) {
-            ForumItemPlaceholder(listSingle)
+        settleTo(0f)
+        dockState?.show()
+        gridStates.getOrNull(pagerState.currentPage)?.let { state ->
+            if (state.canScrollBackward) state.animateScrollToItem(0)
         }
     }
-}
 
-@Composable
-private fun GuestScreen(
-    modifier: Modifier = Modifier,
-    onExploreClicked: () -> Unit,
-    onLoginClicked: () -> Unit,
-) {
-    TipScreen(
-        title = {
-            Text(text = stringResource(id = R.string.title_not_logged_in))
-        },
-        modifier = modifier,
-        image = {
-            if (isWindowHeightCompact()) return@TipScreen
-            val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.lottie_astronaut))
-            LottieAnimation(
-                composition = composition,
-                iterations = LottieConstants.IterateForever,
+    val threadClickListeners = remember(onNavigate) {
+        createThreadClickListeners(onNavigate)
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(canvasColor)
+            .nestedScroll(collapseConnection),
+    ) {
+        // Status bar + collapsible pills + trackless tab strip share the exact same surface background.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(canvasColor)
+                .statusBarsPadding(),
+        ) {
+            val densityLocal = LocalDensity.current
+            val pillFullHeightPx = with(densityLocal) { PillSectionHeightDp.dp.toPx() }
+
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(2f),
-            )
-        },
-        message = {
-            Text(text = stringResource(R.string.home_empty_login), textAlign = TextAlign.Center)
-        },
-        actions = {
-            Column(Modifier.widthIn(max = 400.dp)) {
-                PositiveButton(R.string.button_login, Modifier.fillMaxWidth(), onClick = onLoginClicked)
-
-                ExploreButton(modifier = Modifier.fillMaxWidth(), onClick = onExploreClicked)
-            }
-        },
-    )
-}
-
-@Composable
-private fun EmptyScreen(modifier: Modifier = Modifier, onExploreClicked: () -> Unit) {
-    TipScreen(
-        title = {
-            Text(text = stringResource(id = R.string.title_empty))
-        },
-        modifier = modifier,
-        image = {
-            if (isWindowHeightCompact()) return@TipScreen
-            val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.lottie_astronaut))
-            LottieAnimation(
-                composition = composition,
-                iterations = LottieConstants.IterateForever,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(2f),
-            )
-        },
-        actions = {
-            ExploreButton(Modifier.widthIn(max = 400.dp).fillMaxWidth(), onClick = onExploreClicked)
-        },
-    )
-}
-
-@Preview("HomePageSkeletonScreen")
-@Composable
-private fun HomePageSkeletonScreenPreview() = TiebaLiteTheme {
-    Surface {
-        HomePageSkeletonScreen(listSingle = true, gridCells = GridCells.Fixed(1))
-    }
-}
-
-@Preview("ForumItemContent")
-@Composable
-private fun ForumItemContentPreview() = TiebaLiteTheme {
-    val forums = (0..15).map { i ->
-        LikedForum(id = i.toLong(), name = "Forum $i", level = "Lv.${Random.nextInt(1, 99)}")
-    }
-    Surface {
-        Column(verticalArrangement = Arrangement.spacedBy(M3ESpacing.GroupItemGap)) {
-            forums.forEachIndexed { index, forum ->
-                ForumItemContent(
-                    forum = forum,
-                    showAvatar = false,
-                    position = M3EGroupPosition.of(index, forums.size),
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(
+                            constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+                        )
+                        val heightPx = (placeable.height * (1f - collapseFraction)).roundToInt().coerceAtLeast(0)
+                        layout(constraints.maxWidth, heightPx) {
+                            placeable.placeRelative(0, 0)
+                        }
+                    }
+                    .clipToBounds(),
+            ) {
+                PinnedPillRow(
+                    loggedIn = loggedIn,
+                    pinnedForums = pinnedForums,
+                    suggestedForums = suggestedForums,
+                    collapseFraction = collapseFraction,
+                    onForumClick = { forum ->
+                        onForumClicked(forum)
+                    },
+                    onAddClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                        onGoToForums()
+                    },
+                    onLoginClick = onLoginClicked,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(PillSectionHeightDp.dp)
+                        .graphicsLayer {
+                            val f = collapseFraction.coerceIn(0f, 1f)
+                            alpha = lerp(1f, 0f, (f * 1.18f).coerceIn(0f, 1f))
+                            val scale = lerp(1f, 0.94f, f)
+                            scaleX = scale
+                            scaleY = scale
+                            translationY = -pillFullHeightPx * 0.28f * f
+                        },
                 )
             }
+
+            AggregateTracklessTabs(
+                tabs = tabs,
+                pagerState = pagerState,
+                onSelect = { index ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    coroutineScope.launch {
+                        pagerState.animateScrollToPage(index)
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(TabStripHeightDp.dp),
+            )
+        }
+
+        HorizontalPager(
+            state = pagerState,
+            key = { tabs[it].name },
+            verticalAlignment = Alignment.Top,
+            flingBehavior = PagerDefaults.flingBehavior(pagerState, snapPositionalThreshold = 0.75f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+        ) { index ->
+            val listContentPadding = PaddingValues(bottom = dockClearance + 8.dp)
+            val gridState = gridStates[index]
+            val navigateDest: (Destination) -> Unit = { dest -> onNavigate(dest) }
+
+            when (tabs[index]) {
+                AggregateTab.Pinned -> {
+                    if (loggedIn) {
+                        PinnedFeedPage(
+                            contentPadding = listContentPadding,
+                            threadClickListeners = threadClickListeners,
+                            onGoToForums = onGoToForums,
+                            gridState = gridState,
+                        )
+                    } else {
+                        GuestPromptFeedState(
+                            contentPadding = listContentPadding,
+                            onAction = onLoginClicked,
+                        )
+                    }
+                }
+
+                AggregateTab.Concern -> {
+                    if (loggedIn) {
+                        ConcernPage(
+                            contentPadding = listContentPadding,
+                            threadClickListeners = threadClickListeners,
+                            gridState = gridState,
+                            onHideFab = {},
+                        )
+                    } else {
+                        GuestPromptFeedState(
+                            contentPadding = listContentPadding,
+                            onAction = onLoginClicked,
+                        )
+                    }
+                }
+
+                AggregateTab.Personalized -> PersonalizedPage(
+                    contentPadding = listContentPadding,
+                    threadClickListeners = threadClickListeners,
+                    gridState = gridState,
+                    onHideFab = {},
+                )
+
+                AggregateTab.Hot -> HotPage(
+                    contentPadding = listContentPadding,
+                    gridState = gridState,
+                    threadClickListeners = threadClickListeners,
+                    onNavigateHotTopic = { topic -> onNavigate(topic) },
+                    onHideFab = {},
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinnedPillRow(
+    loggedIn: Boolean,
+    pinnedForums: List<LikedForum>,
+    suggestedForums: List<LikedForum>,
+    collapseFraction: Float,
+    onForumClick: (LikedForum) -> Unit,
+    onAddClick: () -> Unit,
+    onLoginClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyRow(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        when {
+            !loggedIn -> {
+                item(key = "guest_login_pill") {
+                    Surface(
+                        onClick = onLoginClick,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shadowElevation = 0.dp,
+                        border = null,
+                        modifier = Modifier.height(44.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 12.dp, end = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Person,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = stringResource(R.string.tip_login_for_pin),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+
+            pinnedForums.isNotEmpty() -> {
+                items(items = pinnedForums, key = { it.id }) { forum ->
+                    PinnedForumPill(
+                        forum = forum,
+                        onClick = { onForumClick(forum) },
+                    )
+                }
+                item(key = "add_pin_pill") {
+                    AddPinPill(onClick = onAddClick)
+                }
+            }
+
+            else -> {
+                item(key = "empty_guide_pill") {
+                    Surface(
+                        onClick = onAddClick,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shadowElevation = 0.dp,
+                        border = null,
+                        modifier = Modifier.height(44.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 14.dp, end = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PushPin,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                            Text(
+                                text = stringResource(R.string.tip_pin_forums_guide),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                    }
+                }
+                items(items = suggestedForums.take(5), key = { "suggest_${it.id}" }) { forum ->
+                    PinnedForumPill(forum = forum, onClick = { onForumClick(forum) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinnedForumPill(
+    forum: LikedForum,
+    onClick: () -> Unit,
+) {
+    val levelNum = forum.level.filter { it.isDigit() }.toIntOrNull() ?: 1
+    val levelColor = Color(ColorUtils.getIconColorByLevel(levelNum))
+
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 0.dp,
+        border = null,
+        modifier = Modifier.height(44.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 8.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Avatar(
+                data = forum.avatar,
+                size = 24.dp,
+            )
+            Text(
+                text = forum.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 116.dp),
+            )
+            Surface(
+                shape = CircleShape,
+                color = levelColor.copy(alpha = 0.16f),
+                shadowElevation = 0.dp,
+            ) {
+                Text(
+                    text = forum.level.ifBlank { "Lv.$levelNum" },
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = levelColor,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddPinPill(onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 0.dp,
+        border = null,
+        modifier = Modifier.size(44.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = stringResource(R.string.tip_pin_feed_manage),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Trackless M3E tab row for Aggregate Home — one sliding soft tonal pill and pure text for unselected.
+ */
+@Composable
+private fun AggregateTracklessTabs(
+    tabs: List<AggregateTab>,
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier = modifier) {
+        val density = LocalDensity.current
+        val count = tabs.size
+        val slotWidth = maxWidth / count
+        val slotWidthPx = with(density) { slotWidth.toPx() }
+        val pagePosition = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+            .coerceIn(0f, (count - 1).toFloat())
+
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(x = (pagePosition * slotWidthPx).roundToInt(), y = 0) }
+                .width(slotWidth)
+                .fillMaxHeight()
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+                .clip(CircleShape)
+                .background(
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
+                    shape = CircleShape,
+                ),
+        )
+
+        Row(
+            modifier = Modifier.fillMaxSize().selectableGroup(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                val selected = pagerState.currentPage == index
+                val textColor by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                    label = "AggregateTabColor",
+                )
+                val interactionSource = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .selectable(
+                            selected = selected,
+                            onClick = { onSelect(index) },
+                            role = Role.Tab,
+                            interactionSource = interactionSource,
+                            indication = null,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(tab.labelRes),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontSize = 15.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = textColor,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GuestPromptFeedState(
+    contentPadding: PaddingValues,
+    onAction: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(contentPadding)
+            .padding(horizontal = 24.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = stringResource(R.string.title_not_logged_in),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Surface(
+            onClick = onAction,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ) {
+            Text(
+                text = stringResource(R.string.button_login),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 28.dp, vertical = 10.dp),
+            )
         }
     }
 }

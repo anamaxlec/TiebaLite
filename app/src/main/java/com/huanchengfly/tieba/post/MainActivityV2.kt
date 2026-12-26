@@ -342,6 +342,7 @@ class MainActivityV2 : AppCompatActivity() {
         private fun rememberTopNavKeys(): List<NavKey> = remember {
             listOf(
                 MainDestination.Home,
+                MainDestination.Forums,
                 MainDestination.Explore,
                 MainDestination.Notification,
                 MainDestination.User,

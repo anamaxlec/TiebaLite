@@ -22,7 +22,8 @@ import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.navigation.defaultContentKey
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.explore.ExplorePage
-import com.huanchengfly.tieba.post.ui.page.main.home.HomePage
+import com.huanchengfly.tieba.post.ui.page.main.forums.ForumsPage
+import com.huanchengfly.tieba.post.ui.page.main.home.AggregateHomePage
 import com.huanchengfly.tieba.post.ui.page.main.notifications.NotificationsPage
 import com.huanchengfly.tieba.post.ui.page.main.user.UserPage
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalHazeState
@@ -42,23 +43,39 @@ fun EntryProviderScope<NavKey>.mainEntry(
         floatingDockState = floatingDockState,
         floatingDockClearance = floatingDockClearance,
     ) {
-        HomePage(
-            onExploreClicked = {
-                navigator.navigate(key = MainDestination.Explore)
+        AggregateHomePage(
+            onForumClicked = { forum ->
+                navigator.navigate(key = Destination.Forum(forumName = forum.name, avatar = forum.avatar))
             },
-            onLoginClicked = {
-                navigator.navigate(key = Destination.Login)
-            },
-            onSearchClicked = {
-                navigator.navigate(key = Destination.Search)
-            },
-            onForumClicked = {
-                navigator.navigate(key = Destination.Forum(forumName = it.name, avatar = it.avatar))
-            },
-            onHistoryClicked = {
-                navigator.navigate(key = Destination.Forum(forumName = it.name))
-            }
+            onNavigate = { dest -> navigator.navigate(key = dest) },
+            onGoToForums = { navigator.navigate(key = MainDestination.Forums) },
+            onLoginClicked = { navigator.navigate(key = Destination.Login) },
         )
+    }
+
+    animatedEntry<MainDestination.Forums>(
+        hazeState = hazeState,
+        navSuiteScaffoldState = navSuiteScaffoldState,
+        floatingDockState = floatingDockState,
+        floatingDockClearance = floatingDockClearance,
+    ) {
+        val loggedIn = LocalAccount.current != null
+        key(loggedIn) {
+            ForumsPage(
+                onExploreClicked = {
+                    navigator.navigate(key = MainDestination.Explore)
+                },
+                onLoginClicked = {
+                    navigator.navigate(key = Destination.Login)
+                },
+                onForumClicked = {
+                    navigator.navigate(key = Destination.Forum(forumName = it.name, avatar = it.avatar))
+                },
+                onHistoryClicked = {
+                    navigator.navigate(key = Destination.Forum(forumName = it.name))
+                },
+            )
+        }
     }
 
     animatedEntry<MainDestination.Explore>(

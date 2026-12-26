@@ -193,8 +193,8 @@ data class M3EFloatingDockAction(
  * - Pure tonal floating capsule (`surfaceContainerHigh`) with zero shadow and zero border,
  *   relying on M3E surface color steps for crisp separation from the canvas.
  * - Default icon-only 56dp height with concentric 48dp inner selection pills, spring scale, and haptics.
- * - Detached matching-height tonal FAB (primaryContainer, 0dp shadow, 0dp border) on the trailing side
- *   (10dp gap), smoothly morphing icon as the active top-level tab changes.
+ * - Detached matching-height circular tonal FAB (primaryContainer, 0dp shadow, 0dp border) on the
+ *   trailing side (10dp gap), hosting the persistent global search action.
  * - Scroll-reactive spring slide down/up via [dockState] and full edge-to-edge `navigationBars` inset handling.
  */
 @Composable
@@ -215,7 +215,7 @@ fun M3EFloatingNavDock(
     selectedContentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
     unselectedContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     shadowElevation: Dp = 0.dp,
-    fabShape: Shape = RoundedCornerShape(19.dp),
+    fabShape: Shape = CircleShape,
     dockModifier: Modifier = Modifier,
 ) {
     val isShown = visible && (dockState?.expanded ?: true)

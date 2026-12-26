@@ -166,13 +166,7 @@ private fun NotificationsToolBar(
                     )
                 }
             },
-            actions = {
-                ActionItem(
-                    icon = Icons.Rounded.Search,
-                    contentDescription = stringResource(id = R.string.title_search),
-                    onClick = onSearchClicked,
-                )
-            },
+            actions = {},
             scrollBehavior = scrollBehavior,
             canScrollBackward = canScrollBackward,
         ) {
@@ -190,13 +184,7 @@ private fun NotificationsToolBar(
             navigationIcon = {
                 M3EBackButton(onClick = onBack, modifier = Modifier.padding(start = 8.dp))
             },
-            actions = {
-                ActionItem(
-                    icon = Icons.Rounded.Search,
-                    contentDescription = stringResource(id = R.string.title_search),
-                    onClick = onSearchClicked,
-                )
-            },
+            actions = {},
             scrollBehavior = scrollBehavior,
             canScrollBackward = canScrollBackward,
         ) {

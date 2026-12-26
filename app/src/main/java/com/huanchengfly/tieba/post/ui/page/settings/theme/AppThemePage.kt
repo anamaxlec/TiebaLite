@@ -50,6 +50,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
@@ -146,7 +147,7 @@ import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.ui.common.theme.compose.PaletteBackground
 import com.huanchengfly.tieba.post.ui.models.Like
 import com.huanchengfly.tieba.post.ui.page.main.MainDestination
-import com.huanchengfly.tieba.post.ui.page.main.home.HistoryItem
+import com.huanchengfly.tieba.post.ui.page.main.forums.HistoryItem
 import com.huanchengfly.tieba.post.ui.page.main.iconRes
 import com.huanchengfly.tieba.post.ui.page.main.titleRes
 import com.huanchengfly.tieba.post.ui.page.main.user.StatCard
@@ -597,7 +598,7 @@ fun UserPostCardWidget(modifier: Modifier = Modifier, account: Account?, postTex
 @Composable
 private fun CompactNavigationDrawer(modifier: Modifier = Modifier) {
     var selected by remember { mutableIntStateOf(0) }
-    val navItems = listOf(MainDestination.Home, MainDestination.Explore, MainDestination.Notification, MainDestination.User)
+    val navItems = listOf(MainDestination.Home, MainDestination.Forums, MainDestination.Notification, MainDestination.User)
 
     Column(
         modifier = modifier
@@ -610,14 +611,22 @@ private fun CompactNavigationDrawer(modifier: Modifier = Modifier) {
                 onClick = { if (index != selected) { selected = index } },
                 label = { Text(text = stringResource(navigationItem.titleRes)) },
                 icon = {
-                    Icon(
-                        painter = rememberAnimatedVectorPainter(
-                            animatedImageVector = AnimatedImageVector.animatedVectorResource(navigationItem.iconRes),
-                            atEnd = index == selected
-                        ),
-                        contentDescription = null,
-                        modifier = Modifier.size(Sizes.Tiny)
-                    )
+                    if (navigationItem == MainDestination.Forums) {
+                        Icon(
+                            imageVector = Icons.Outlined.Forum,
+                            contentDescription = null,
+                            modifier = Modifier.size(Sizes.Tiny),
+                        )
+                    } else {
+                        Icon(
+                            painter = rememberAnimatedVectorPainter(
+                                animatedImageVector = AnimatedImageVector.animatedVectorResource(navigationItem.iconRes),
+                                atEnd = index == selected
+                            ),
+                            contentDescription = null,
+                            modifier = Modifier.size(Sizes.Tiny)
+                        )
+                    }
                 }
             )
         }

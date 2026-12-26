@@ -226,13 +226,7 @@ fun AnimatedContentScope.ExplorePage(
                         Text(text = stringResource(R.string.title_explore))
                     }
                 },
-                actions = {
-                    ActionItem(
-                        icon = Icons.Rounded.Search,
-                        contentDescription = R.string.title_search,
-                        onClick = { navigator.navigate(key = Destination.Search) }
-                    )
-                },
+                actions = {},
                 scrollBehavior = scrollBehavior,
                 canScrollBackward = { // No transition running && canScrollBackward
                     sharedTransitionScope?.isTransitionActive != true && !transition.isRunning &&

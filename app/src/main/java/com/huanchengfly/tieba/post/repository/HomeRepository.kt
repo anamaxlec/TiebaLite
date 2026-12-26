@@ -43,7 +43,12 @@ interface HomeRepository {
     fun getLikedForums(pinned: Boolean): Flow<PagingData<LikedForum>>
 
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
-    suspend fun getLikedForums(): Flow<List<LikedForum>>
+    fun getLikedForums(): Flow<List<LikedForum>>
+
+    /**
+     * Reactive list of the user's top-pinned forums (source of truth for home pills and aggregate feed).
+     */
+    fun observePinnedForumsList(): Flow<List<LikedForum>>
 
     suspend fun refresh(cached: Boolean)
 
@@ -106,12 +111,25 @@ class HomeRepositoryImpl @Inject constructor(
         .flowOn(Dispatchers.Default)
 
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
-    override suspend fun getLikedForums(): Flow<List<LikedForum>> = settingsRepo.accountUid
+    override fun getLikedForums(): Flow<List<LikedForum>> = settingsRepo.accountUid
         .flatMapLatest { uid ->
             localDataSource.observeAllSorted(uid).map { entityList ->
                 entityList.map(::mapUiModel)
             }
         }
+
+    override fun observePinnedForumsList(): Flow<List<LikedForum>> = settingsRepo.accountUid
+        .flatMapLatest { uid ->
+            if (uid <= 0) return@flatMapLatest flowOf(emptyList())
+            kotlinx.coroutines.flow.combine(
+                localDataSource.observePinnedForums(),
+                localDataSource.observeAllSorted(uid),
+            ) { pinnedIds, allForums ->
+                val pinnedSet = pinnedIds.toSet()
+                allForums.filter { it.id in pinnedSet }.map(::mapUiModel)
+            }
+        }
+        .flowOn(Dispatchers.Default)
 
     /**
      * Refresh the current user's liked forums

@@ -58,6 +58,13 @@
     <string name="title_remove_black">从黑名单移除</string>
     <string name="title_remove_white">从白名单移除</string>
     <string name="title_main">首页</string>
+    <string name="title_forums_tab">贴吧</string>
+    <string name="title_all_forums">全部贴吧</string>
+    <string name="title_aggregate_home">首页</string>
+    <string name="tip_pin_forums_guide">置顶常逛的吧</string>
+    <string name="tip_login_for_pin">登录后置顶常逛贴吧</string>
+    <string name="tip_pin_feed_empty">还没有置顶贴吧，去第 2 页添加置顶</string>
+    <string name="tip_pin_feed_manage">管理置顶</string>
     <string name="title_jump_page">跳页</string>
     <string name="tip_jump_page">当前 %1$d/%2$d 页</string>
     <string name="title_default">贴吧 Lite</string>
