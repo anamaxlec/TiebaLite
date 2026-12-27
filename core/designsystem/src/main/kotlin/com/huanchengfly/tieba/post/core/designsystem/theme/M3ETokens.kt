@@ -26,43 +26,61 @@ object M3ESpacing {
 }
 
 /**
+ * Computes the effective bottom padding from the bottom edge of the screen for floating
+ * bottom docks, contextual capsule bars, and the bottom search capsule.
+ *
+ * - Gesture-bar devices (e.g. `navBarBottom = 24.dp`): `24.dp + 10.dp = 34.dp`.
+ * - Gestureless full-screen devices (`navBarBottom = 0.dp` or `< 16.dp`): lifted to `26.dp`.
+ */
+fun computeFloatingDockBottomPadding(
+    navBarBottom: Dp,
+    standardExtra: Dp = 10.dp,
+    gesturelessFloor: Dp = 26.dp,
+): Dp = maxOf(navBarBottom + standardExtra, gesturelessFloor)
+
+/**
  * Dimensional metrics for floating bars, FABs and edge-to-edge bottom clearance.
  */
 object M3EMetrics {
-    /** Floating dock height when labels are shown. */
-    val FloatingDockHeight: Dp = 64.dp
+    val FloatingDockStandardBottomExtra: Dp = 10.dp
+    val FloatingDockGesturelessBottomFloor: Dp = 26.dp
 
-    /** Default icon-only floating dock height: sleek 56dp capsule with a 48dp concentric inner pill. */
+    /** Floating dock height when labels are shown (companion FAB is 10dp smaller for optical balance). */
+    val FloatingDockHeight: Dp = 64.dp
+    val FloatingDockLabeledFabSize: Dp = 54.dp
+
+    /** Default icon-only floating dock height: sleek 56dp capsule paired with a 50dp optical-balance FAB (6dp smaller). */
     val FloatingDockCompactHeight: Dp = 56.dp
-    val FloatingDockCompactFabSize: Dp = 52.dp
+    val FloatingDockCompactFabSize: Dp = 50.dp
     val FloatingDockIndicatorHeight: Dp = 48.dp
     val FloatingFabSize: Dp = 56.dp
     val FloatingDockToFabGap: Dp = 10.dp
     val FloatingDockHorizontalMargin: Dp = 16.dp
-    val FloatingDockBottomMargin: Dp = 12.dp
+    val FloatingDockBottomMargin: Dp = 10.dp
 
-    /** Contextual status capsule (Forum / Thread bottom bar) height. */
-    val ContextualCapsuleHeight: Dp = 48.dp
-    val ContextualCapsuleBottomMargin: Dp = 12.dp
+    /** Contextual status capsule (Forum / Thread / SubPosts bottom bar): 54dp capsule + 48dp FAB (6dp smaller). */
+    val ContextualCapsuleHeight: Dp = 54.dp
+    val ContextualCapsuleBottomMargin: Dp = 10.dp
     val ContextualPrimaryActionSize: Dp = 48.dp
 
     val FloatingToolbarHeight: Dp = 48.dp
-    val FloatingToolbarBottomMargin: Dp = 12.dp
+    val FloatingToolbarBottomMargin: Dp = 10.dp
 
     /**
-     * Extra scrollable clearance above system navigation bar insets so the last list item
-     * always clears the floating nav dock comfortably without visual clipping.
+     * Base scrollable clearance above system navigation bar insets (before gestureless floor lift)
+     * so the last list item always clears the floating nav dock comfortably without visual clipping.
      */
     val FloatingDockBottomClearance: Dp = FloatingDockCompactHeight + FloatingDockBottomMargin + 16.dp
 
     /**
-     * Extra scrollable clearance above system navigation bar insets for inner pages using
-     * [com.huanchengfly.tieba.post.core.designsystem.component.M3EContextualCapsuleBar].
+     * Base scrollable clearance above system navigation bar insets (before gestureless floor lift)
+     * for inner pages using [com.huanchengfly.tieba.post.core.designsystem.component.M3EContextualCapsuleBar].
      */
     val FloatingToolbarBottomClearance: Dp = ContextualCapsuleHeight + FloatingToolbarBottomMargin + 16.dp
 
     /**
-     * Extra bottom offset for Snackbars when a floating dock or floating toolbar is visible.
+     * Base bottom offset for Snackbars when a floating dock or floating toolbar is visible
+     * (pair with `rememberFloatingSnackbarBottomOffset` on gestureless devices).
      */
     val FloatingSnackbarBottomOffset: Dp = FloatingDockCompactHeight + FloatingDockBottomMargin + 10.dp
 }

@@ -95,7 +95,9 @@ import androidx.compose.ui.util.lerp
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3EElevation
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.computeFloatingDockBottomPadding
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -166,7 +168,53 @@ val LocalM3EFloatingDockState = compositionLocalOf<M3EFloatingDockState?> { null
 val LocalM3EFloatingDockClearance = compositionLocalOf { M3EMetrics.FloatingDockBottomClearance }
 
 /**
- * Returns the total bottom padding (system navigation bar + floating dock clearance) for edge-to-edge lists.
+ * Returns the effective bottom padding from the bottom edge of the screen for floating bars
+ * (lifts gestureless full-screen devices to 26.dp while keeping 10.dp extra on gesture-bar devices).
+ */
+@Composable
+fun rememberFloatingDockBottomPadding(
+    standardExtra: Dp = M3EMetrics.FloatingDockStandardBottomExtra,
+    gesturelessFloor: Dp = M3EMetrics.FloatingDockGesturelessBottomFloor,
+): Dp {
+    val navBarBottom = with(LocalDensity.current) {
+        WindowInsets.navigationBars.getBottom(this).toDp()
+    }
+    return computeFloatingDockBottomPadding(
+        navBarBottom = navBarBottom,
+        standardExtra = standardExtra,
+        gesturelessFloor = gesturelessFloor,
+    )
+}
+
+/**
+ * Returns the extra margin needed above `WindowInsets.navigationBars` so that the combined
+ * bottom offset equals [computeFloatingDockBottomPadding] (e.g. 26.dp when navBar is 0.dp,
+ * 10.dp when navBar is 24.dp).
+ */
+@Composable
+fun rememberFloatingDockExtraAboveNavBar(
+    standardExtra: Dp = M3EMetrics.FloatingDockStandardBottomExtra,
+    gesturelessFloor: Dp = M3EMetrics.FloatingDockGesturelessBottomFloor,
+): Dp {
+    val navBarBottom = with(LocalDensity.current) {
+        WindowInsets.navigationBars.getBottom(this).toDp()
+    }
+    return (computeFloatingDockBottomPadding(navBarBottom, standardExtra, gesturelessFloor) - navBarBottom)
+        .coerceAtLeast(0.dp)
+}
+
+/**
+ * Returns the Snackbar bottom offset above `navigationBars` insets so Snackbars sit cleanly
+ * above the elevated floating dock/capsule bar on both gestureless and gesture-bar devices.
+ */
+@Composable
+fun rememberFloatingSnackbarBottomOffset(
+    barHeight: Dp = M3EMetrics.FloatingDockCompactHeight,
+    gap: Dp = 10.dp,
+): Dp = barHeight + rememberFloatingDockExtraAboveNavBar() + gap
+
+/**
+ * Returns the total bottom padding (effective dock bottom margin + dock clearance) for edge-to-edge lists.
  */
 @Composable
 fun m3eFloatingDockBottomPadding(extra: Dp = 0.dp): Dp {
@@ -236,43 +284,49 @@ fun M3EFloatingNavDock(
 ) {
     val isShown = visible && (dockState?.expanded ?: true)
     val reduceMotion = rememberM3EReduceMotion()
-    val visibilityProgress by animateFloatAsState(
-        targetValue = if (isShown) 1f else 0f,
-        animationSpec = if (reduceMotion) tween(140) else MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "M3EFloatingNavDockVisibility",
-    )
+    // Choreographed staggered Animatables driven purely in graphicsLayer (120Hz zero recomposition):
+    // - Enter: main capsule floats up first; trailing FAB blooms 45ms later with spring overshoot + icon settle.
+    // - Exit: trailing FAB tucks away first; main capsule sinks softly 35ms later.
+    val capsuleProgress = remember { Animatable(0f) }
+    val fabProgress = remember { Animatable(0f) }
+    val capsuleEnterSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val fabEnterSpring = remember { spring<Float>(dampingRatio = 0.62f, stiffness = 380f) }
+    val fabExitSpring = remember { spring<Float>(dampingRatio = 0.85f, stiffness = 460f) }
+    val capsuleExitSpring = remember { spring<Float>(dampingRatio = 0.88f, stiffness = 420f) }
 
-    val density = LocalDensity.current
-    val navBarInsetPx = WindowInsets.navigationBars.getBottom(density)
-    val dockHeight = if (showLabels) M3EMetrics.FloatingDockHeight else M3EMetrics.FloatingDockCompactHeight
-    val hiddenTranslationPx = with(density) {
-        (dockHeight + M3EMetrics.FloatingDockBottomMargin + 36.dp).toPx() + navBarInsetPx
+    LaunchedEffect(isShown, reduceMotion) {
+        if (reduceMotion) {
+            val target = if (isShown) 1f else 0f
+            launch { capsuleProgress.animateTo(target, tween(130)) }
+            launch { fabProgress.animateTo(target, tween(130)) }
+        } else if (isShown) {
+            launch { capsuleProgress.animateTo(1f, capsuleEnterSpec) }
+            launch {
+                delay(45L)
+                fabProgress.animateTo(1f, fabEnterSpring)
+            }
+        } else {
+            launch { fabProgress.animateTo(0f, fabExitSpring) }
+            launch {
+                delay(35L)
+                capsuleProgress.animateTo(0f, capsuleExitSpring)
+            }
+        }
     }
 
-    if (visibilityProgress <= 0.01f && !isShown) return
+    val dockHeight = if (showLabels) M3EMetrics.FloatingDockHeight else M3EMetrics.FloatingDockCompactHeight
+    val effectiveBottomPadding = rememberFloatingDockBottomPadding()
+
+    if (!isShown && capsuleProgress.value <= 0.01f && fabProgress.value <= 0.01f) return
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(
                 start = M3EMetrics.FloatingDockHorizontalMargin,
                 end = M3EMetrics.FloatingDockHorizontalMargin,
-                bottom = M3EMetrics.FloatingDockBottomMargin,
-            )
-            .graphicsLayer {
-                if (reduceMotion) {
-                    translationY = 0f
-                    scaleX = 1f
-                    scaleY = 1f
-                } else {
-                    translationY = lerp(hiddenTranslationPx, 0f, visibilityProgress)
-                    val s = lerp(0.92f, 1f, visibilityProgress.coerceIn(0f, 1f))
-                    scaleX = s
-                    scaleY = s
-                }
-                alpha = visibilityProgress.coerceIn(0f, 1f)
-            },
+                bottom = effectiveBottomPadding,
+            ),
         contentAlignment = Alignment.BottomCenter,
     ) {
         val showAction = contextualAction != null && contextualAction.visible
@@ -284,11 +338,26 @@ fun M3EFloatingNavDock(
             horizontalArrangement = Arrangement.spacedBy(M3EMetrics.FloatingDockToFabGap, Alignment.CenterHorizontally),
         ) {
             // Floating Navigation Capsule — pure tonal surface, zero border, zero shadow.
-            // Backdrop blur is clipped strictly inside CircleShape before background drawing.
             Surface(
                 modifier = Modifier
                     .weight(1f)
-                    .height(dockHeight),
+                    .height(dockHeight)
+                    .graphicsLayer {
+                        val p = capsuleProgress.value
+                        val clamped = p.coerceIn(0f, 1f)
+                        if (reduceMotion) {
+                            translationY = 0f
+                            scaleX = 1f
+                            scaleY = 1f
+                        } else {
+                            val enterOffset = (if (isShown) 26.dp else 32.dp).toPx()
+                            translationY = (1f - p) * enterOffset
+                            val s = lerp(if (isShown) 0.94f else 0.95f, 1f, p)
+                            scaleX = s
+                            scaleY = s
+                        }
+                        alpha = clamped
+                    },
                 shape = CircleShape,
                 color = Color.Transparent,
                 contentColor = contentColor,
@@ -414,7 +483,7 @@ fun M3EFloatingNavDock(
                     val isFabPressed by fabInteractionSource.collectIsPressedAsState()
                     val reduceMotion = rememberM3EReduceMotion()
 
-                    val fabSize = if (showLabels) dockHeight else M3EMetrics.FloatingDockCompactFabSize
+                    val fabSize = if (showLabels) M3EMetrics.FloatingDockLabeledFabSize else M3EMetrics.FloatingDockCompactFabSize
                     val isCircleFab = fabShape == CircleShape
                     val pressMorph by animateFloatAsState(
                         targetValue = if (isFabPressed) 1f else 0f,
@@ -473,10 +542,20 @@ fun M3EFloatingNavDock(
                         modifier = Modifier
                             .size(fabSize)
                             .graphicsLayer {
-                                if (!reduceMotion) {
-                                    scaleX = fabScale
-                                    scaleY = fabScale
+                                val fp = fabProgress.value
+                                val fpClamped = fp.coerceIn(0f, 1f)
+                                if (reduceMotion) {
+                                    scaleX = 1f
+                                    scaleY = 1f
+                                    translationY = 0f
+                                } else {
+                                    val choreoScale = lerp(if (isShown) 0.52f else 0.58f, 1f, fp)
+                                    val combined = choreoScale * fabScale
+                                    scaleX = combined
+                                    scaleY = combined
+                                    translationY = (1f - fp) * (if (isShown) 20.dp else 22.dp).toPx()
                                 }
+                                alpha = fpClamped
                                 shape = animatedFabShape
                                 clip = true
                             }
@@ -500,7 +579,7 @@ fun M3EFloatingNavDock(
                         AnimatedContent(
                             targetState = action,
                             contentKey = { it.key },
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(21.dp),
                             transitionSpec = {
                                 (scaleIn(
                                     initialScale = 0.7f,
@@ -517,7 +596,14 @@ fun M3EFloatingNavDock(
                                 imageVector = target.icon,
                                 contentDescription = null,
                                 tint = fabContent,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier
+                                    .size(21.dp)
+                                    .graphicsLayer {
+                                        if (!reduceMotion) {
+                                            val fp = fabProgress.value
+                                            rotationZ = (1f - fp) * (if (isShown) -20f else 15f)
+                                        }
+                                    },
                             )
                         }
                     }

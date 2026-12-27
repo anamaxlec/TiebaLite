@@ -245,7 +245,9 @@ fun UserPage(viewModel: UserViewModel = hiltViewModel(), navigator: Navigator) {
         snackbarHost = {
             SwipeToDismissSnackbarHost(
                 hostState = LocalSnackbarHostState.current,
-                modifier = Modifier.padding(bottom = M3EMetrics.FloatingSnackbarBottomOffset),
+                modifier = Modifier.padding(
+                    bottom = com.huanchengfly.tieba.post.core.designsystem.component.rememberFloatingSnackbarBottomOffset(),
+                ),
             )
         },
         bottomBar = bottomNavigationPlaceholder,

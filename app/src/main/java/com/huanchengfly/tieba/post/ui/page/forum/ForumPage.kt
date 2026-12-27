@@ -462,7 +462,16 @@ fun ForumPage(
             }
         },
         snackbarHostState = snackbarHostState,
-        snackbarHost = { SwipeToDismissSnackbarHost(hostState = snackbarHostState, modifier = Modifier.padding(bottom = M3EMetrics.FloatingSnackbarBottomOffset)) },
+        snackbarHost = {
+            SwipeToDismissSnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(
+                    bottom = com.huanchengfly.tieba.post.core.designsystem.component.rememberFloatingSnackbarBottomOffset(
+                        barHeight = M3EMetrics.ContextualCapsuleHeight,
+                    ),
+                ),
+            )
+        },
     ) { contentPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
         StateScreen(
@@ -478,7 +487,8 @@ fun ForumPage(
             screenPadding = contentPadding
         ) {
             if (forumData != null) {
-                val listContentPadding = contentPadding + PaddingValues(bottom = M3EMetrics.FloatingToolbarBottomClearance + 4.dp)
+                val extraAboveNavBar = com.huanchengfly.tieba.post.core.designsystem.component.rememberFloatingDockExtraAboveNavBar()
+                val listContentPadding = contentPadding + PaddingValues(bottom = M3EMetrics.ContextualCapsuleHeight + extraAboveNavBar + 20.dp)
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier

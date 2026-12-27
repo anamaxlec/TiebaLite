@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -55,10 +56,15 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,12 +88,14 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eElevatedContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
 
+private val LocalM3EFabIconChoreoRotation = compositionLocalOf<() -> Float> { { 0f } }
+
 /**
  * Pure tonal M3E Re:Source-family dual-island floating dock bar (zero shadow, zero border).
  *
- * A sleek 52dp floating capsule pairs a live left-side status/sort chip with curated actions,
- * alongside an optional detached 52dp circular accent FAB (`M3EDualIslandActionFab`) spaced 10dp
- * to its right — sharing exact height, margins, and tonal language with the Home dock.
+ * A 54dp floating capsule pairs a live left-side status/sort chip with curated actions,
+ * alongside an optional detached 48dp circular accent FAB (`M3EDualIslandActionFab`, strictly
+ * 6dp smaller for optical balance) spaced 10dp to its right.
  */
 @Composable
 fun M3EContextualCapsuleBar(
@@ -97,20 +105,51 @@ fun M3EContextualCapsuleBar(
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     floatingActionButton: (@Composable () -> Unit)? = null,
     capsuleModifier: Modifier = Modifier,
-    capsuleHeight: Dp = M3EMetrics.FloatingDockCompactFabSize,
-    fabSize: Dp = M3EMetrics.FloatingDockCompactFabSize,
+    capsuleHeight: Dp = M3EMetrics.ContextualCapsuleHeight,
+    fabSize: Dp = M3EMetrics.ContextualPrimaryActionSize,
     content: @Composable RowScope.() -> Unit,
 ) {
-    if (!visible) return
+    val reduceMotion = rememberM3EReduceMotion()
+    // Choreographed staggered Animatables in graphicsLayer (120Hz zero recomposition):
+    // - Enter: main capsule floats up first; right FAB blooms 45ms later with spring overshoot + icon settle.
+    // - Exit: right FAB tucks away first; main capsule sinks softly 35ms later.
+    val capsuleProgress = remember { Animatable(0f) }
+    val fabProgress = remember { Animatable(0f) }
+    val capsuleEnterSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val fabEnterSpring = remember { spring<Float>(dampingRatio = 0.62f, stiffness = 380f) }
+    val fabExitSpring = remember { spring<Float>(dampingRatio = 0.85f, stiffness = 460f) }
+    val capsuleExitSpring = remember { spring<Float>(dampingRatio = 0.88f, stiffness = 420f) }
+
+    LaunchedEffect(visible, reduceMotion) {
+        if (reduceMotion) {
+            val target = if (visible) 1f else 0f
+            launch { capsuleProgress.animateTo(target, tween(130)) }
+            launch { fabProgress.animateTo(target, tween(130)) }
+        } else if (visible) {
+            launch { capsuleProgress.animateTo(1f, capsuleEnterSpec) }
+            launch {
+                delay(45L)
+                fabProgress.animateTo(1f, fabEnterSpring)
+            }
+        } else {
+            launch { fabProgress.animateTo(0f, fabExitSpring) }
+            launch {
+                delay(35L)
+                capsuleProgress.animateTo(0f, capsuleExitSpring)
+            }
+        }
+    }
+
+    val effectiveBottomPadding = rememberFloatingDockBottomPadding()
+    if (!visible && capsuleProgress.value <= 0.01f && fabProgress.value <= 0.01f) return
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(
                 start = M3EMetrics.FloatingDockHorizontalMargin,
                 end = M3EMetrics.FloatingDockHorizontalMargin,
-                bottom = M3EMetrics.ContextualCapsuleBottomMargin,
+                bottom = effectiveBottomPadding,
             ),
         contentAlignment = Alignment.BottomCenter,
     ) {
@@ -124,7 +163,21 @@ fun M3EContextualCapsuleBar(
             Surface(
                 modifier = Modifier
                     .weight(1f)
-                    .height(capsuleHeight),
+                    .height(capsuleHeight)
+                    .graphicsLayer {
+                        val p = capsuleProgress.value
+                        if (reduceMotion) {
+                            translationY = 0f
+                            scaleX = 1f
+                            scaleY = 1f
+                        } else {
+                            translationY = (1f - p) * (if (visible) 26.dp else 32.dp).toPx()
+                            val s = lerp(if (visible) 0.94f else 0.95f, 1f, p)
+                            scaleX = s
+                            scaleY = s
+                        }
+                        alpha = p.coerceIn(0f, 1f)
+                    },
                 shape = CircleShape,
                 color = containerColor,
                 contentColor = contentColor,
@@ -142,7 +195,7 @@ fun M3EContextualCapsuleBar(
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 5.dp),
+                            .padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         content = content,
@@ -151,22 +204,45 @@ fun M3EContextualCapsuleBar(
             }
 
             if (floatingActionButton != null) {
-                Box(
-                    modifier = Modifier.size(fabSize),
-                    contentAlignment = Alignment.Center,
-                    content = { floatingActionButton() },
-                )
+                val iconRotProvider: () -> Float = remember(visible, reduceMotion) {
+                    {
+                        if (reduceMotion) 0f
+                        else (1f - fabProgress.value) * (if (visible) -20f else 15f)
+                    }
+                }
+                CompositionLocalProvider(LocalM3EFabIconChoreoRotation provides iconRotProvider) {
+                    Box(
+                        modifier = Modifier
+                            .size(fabSize)
+                            .graphicsLayer {
+                                val fp = fabProgress.value
+                                if (reduceMotion) {
+                                    scaleX = 1f
+                                    scaleY = 1f
+                                    translationY = 0f
+                                } else {
+                                    val s = lerp(if (visible) 0.52f else 0.58f, 1f, fp)
+                                    scaleX = s
+                                    scaleY = s
+                                    translationY = (1f - fp) * (if (visible) 20.dp else 22.dp).toPx()
+                                }
+                                alpha = fp.coerceIn(0f, 1f)
+                            },
+                        contentAlignment = Alignment.Center,
+                        content = { floatingActionButton() },
+                    )
+                }
             }
         }
     }
 }
 
 /**
- * Detached 52dp family circular action button paired with [M3EContextualCapsuleBar].
+ * Detached 48dp family circular action button paired with the 54dp [M3EContextualCapsuleBar].
  *
- * Matches the Home dock's 52dp Search FAB pixel-for-pixel: zero shadow, zero border,
- * zero-allocation Circle -> Expressive Squircle (14dp) press morph, smooth color transition,
- * and expressive spring scale/icon crossfade when swapping roles (e.g. Back <-> BackToTop).
+ * Strictly 6dp smaller than its companion capsule to counter circular optical overshoot:
+ * zero shadow, zero border, Circle -> Expressive Squircle (14dp) press morph, smooth color
+ * crossfade, optional 90° elastic rotation morph + breathing scale pulse when switching roles.
  */
 @Composable
 fun M3EDualIslandActionFab(
@@ -176,7 +252,7 @@ fun M3EDualIslandActionFab(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.tertiaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onTertiaryContainer,
-    size: Dp = M3EMetrics.FloatingDockCompactFabSize,
+    size: Dp = M3EMetrics.ContextualPrimaryActionSize,
     iconRotationDegrees: Float = 0f,
     contentKey: Any = icon,
 ) {
@@ -184,6 +260,7 @@ fun M3EDualIslandActionFab(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val reduceMotion = rememberM3EReduceMotion()
+    val choreoRotProvider = LocalM3EFabIconChoreoRotation.current
 
     val pressMorph by animateFloatAsState(
         targetValue = if (isPressed) 1f else 0f,
@@ -213,12 +290,29 @@ fun M3EDualIslandActionFab(
     )
     val rot by animateFloatAsState(
         targetValue = iconRotationDegrees,
-        animationSpec = if (reduceMotion) tween(120) else spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = if (reduceMotion) tween(120) else MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "M3EDualIslandFabRot",
     )
+    // Soft elastic breathing pulse (1f -> 1.09f -> 1f) + light haptic when rotation role changes (e.g. <- <-> ^).
+    val morphPulse = remember { Animatable(1f) }
+    var lastRotation by remember { mutableFloatStateOf(iconRotationDegrees) }
+    LaunchedEffect(iconRotationDegrees, reduceMotion) {
+        if (lastRotation != iconRotationDegrees) {
+            lastRotation = iconRotationDegrees
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (!reduceMotion) {
+                morphPulse.snapTo(1f)
+                morphPulse.animateTo(
+                    targetValue = 1.09f,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+                )
+                morphPulse.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+                )
+            }
+        }
+    }
     val fabDiameter = size
     val fabShape: Shape = remember(fabDiameter) {
         object : Shape {
@@ -257,8 +351,9 @@ fun M3EDualIslandActionFab(
                 .size(size)
                 .graphicsLayer {
                     if (!reduceMotion) {
-                        scaleX = pressScale
-                        scaleY = pressScale
+                        val combined = pressScale * morphPulse.value
+                        scaleX = combined
+                        scaleY = combined
                     }
                     shape = fabShape
                     clip = true
@@ -298,8 +393,8 @@ fun M3EDualIslandActionFab(
                     contentDescription = contentDescription,
                     tint = fgColor,
                     modifier = Modifier
-                        .size(22.dp)
-                        .graphicsLayer { rotationZ = rot },
+                        .size(21.dp)
+                        .graphicsLayer { rotationZ = rot + choreoRotProvider() },
                 )
             }
         }

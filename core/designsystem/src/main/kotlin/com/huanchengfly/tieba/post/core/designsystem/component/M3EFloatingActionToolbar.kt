@@ -91,7 +91,8 @@ fun m3eFloatingToolbarBottomPadding(extra: Dp = 0.dp): Dp {
     val navBarBottom = with(LocalDensity.current) {
         WindowInsets.navigationBars.getBottom(this).toDp()
     }
-    return navBarBottom + M3EMetrics.FloatingToolbarBottomClearance + extra
+    return com.huanchengfly.tieba.post.core.designsystem.theme.computeFloatingDockBottomPadding(navBarBottom) +
+        M3EMetrics.ContextualCapsuleHeight + 16.dp + extra
 }
 
 /**

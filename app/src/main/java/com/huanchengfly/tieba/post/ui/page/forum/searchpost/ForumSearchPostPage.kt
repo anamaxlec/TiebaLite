@@ -166,7 +166,8 @@ fun ForumSearchPostPage(
             }
         },
         bottomBar = {
-            // Identical bottom capsule + reversible horizontal morph as global SearchPage.
+            // Identical bottom capsule + reversible horizontal morph as global SearchPage,
+            // sized to Forum's 48dp companion Search FAB and centered on its exact Y axis.
             M3EBottomSearchMorphBar(
                 keyword = inputKeyword,
                 onKeywordChange = { inputKeyword = it },
@@ -178,6 +179,11 @@ fun ForumSearchPostPage(
                 },
                 placeholderText = stringResource(R.string.hint_search_in_ba, forumName),
                 focusRequester = searchFocusRequester,
+                barHeight = com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics.ContextualPrimaryActionSize,
+                verticalCenterLift = (
+                    com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics.ContextualCapsuleHeight -
+                        com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics.ContextualPrimaryActionSize
+                    ) / 2f,
             )
         },
         snackbarHostState = snackbarHostState

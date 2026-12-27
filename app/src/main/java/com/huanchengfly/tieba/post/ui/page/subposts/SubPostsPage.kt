@@ -293,7 +293,10 @@ fun SubPostsPage(
             bottomBar = {},
             bottomHazeBlock = { blurEnabled = false },
         ) { padding ->
-            val contentPadding = padding.fixedTopBarPadding() + PaddingValues(bottom = M3EMetrics.FloatingToolbarBottomClearance + 24.dp)
+            val contentPadding = padding.fixedTopBarPadding() + PaddingValues(
+                bottom = M3EMetrics.ContextualCapsuleHeight +
+                    com.huanchengfly.tieba.post.core.designsystem.component.rememberFloatingDockExtraAboveNavBar() + 40.dp,
+            )
             var refreshSpinDegrees by remember { mutableIntStateOf(0) }
             val canScrollBack by remember { derivedStateOf { lazyListState.canScrollBackward } }
             val readingProgress by remember {
@@ -398,7 +401,8 @@ fun SubPostsPage(
                 }
             } } // End of Adaptive Container
 
-            // Re:Source x M3E dual-island dock for SubPosts: single-hand Back, status/progress, Refresh & smart 52dp FAB.
+            // Re:Source x M3E dual-island dock for SubPosts: 54dp capsule + detached 48dp smart circle FAB.
+            val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
             M3EContextualCapsuleBar(
                 modifier = Modifier.align(Alignment.BottomCenter),
                 floatingActionButton = {
@@ -415,23 +419,16 @@ fun SubPostsPage(
                                 }
                             },
                         )
-                    } else if (canScrollBack) {
-                        M3EDualIslandActionFab(
-                            icon = Icons.Rounded.ArrowUpward,
-                            contentDescription = stringResource(R.string.btn_back_to_top),
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                            contentKey = "sub_top",
-                            onClick = onScrollToTopClicked,
-                        )
                     } else {
+                        // Geometric 90° rotation morph: <- (0°) rotates smoothly into ^ (90°) on scroll.
                         M3EDualIslandActionFab(
                             icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.button_back),
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            contentKey = "sub_back",
-                            onClick = navigator::navigateUp,
+                            contentDescription = stringResource(if (canScrollBack) R.string.btn_back_to_top else R.string.button_back),
+                            containerColor = if (canScrollBack) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = if (canScrollBack) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                            iconRotationDegrees = if (canScrollBack) (if (isRtl) -90f else 90f) else 0f,
+                            contentKey = "sub_smart_back_top",
+                            onClick = if (canScrollBack) onScrollToTopClicked else navigator::navigateUp,
                         )
                     }
                 },

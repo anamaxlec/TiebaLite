@@ -273,13 +273,14 @@ fun MainPage(
     val hazeState: TbHazeState? = null
     val floatingDockState = rememberM3EFloatingDockState(initialExpanded = true)
     val useM3EFloatingDock = scaffoldState.layoutType.isFloatingNavigationBar
-    val dockClearance = remember(uiSettings.bottomNavLabel) {
+    val extraAboveNavBar = com.huanchengfly.tieba.post.core.designsystem.component.rememberFloatingDockExtraAboveNavBar()
+    val dockClearance = remember(uiSettings.bottomNavLabel, extraAboveNavBar) {
         val baseHeight = if (uiSettings.bottomNavLabel == NavigationLabel.NONE) {
             M3EMetrics.FloatingDockCompactHeight
         } else {
             M3EMetrics.FloatingDockHeight
         }
-        baseHeight + M3EMetrics.FloatingDockBottomMargin + 16.dp
+        baseHeight + extraAboveNavBar + 16.dp
     }
 
     // Ensure floating dock springs back into view whenever active destination changes

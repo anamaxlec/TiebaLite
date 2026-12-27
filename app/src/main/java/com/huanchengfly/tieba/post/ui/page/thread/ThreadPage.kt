@@ -525,7 +525,11 @@ fun ThreadPage(
             snackbarHost = {
                 SwipeToDismissSnackbarHost(
                     hostState = snackbarHostState,
-                    modifier = Modifier.padding(bottom = M3EMetrics.FloatingSnackbarBottomOffset),
+                    modifier = Modifier.padding(
+                        bottom = com.huanchengfly.tieba.post.core.designsystem.component.rememberFloatingSnackbarBottomOffset(
+                            barHeight = M3EMetrics.ContextualCapsuleHeight,
+                        ),
+                    ),
                 )
             },
             backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
@@ -598,7 +602,10 @@ fun ThreadPage(
                         .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
                     viewModel = viewModel,
                     lazyListState = lazyListState,
-                    contentPadding = contentPadding + PaddingValues(bottom = M3EMetrics.FloatingToolbarBottomClearance + 4.dp),
+                    contentPadding = contentPadding + PaddingValues(
+                        bottom = M3EMetrics.ContextualCapsuleHeight +
+                            com.huanchengfly.tieba.post.core.designsystem.component.rememberFloatingDockExtraAboveNavBar() + 20.dp,
+                    ),
                     topAppBarScrollBehavior = topAppBarScrollBehavior,
                     useStickyHeader = useStickyHeader && !useStickyHeaderWorkaround,
                     highlightedPostId = highlightedPostId,
@@ -732,7 +739,8 @@ fun ThreadPage(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.BottomCenter,
             ) {
-                // Re:Source x M3E dual-island dock: 52dp main capsule + detached 52dp family circle FAB.
+                // Re:Source x M3E dual-island dock: 54dp main capsule + detached 48dp family circle FAB (6dp smaller for optical balance).
+                val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
                 M3EContextualCapsuleBar(
                     floatingActionButton = {
                         if (showReplyFab) {
@@ -744,23 +752,16 @@ fun ThreadPage(
                                 contentKey = "reply",
                                 onClick = { viewModel.onReplyThread() },
                             )
-                        } else if (canScrollBack) {
-                            M3EDualIslandActionFab(
-                                icon = Icons.Rounded.ArrowUpward,
-                                contentDescription = stringResource(R.string.btn_back_to_top),
-                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                contentKey = "top",
-                                onClick = smoothScrollToTopAction,
-                            )
                         } else {
+                            // Geometric 90° rotation morph: <- (0°) rotates smoothly into ^ (90°) on scroll.
                             M3EDualIslandActionFab(
                                 icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.button_back),
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                contentKey = "back",
-                                onClick = onBackPressedCallback,
+                                contentDescription = stringResource(if (canScrollBack) R.string.btn_back_to_top else R.string.button_back),
+                                containerColor = if (canScrollBack) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = if (canScrollBack) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                                iconRotationDegrees = if (canScrollBack) (if (isRtl) -90f else 90f) else 0f,
+                                contentKey = "thread_smart_back_top",
+                                onClick = if (canScrollBack) smoothScrollToTopAction else onBackPressedCallback,
                             )
                         }
                     },

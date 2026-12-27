@@ -14,12 +14,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -218,11 +218,12 @@ fun M3ESearchField(
 
 /**
  * Shared bottom thumb-zone search bar with reversible, Predictive-Back-scrubbable horizontal
- * capsule expand/collapse morph anchored at the bottom-right 52dp Search circle FAB.
+ * capsule expand/collapse morph anchored at the bottom-right circular Search FAB.
  *
- * Reused identically by both global [SearchPage] and in-forum [ForumSearchPostPage] so every
- * search entry in the app shares the exact same feel, color crossfade (`tertiaryContainer` ->
- * `surfaceContainerHigh`), and zero-recomposition `graphicsLayer` motion.
+ * Reused identically by both global [SearchPage] (`barHeight = 50.dp`) and in-forum
+ * [ForumSearchPostPage] (`barHeight = 48.dp`) using the shared gestureless bottom floor lift
+ * (`computeFloatingDockBottomPadding`) + `verticalCenterLift` so the collapsed circle aligns
+ * pixel-for-pixel with the resting FAB center on both gesture-bar and gestureless devices.
  */
 @Composable
 fun M3EBottomSearchMorphBar(
@@ -233,6 +234,8 @@ fun M3EBottomSearchMorphBar(
     placeholderText: String,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
+    barHeight: androidx.compose.ui.unit.Dp = M3EMetrics.FloatingDockCompactFabSize,
+    verticalCenterLift: androidx.compose.ui.unit.Dp = (M3EMetrics.FloatingDockCompactHeight - M3EMetrics.FloatingDockCompactFabSize) / 2f,
 ) {
     val reduceMotion = rememberM3EReduceMotion()
     val navTransition = LocalNavAnimatedContentScope.current.transition
@@ -253,6 +256,11 @@ fun M3EBottomSearchMorphBar(
     ) { state ->
         if (reduceMotion || state == EnterExitState.Visible) 1f else 0f
     }
+
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val imeBottom = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+    val restBottomPadding = com.huanchengfly.tieba.post.core.designsystem.component.rememberFloatingDockBottomPadding() + verticalCenterLift
+    val effectiveBottomPadding = maxOf(restBottomPadding, imeBottom + M3EMetrics.FloatingDockStandardBottomExtra)
 
     val fabStartColor = MaterialTheme.colorScheme.tertiaryContainer
     val fabStartContentColor = MaterialTheme.colorScheme.onTertiaryContainer
@@ -285,18 +293,17 @@ fun M3EBottomSearchMorphBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
-            .imePadding()
             .padding(
-                horizontal = M3EMetrics.FloatingDockHorizontalMargin,
-                vertical = M3EMetrics.FloatingDockBottomMargin,
+                start = M3EMetrics.FloatingDockHorizontalMargin,
+                end = M3EMetrics.FloatingDockHorizontalMargin,
+                bottom = effectiveBottomPadding,
             ),
         contentAlignment = Alignment.CenterEnd,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(M3EMetrics.FloatingDockCompactFabSize)
+                .height(barHeight)
                 .graphicsLayer {
                     shape = morphCapsuleShape
                     clip = true
@@ -344,7 +351,7 @@ fun M3EBottomSearchMorphBar(
             if (!reduceMotion) {
                 Box(
                     modifier = Modifier
-                        .size(M3EMetrics.FloatingDockCompactFabSize)
+                        .size(barHeight)
                         .graphicsLayer {
                             val p = morphProgress.coerceIn(0f, 1f)
                             alpha = (1f - p * 2.4f).coerceIn(0f, 1f)
@@ -358,7 +365,7 @@ fun M3EBottomSearchMorphBar(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = null,
                         tint = fabStartContentColor,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(21.dp),
                     )
                 }
             }
