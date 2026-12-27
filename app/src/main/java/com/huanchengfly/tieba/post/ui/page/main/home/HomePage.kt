@@ -354,10 +354,10 @@ fun AggregateHomePage(
 
         // 2. Foreground feed container: [聚合 / 关注 / 热榜] + pager on the exact same
         //    m3ePageCanvas color. Placement via layout{} keeps hit-testing 1:1 every frame.
+        //    Background stays on the inner Column so it starts at sheetTop (never covers pills #1).
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(uniformCanvasColor)
                 .layout { measurable, constraints ->
                     val fullPills = measuredPillsHeightPx.roundToInt()
                     val visiblePills = (fullPills * (1f - collapseFraction.coerceIn(0f, 1f)))
