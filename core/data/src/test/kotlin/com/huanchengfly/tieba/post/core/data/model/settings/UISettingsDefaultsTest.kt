@@ -13,12 +13,13 @@ class UISettingsDefaultsTest {
     }
 
     @Test
-    fun fullWidthCardDefaultsToFalseAndTogglesCleanly() {
-        assertFalse(UISettings().fullWidthCard)
-        val enabled = UISettings().copy(fullWidthCard = true)
-        assertTrue(enabled.fullWidthCard)
-        assertFalse(enabled.copy(fullWidthCard = false).fullWidthCard)
-        // Backward compatibility: named default parameter omitted in old copy calls keeps false.
-        assertFalse(UISettings(darkAmoled = true).fullWidthCard)
+    fun fullWidthAndBottomNavDefaultsAreTrue() {
+        val defaults = UISettings()
+        assertTrue(defaults.fullWidthContent)
+        assertTrue(defaults.fullWidthCard)
+        assertTrue(defaults.hideBottomNavOnScroll)
+
+        assertFalse(defaults.copy(fullWidthContent = false).fullWidthContent)
+        assertFalse(defaults.copy(hideBottomNavOnScroll = false).hideBottomNavOnScroll)
     }
 }

@@ -99,7 +99,6 @@ import com.huanchengfly.tieba.post.ui.page.thread.PostClickListeners
 import com.huanchengfly.tieba.post.ui.page.thread.PostContainerPadding
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadAvatarSize
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadLikeUiEvent
-import com.huanchengfly.tieba.post.ui.page.thread.ThreadStickyAvatarState
 import com.huanchengfly.tieba.post.ui.page.user.sharedUserAvatar
 import com.huanchengfly.tieba.post.ui.utils.rememberScrollOrientationConnection
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
@@ -154,9 +153,6 @@ fun SubPostsPage(
     val postId = uiState.post?.id ?: navKey.postId
 
     val lazyListState = rememberLazyListState()
-    val threadStickyAvatarState = remember(lazyListState) {
-        ThreadStickyAvatarState(lazyListState)
-    }
 
     viewModel.uiEvent.collectUiEventWithLifecycle {
         when (it) {
@@ -354,7 +350,6 @@ fun SubPostsPage(
                         item = item,
                         position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, uiState.subPosts.size),
                         modifier = Modifier.padding(horizontal = 0.dp, vertical = 0.dp),
-                        threadStickyAvatarState = threadStickyAvatarState,
                         onUserClick = { user ->
                             val transitionKey = item.id.toString()
                             navigator.navigate(key = Destination.UserProfile(user, transitionKey))
@@ -463,7 +458,6 @@ private fun SubPostItem(
     item: SubPostItemData,
     modifier: Modifier = Modifier,
     position: com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single,
-    threadStickyAvatarState: ThreadStickyAvatarState? = null,
     onUserClick: (UserData) -> Unit = {},
     onAgree: (SubPostItemData) -> Unit = {},
     onMenuReplyClick: ((SubPostItemData) -> Unit)?,
@@ -531,9 +525,6 @@ private fun SubPostItem(
                             size = ThreadAvatarSize,
                             modifier = Modifier
                                 .size(ThreadAvatarSize)
-                                .withNonNull(threadStickyAvatarState) {
-                                    Modifier.offsetSubPostAvatar(key = item.id, floorHeight)
-                                }
                                 .sharedUserAvatar(uid = author.id, extraKey = item.id)
                                 .clickableNoIndication(onClick = { onUserClick(author) })
                         )

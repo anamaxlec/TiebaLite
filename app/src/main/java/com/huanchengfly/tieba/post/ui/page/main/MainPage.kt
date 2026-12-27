@@ -287,6 +287,13 @@ fun MainPage(
         floatingDockState.show()
     }
 
+    // Immediately restore dock + search FAB when user disables scroll-to-hide (or reduces motion).
+    LaunchedEffect(uiSettings.hideBottomNavOnScroll) {
+        if (!uiSettings.hideBottomNavOnScroll) {
+            floatingDockState.show()
+        }
+    }
+
     val messageCount by vm.messageCountFlow.collectAsStateWithLifecycle()
     val userAvatar = account?.run {
         remember(portrait) { portrait?.takeIf { it.isNotBlank() }?.let { StringUtil.getAvatarUrl(it) } }
@@ -294,9 +301,10 @@ fun MainPage(
 
     val mainContent: @Composable () -> Unit = {
         SharedTransitionLayout(
+            // Scroll-hide floating dock only when the user setting hideBottomNavOnScroll is enabled.
             modifier = Modifier
                 .fillMaxSize()
-                .onCase(useM3EFloatingDock) {
+                .onCase(useM3EFloatingDock && uiSettings.hideBottomNavOnScroll) {
                     nestedScroll(floatingDockState.nestedScrollConnection)
                 }
         ) {
@@ -905,8 +913,8 @@ private fun predictiveTransition(
                         stiffness = Spring.StiffnessMedium,
                     ),
                     initialOffsetX = {
-                        val dir = if (swipeEdge == androidx.navigationevent.NavigationEvent.EDGE_RIGHT) -1 else 1
-                        -dir * it * 6 / 100
+                        val dir = com.huanchengfly.tieba.post.ui.common.PredictiveBackGeometry.outgoingDirection(swipeEdge)
+                        dir * it * 6 / 100
                     },
                 ) + fadeIn(androidx.compose.animation.core.tween(200), initialAlpha = 0.6f),
                 initialContentExit = slideOutHorizontally(
@@ -915,8 +923,8 @@ private fun predictiveTransition(
                         stiffness = Spring.StiffnessMedium,
                     ),
                     targetOffsetX = {
-                        val dir = if (swipeEdge == androidx.navigationevent.NavigationEvent.EDGE_RIGHT) -1 else 1
-                        dir * it * 18 / 100
+                        val dir = com.huanchengfly.tieba.post.ui.common.PredictiveBackGeometry.outgoingDirection(swipeEdge)
+                        dir * it * 22 / 100
                     },
                 ) + fadeOut(androidx.compose.animation.core.tween(200), targetAlpha = 0f),
                 targetContentZIndex = -1f,

@@ -55,7 +55,7 @@ fun m3eFeedItemShape(
     position: M3EGroupPosition,
     fullWidth: Boolean,
 ): androidx.compose.ui.graphics.Shape =
-    if (fullWidth) androidx.compose.foundation.shape.RoundedCornerShape(0.dp) else m3eFeedItemShape(position)
+    m3eFeedItemShape(position)
 
 @Stable
 fun m3eFeedItemShape(position: M3EGroupPosition): RoundedCornerShape = when (position) {

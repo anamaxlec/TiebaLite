@@ -133,8 +133,8 @@ fun HotPage(
                 columns = defaultGridCells(),
                 state = gridState,
                 modifier = modifier.fillMaxSize().testColumn(),
-                contentPadding = if (useCardLayout && !com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.fullWidthCard) contentPadding else contentPadding + PaddingValues(horizontal = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding, vertical = 2.dp),
-                verticalItemSpacing = if (useCardLayout && !com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.fullWidthCard) 8.dp else com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap,
+                contentPadding = if (useCardLayout) contentPadding else contentPadding + PaddingValues(horizontal = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding, vertical = 2.dp),
+                verticalItemSpacing = if (useCardLayout) 8.dp else com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap,
                 horizontalArrangement = Arrangement.spacedBy(if (useCardLayout) 8.dp else 0.dp),
             ) {
                 if (topicList.isNotEmpty()) {

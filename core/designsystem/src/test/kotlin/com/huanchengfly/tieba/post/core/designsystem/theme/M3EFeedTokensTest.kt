@@ -3,7 +3,6 @@ package com.huanchengfly.tieba.post.core.designsystem.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.huanchengfly.tieba.post.core.designsystem.theme.colorscheme.BlueColorScheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,7 +11,7 @@ class M3EFeedTokensTest {
     @Test
     fun feedTokensMatchFlareLikeHighScreenShare() {
         assertEquals(4.dp, M3EFeedTokens.OuterHorizontalPadding)
-        assertTrue(M3EFeedTokens.CardVerticalGap in 2.dp..3.dp)
+        assertEquals(3.dp, M3EFeedTokens.CardVerticalGap)
         assertEquals(14.dp, M3EFeedTokens.CardOuterRadius)
         assertEquals(4.dp, M3EFeedTokens.CardInnerRadius)
         assertEquals(12.dp, M3EFeedTokens.CardContentHorizontal)
@@ -48,24 +47,18 @@ class M3EFeedTokensTest {
     }
 
     @Test
-    fun fullWidthTokensDisableMarginsRoundingAndTightenGap() {
+    fun cardChromeAlwaysStaysFlare4DpWhileContentIndentToggles() {
+        // fullWidthContent = true/false never strips card outer 4.dp margin or rounds corners to 0.
+        assertEquals(4.dp, M3EFeedTokens.outerHorizontalPadding(true))
         assertEquals(4.dp, M3EFeedTokens.outerHorizontalPadding(false))
-        assertEquals(0.dp, M3EFeedTokens.outerHorizontalPadding(true))
-
+        assertEquals(3.dp, M3EFeedTokens.cardVerticalGap(true))
         assertEquals(3.dp, M3EFeedTokens.cardVerticalGap(false))
-        assertEquals(2.dp, M3EFeedTokens.cardVerticalGap(true))
+        assertTrue(M3EFeedTokens.cardShape(M3EGroupPosition.Single, true) is RoundedCornerShape)
+        assertTrue(M3EFeedTokens.cardShape(M3EGroupPosition.Single, false) is RoundedCornerShape)
 
-        val position = M3EGroupPosition.Single
-        val defaultShape = M3EFeedTokens.cardShape(position, fullWidth = false)
-        assertTrue(defaultShape is RoundedCornerShape)
-
-        val fullShape = M3EFeedTokens.cardShape(position, fullWidth = true)
-        assertEquals(RoundedCornerShape(0.dp), fullShape)
-        assertEquals(RoundedCornerShape(0.dp), m3eFeedItemShape(position, fullWidth = true))
-        assertTrue(m3eFeedItemShape(position, fullWidth = false) is RoundedCornerShape)
-
-        // Inner card content padding stays symmetric 12dp / 11dp in both modes.
-        assertEquals(12.dp, M3EFeedTokens.CardContentHorizontal)
-        assertEquals(11.dp, M3EFeedTokens.CardContentVertical)
+        // Content indentation: 0.dp when fullWidthContent=true, avatarWidth + gap when false.
+        assertEquals(0.dp, M3EFeedTokens.contentStartIndent(true))
+        assertEquals(46.dp, M3EFeedTokens.contentStartIndent(false, avatarWidth = 36.dp, avatarGap = 10.dp))
+        assertEquals(42.dp, M3EFeedTokens.contentStartIndent(false, avatarWidth = 32.dp, avatarGap = 10.dp))
     }
 }

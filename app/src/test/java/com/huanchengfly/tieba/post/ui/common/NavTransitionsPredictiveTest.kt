@@ -10,17 +10,24 @@ import org.junit.Test
 
 class NavTransitionsPredictiveTest {
     @Test
-    fun predictiveDirectionMapsSwipeEdgesCorrectly() {
-        assertEquals(1, PredictiveBackGeometry.directionForSwipeEdge(NavigationEvent.EDGE_LEFT))
-        assertEquals(-1, PredictiveBackGeometry.directionForSwipeEdge(NavigationEvent.EDGE_RIGHT))
+    fun navigationEventConstantsMatchPlatformDefinition() {
+        assertEquals(0, NavigationEvent.EDGE_LEFT)
+        assertEquals(1, NavigationEvent.EDGE_RIGHT)
+    }
 
-        // Left edge swipe: incoming from left (-6% -> 0), outgoing leaves right (0 -> +22%)
+    @Test
+    fun predictiveDirectionMapsSwipeEdgesCorrectly() {
+        // EDGE_LEFT (0): finger pulls right from left bezel -> leaving page moves right (+), pivot right (1f).
+        assertEquals(1, PredictiveBackGeometry.outgoingDirection(NavigationEvent.EDGE_LEFT))
         assertEquals(-0.06f, PredictiveBackGeometry.incomingInitialOffsetFraction(NavigationEvent.EDGE_LEFT))
         assertEquals(0.22f, PredictiveBackGeometry.outgoingTargetOffsetFraction(NavigationEvent.EDGE_LEFT))
+        assertEquals(1f, PredictiveBackGeometry.transformOriginX(NavigationEvent.EDGE_LEFT))
 
-        // Right edge swipe: incoming from right (+6% -> 0), outgoing leaves left (0 -> -22%)
+        // EDGE_RIGHT (1): finger pulls left from right bezel -> leaving page moves left (-), pivot left (0f).
+        assertEquals(-1, PredictiveBackGeometry.outgoingDirection(NavigationEvent.EDGE_RIGHT))
         assertEquals(0.06f, PredictiveBackGeometry.incomingInitialOffsetFraction(NavigationEvent.EDGE_RIGHT))
         assertEquals(-0.22f, PredictiveBackGeometry.outgoingTargetOffsetFraction(NavigationEvent.EDGE_RIGHT))
+        assertEquals(0f, PredictiveBackGeometry.transformOriginX(NavigationEvent.EDGE_RIGHT))
     }
 
     @Test
@@ -49,7 +56,14 @@ class NavTransitionsPredictiveTest {
     }
 
     @Test
-    fun searchBloomAndPredictiveTransformsHaveCleanZIndexAndNoSizeTransform() {
+    fun predictivePopAndSearchTransformsHaveCleanZIndexAndNoSizeTransform() {
+        val predLeft = NavTransitions.predictivePopContentTransform(NavigationEvent.EDGE_LEFT)
+        val predRight = NavTransitions.predictivePopContentTransform(NavigationEvent.EDGE_RIGHT)
+        assertEquals(-1f, predLeft.targetContentZIndex)
+        assertEquals(-1f, predRight.targetContentZIndex)
+        assertNull(predLeft.sizeTransform)
+        assertNull(predRight.sizeTransform)
+
         val bloom = NavTransitions.searchEnterContentTransform()
         assertEquals(1f, bloom.targetContentZIndex)
         assertNull(bloom.sizeTransform)
@@ -58,11 +72,11 @@ class NavTransitionsPredictiveTest {
         assertEquals(-1f, collapse.targetContentZIndex)
         assertNull(collapse.sizeTransform)
 
-        val predLeft = NavTransitions.predictiveSearchPopContentTransform(NavigationEvent.EDGE_LEFT)
-        val predRight = NavTransitions.predictiveSearchPopContentTransform(NavigationEvent.EDGE_RIGHT)
-        assertEquals(-1f, predLeft.targetContentZIndex)
-        assertEquals(-1f, predRight.targetContentZIndex)
-        assertNull(predLeft.sizeTransform)
-        assertNull(predRight.sizeTransform)
+        val predSearchLeft = NavTransitions.predictiveSearchPopContentTransform(NavigationEvent.EDGE_LEFT)
+        val predSearchRight = NavTransitions.predictiveSearchPopContentTransform(NavigationEvent.EDGE_RIGHT)
+        assertEquals(-1f, predSearchLeft.targetContentZIndex)
+        assertEquals(-1f, predSearchRight.targetContentZIndex)
+        assertNull(predSearchLeft.sizeTransform)
+        assertNull(predSearchRight.sizeTransform)
     }
 }

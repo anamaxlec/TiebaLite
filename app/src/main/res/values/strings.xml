@@ -195,8 +195,10 @@
     <string name="button_undo">撤销</string>
     <string name="title_reduce_effect">减弱模糊效果</string>
     <string name="title_reduce_motion">减弱动态效果</string>
-    <string name="title_full_width_card">全宽卡片布局</string>
-    <string name="summary_full_width_card">关闭卡片左右留白与圆角，信息流与帖子卡片 100% 贴边铺满屏幕</string>
+    <string name="title_full_width_content">正文全宽排版</string>
+    <string name="summary_full_width_content">开启后正文与图片铺满卡片宽度；关闭后正文对齐昵称左缘，头像下方留白</string>
+    <string name="title_hide_bottom_nav_on_scroll">滚动时自动隐藏底栏</string>
+    <string name="summary_hide_bottom_nav_on_scroll">开启后向下浏览时自动收起浮动底栏腾出空间；关闭后底栏始终固定显示</string>
     <string name="title_settings_dark_amoled">纯黑背景</string>
     <string name="title_settings_night_mode">夜间模式设置</string>
     <string name="title_image_load_type_smart_origin">智能省流量</string>

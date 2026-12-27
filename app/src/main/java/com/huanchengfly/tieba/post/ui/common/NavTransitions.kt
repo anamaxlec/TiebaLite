@@ -113,27 +113,35 @@ class NavTransitions(
         }
 
         /**
-         * Predictive back transition driven by [swipeEdge]: non-bouncy spring specs and clean `0f` alpha
-         * endpoints so both gesture completion and cancellation settle with zero ghost layer or alpha.
+         * Predictive back transition driven by [swipeEdge]:
+         * - EDGE_LEFT (0, finger pulls right from left edge): leaving page moves right (+offsetX),
+         *   scales toward TransformOrigin(1f, 0.5f), fading cleanly; previous page returns from -6% -> 0.
+         * - EDGE_RIGHT (1, finger pulls left from right edge): leaving page moves left (-offsetX),
+         *   scales toward TransformOrigin(0f, 0.5f), fading cleanly; previous page returns from +6% -> 0.
          */
         fun predictivePopContentTransform(
             @NavigationEvent.SwipeEdge swipeEdge: Int,
         ): ContentTransform {
-            val direction = if (swipeEdge == NavigationEvent.EDGE_RIGHT) -1 else 1
+            val offsetDirection = PredictiveBackGeometry.outgoingDirection(swipeEdge)
+            val transformOrigin = TransformOrigin(
+                PredictiveBackGeometry.transformOriginX(swipeEdge),
+                0.5f,
+            )
             return ContentTransform(
                 targetContentEnter = slideInHorizontally(
                     animationSpec = predictiveOffsetSpec,
-                    initialOffsetX = { -direction * it * 6 / 100 },
-                ) + fadeIn(animationSpec = predictiveEffectsSpec, initialAlpha = 0.65f),
+                    initialOffsetX = { offsetDirection * it * 6 / 100 },
+                ) + fadeIn(animationSpec = predictiveEffectsSpec, initialAlpha = 0.7f),
                 initialContentExit = scaleOut(
                     animationSpec = spring(
                         dampingRatio = Spring.DampingRatioNoBouncy,
                         stiffness = Spring.StiffnessMediumLow,
                     ),
                     targetScale = 0.90f,
+                    transformOrigin = transformOrigin,
                 ) + slideOutHorizontally(
                     animationSpec = predictiveOffsetSpec,
-                    targetOffsetX = { direction * it * 22 / 100 },
+                    targetOffsetX = { offsetDirection * it * 22 / 100 },
                 ) + fadeOut(animationSpec = predictiveEffectsSpec, targetAlpha = 0f),
                 targetContentZIndex = -1f,
                 sizeTransform = null,
@@ -185,7 +193,11 @@ class NavTransitions(
         fun predictiveSearchPopContentTransform(
             @NavigationEvent.SwipeEdge swipeEdge: Int,
         ): ContentTransform {
-            val direction = if (swipeEdge == NavigationEvent.EDGE_RIGHT) -1 else 1
+            val offsetDirection = PredictiveBackGeometry.outgoingDirection(swipeEdge)
+            val transformOrigin = TransformOrigin(
+                PredictiveBackGeometry.transformOriginX(swipeEdge),
+                0.5f,
+            )
             val floatSpec = spring<Float>(
                 dampingRatio = Spring.DampingRatioNoBouncy,
                 stiffness = Spring.StiffnessMediumLow,
@@ -198,15 +210,15 @@ class NavTransitions(
             return ContentTransform(
                 targetContentEnter = slideInHorizontally(
                     animationSpec = offsetSpec,
-                    initialOffsetX = { -direction * it * 6 / 100 },
+                    initialOffsetX = { offsetDirection * it * 6 / 100 },
                 ) + fadeIn(animationSpec = predictiveEffectsSpec, initialAlpha = 0.5f),
                 initialContentExit = scaleOut(
                     animationSpec = floatSpec,
-                    targetScale = 0.92f,
-                    transformOrigin = TransformOrigin(0.88f, 0.96f),
+                    targetScale = 0.90f,
+                    transformOrigin = transformOrigin,
                 ) + slideOutHorizontally(
                     animationSpec = offsetSpec,
-                    targetOffsetX = { direction * it * 18 / 100 },
+                    targetOffsetX = { offsetDirection * it * 22 / 100 },
                 ) + fadeOut(animationSpec = predictiveEffectsSpec, targetAlpha = 0f),
                 targetContentZIndex = -1f,
                 sizeTransform = null,
@@ -246,14 +258,27 @@ class NavTransitions(
  * exposed for unit tests verifying left/right edge direction mapping and resting convergence.
  */
 object PredictiveBackGeometry {
-    fun directionForSwipeEdge(@NavigationEvent.SwipeEdge swipeEdge: Int): Int =
+    /**
+     * Direction of the LEAVING (outgoing) page offset:
+     * - EDGE_LEFT (0, swipe right from left edge): +1 (moves right).
+     * - EDGE_RIGHT (1, swipe left from right edge): -1 (moves left).
+     * - EDGE_NONE (2): defaults to left-edge (+1).
+     */
+    fun outgoingDirection(@NavigationEvent.SwipeEdge swipeEdge: Int): Int =
         if (swipeEdge == NavigationEvent.EDGE_RIGHT) -1 else 1
 
+    /**
+     * Horizontal pivot of the leaving page's scale-to-edge contraction:
+     * EDGE_LEFT -> 1f (right side contracts/left side pulls away from left bezel), EDGE_RIGHT -> 0f.
+     */
+    fun transformOriginX(@NavigationEvent.SwipeEdge swipeEdge: Int): Float =
+        if (swipeEdge == NavigationEvent.EDGE_RIGHT) 0f else 1f
+
     fun incomingInitialOffsetFraction(swipeEdge: Int): Float =
-        -directionForSwipeEdge(swipeEdge) * 0.06f
+        -outgoingDirection(swipeEdge) * 0.06f
 
     fun outgoingTargetOffsetFraction(swipeEdge: Int): Float =
-        directionForSwipeEdge(swipeEdge) * 0.22f
+        outgoingDirection(swipeEdge) * 0.22f
 
     const val RESTING_SCALE = 1f
     const val RESTING_ALPHA = 1f

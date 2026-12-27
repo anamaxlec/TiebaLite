@@ -281,7 +281,6 @@ internal fun StateScreenScope.ThreadContent(
     modifier: Modifier = Modifier,
     viewModel: ThreadViewModel,
     lazyListState: LazyListState,
-    threadStickyAvatarState: ThreadStickyAvatarState,
     contentPadding: PaddingValues = PaddingValues.Zero,
     topAppBarScrollBehavior: TopAppBarScrollBehavior,
     useStickyHeader: Boolean // Bug: StickyHeader doesn't respect content padding
@@ -304,9 +303,7 @@ internal fun StateScreenScope.ThreadContent(
         state.data.isNotEmpty() && state.sortType == ThreadSortType.BY_ASC
     }
 
-    CompositionLocalProvider(
-        LocalThreadStickyAvatarState provides threadStickyAvatarState,
-    ) {
+    run {
         SwipeUpLazyLoadColumn(
             modifier = modifier
                 .fillMaxSize()

@@ -75,7 +75,7 @@ fun ConcernPage(
                 state = gridState,
                 modifier = modifier.fillMaxSize(),
                 contentPadding = contentPadding + PaddingValues(horizontal = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding, vertical = 2.dp),
-                verticalItemSpacing = if (isCardLayout && !com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.fullWidthCard) 8.dp else com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap,
+                verticalItemSpacing = if (isCardLayout) 8.dp else com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap,
                 horizontalArrangement = Arrangement.spacedBy(if (isCardLayout) 8.dp else 0.dp),
                 isLoading = { uiState.isLoadingMore },
                 onLazyLoad = viewModel::onLoadMore.takeIf { uiState.hasMore },

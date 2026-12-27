@@ -253,7 +253,9 @@ private object UISettingsTransformer: PreferenceTransformer<UISettings> {
             // Real-time backdrop blur (Haze) is off by default for 120Hz frame-rate stability; opaque M3E tonal surfaces.
             reduceEffect = it[booleanPreferencesKey(KEY_REDUCE_EFFECT)] ?: true,
             reduceMotion = it[booleanPreferencesKey(KEY_REDUCE_MOTION)] ?: isShippingApiBelowS,
-            fullWidthCard = it[booleanPreferencesKey(KEY_FULL_WIDTH_CARD)] ?: false,
+            fullWidthCard = it[booleanPreferencesKey(KEY_FULL_WIDTH_CARD)] ?: true,
+            fullWidthContent = it[booleanPreferencesKey(KEY_FULL_WIDTH_CONTENT)] ?: true,
+            hideBottomNavOnScroll = it[booleanPreferencesKey(KEY_HIDE_BOTTOM_NAV_ON_SCROLL)] ?: true,
             setupFinished = it[booleanPreferencesKey(KEY_SETUP_FINISHED)] == true,
             homeForumList = it[booleanPreferencesKey(KEY_HOME_SINGLE_FORUM_LIST)] == true,
             showHistoryInHome = it[booleanPreferencesKey(KEY_HOME_PAGE_SHOW_HISTORY)] ?: true,
@@ -273,6 +275,8 @@ private object UISettingsTransformer: PreferenceTransformer<UISettings> {
         it[booleanPreferencesKey(KEY_REDUCE_EFFECT)] = ui.reduceEffect
         it[booleanPreferencesKey(KEY_REDUCE_MOTION)] = ui.reduceMotion
         it[booleanPreferencesKey(KEY_FULL_WIDTH_CARD)] = ui.fullWidthCard
+        it[booleanPreferencesKey(KEY_FULL_WIDTH_CONTENT)] = ui.fullWidthContent
+        it[booleanPreferencesKey(KEY_HIDE_BOTTOM_NAV_ON_SCROLL)] = ui.hideBottomNavOnScroll
         it[booleanPreferencesKey(KEY_SETUP_FINISHED)] = ui.setupFinished
         it[booleanPreferencesKey(KEY_HOME_SINGLE_FORUM_LIST)] = ui.homeForumList
         it[booleanPreferencesKey(KEY_HOME_PAGE_SHOW_HISTORY)] = ui.showHistoryInHome
@@ -296,6 +300,8 @@ private object UISettingsTransformer: PreferenceTransformer<UISettings> {
     private const val KEY_REDUCE_EFFECT = "ui_reduce_effect"
     private const val KEY_REDUCE_MOTION = "ui_reduce_motion"
     private const val KEY_FULL_WIDTH_CARD = "ui_full_width_card"
+    private const val KEY_FULL_WIDTH_CONTENT = "ui_full_width_content"
+    private const val KEY_HIDE_BOTTOM_NAV_ON_SCROLL = "ui_hide_bottom_nav_on_scroll"
     private const val KEY_HOME_SINGLE_FORUM_LIST = "ui_forum_list_in_home"
     private const val KEY_HOME_PAGE_SHOW_HISTORY = "ui_history_in_home"
 }

@@ -29,7 +29,9 @@ enum class NavigationLabel {
  * @param setupFinished 设置向导已完成
  * @param homeForumList 吧列表单列显示
  * @param showHistoryInHome 首页显示最近逛的吧
- * @param fullWidthCard 全宽卡片布局（关闭左右留白与圆角）
+ * @param fullWidthCard 兼容旧字段（卡片外框始终保持 4dp Flare 边距）
+ * @param fullWidthContent 正文全宽排版（关闭后正文缩进对齐昵称起点，头像下方留白）
+ * @param hideBottomNavOnScroll 向下滚动时自动隐藏浮动底栏，关闭后固定常驻
  * */
 data class UISettings(
     val appIcon: LauncherIcons = LauncherIcons.NEW_ICON,
@@ -45,5 +47,7 @@ data class UISettings(
     val setupFinished: Boolean = false,
     val homeForumList: Boolean = false,
     val showHistoryInHome: Boolean = true,
-    val fullWidthCard: Boolean = false,
+    val fullWidthCard: Boolean = true,
+    val fullWidthContent: Boolean = true,
+    val hideBottomNavOnScroll: Boolean = true,
 )

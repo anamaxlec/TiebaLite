@@ -140,7 +140,7 @@ fun PersonalizedPage(
                 state = gridState,
                 modifier = modifier.fillMaxSize().testColumn(),
                 contentPadding = contentPadding + PaddingValues(horizontal = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding, vertical = 2.dp),
-                verticalItemSpacing = if (!gridColumns.isList && !com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.fullWidthCard) 8.dp else com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap,
+                verticalItemSpacing = if (!gridColumns.isList) 8.dp else com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap,
                 horizontalArrangement = Arrangement.spacedBy(if (!gridColumns.isList) 8.dp else 0.dp),
                 isLoading = { uiState.isLoadingMore },
                 onLazyLoad = viewModel::onLoadMore.takeUnless { isRefreshing },

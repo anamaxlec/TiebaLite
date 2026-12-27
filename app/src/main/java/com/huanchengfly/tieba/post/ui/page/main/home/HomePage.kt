@@ -224,8 +224,9 @@ fun AggregateHomePage(
                     }
 
                     // Finger pulls down (dy > 0): ONLY expand the top-anchored pill zone when the
-                    // active feed is truly at its absolute top. Mid-list scrolling up (item #30)
-                    // has canScrollBackward == true, so it NEVER re-opens the pills here.
+                    // active feed is truly at its absolute top AND pills are partially/fully collapsed.
+                    // When pills are already fully expanded (collapseFraction == 0f), we never touch
+                    // dy so PullToRefreshBox's nested scroll connection receives 100% of the pull delta.
                     dy > 0f && atListTop() && collapseFraction > 0f -> {
                         settleJob?.cancel()
                         collapseFraction = (collapseFraction - dy / fullPillsHeightPx).coerceIn(0f, 1f)

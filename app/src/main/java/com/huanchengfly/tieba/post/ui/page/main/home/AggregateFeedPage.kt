@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -75,6 +77,15 @@ fun AggregateFeedPage(
     val plan = uiState.sourcePlan
     val outerH = m3eFeedOuterHorizontalPadding
     val cardGap = m3eFeedCardVerticalGap
+    val topInset = with(androidx.compose.ui.platform.LocalDensity.current) {
+        WindowInsets.statusBars.getTop(this).toDp()
+    }
+    val gridContentPadding = PaddingValues(
+        start = contentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
+        end = contentPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
+        top = contentPadding.calculateTopPadding() + topInset,
+        bottom = contentPadding.calculateBottomPadding(),
+    )
 
     if (plan is AggregateFeedMerger.SourcePlan.GuestEmpty) {
         AggregateGuestEmptyGuide(
@@ -110,7 +121,7 @@ fun AggregateFeedPage(
                 columns = gridColumns,
                 state = gridState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = contentPadding + PaddingValues(horizontal = outerH, vertical = 2.dp),
+                contentPadding = gridContentPadding + PaddingValues(horizontal = outerH, vertical = 2.dp),
                 verticalItemSpacing = if (isCardLayout && outerH != 0.dp) 8.dp else cardGap,
                 horizontalArrangement = Arrangement.spacedBy(if (isCardLayout) 8.dp else 0.dp),
                 isLoading = { uiState.isLoadingMore },

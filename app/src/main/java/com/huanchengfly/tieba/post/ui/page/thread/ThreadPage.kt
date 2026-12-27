@@ -271,7 +271,6 @@ fun ThreadPage(
     val lazyListState = rememberLazyListState()
     val useStickyHeader = LocalHabitSettings.current.stickyHeader
     val useStickyHeaderWorkaround = useStickyHeaderWorkaround()
-    val threadStickyAvatarState = remember(lazyListState) { ThreadStickyAvatarState(lazyListState) }
     val topAppBarScrollBehavior = if (useStickyHeader) {
         TopAppBarDefaults.pinnedScrollBehavior()
     } else {
@@ -502,9 +501,7 @@ fun ThreadPage(
                         AdaptiveThreadContainer {
                             StickyHeaderOverlay(state = lazyListState) {
                                 ThreadHeader(
-                                    modifier = with(threadStickyAvatarState) {
-                                        Modifier.measureStickyHeader()
-                                    },
+                                    modifier = Modifier,
                                     uiState = state,
                                     viewModel = viewModel,
                                 )
@@ -547,7 +544,6 @@ fun ThreadPage(
                         .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
                     viewModel = viewModel,
                     lazyListState = lazyListState,
-                    threadStickyAvatarState = threadStickyAvatarState,
                     contentPadding = contentPadding + PaddingValues(bottom = M3EMetrics.FloatingToolbarBottomClearance),
                     topAppBarScrollBehavior = topAppBarScrollBehavior,
                     useStickyHeader = useStickyHeader && !useStickyHeaderWorkaround,

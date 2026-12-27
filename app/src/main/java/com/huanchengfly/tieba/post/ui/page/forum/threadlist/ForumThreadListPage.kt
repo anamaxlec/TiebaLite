@@ -186,8 +186,7 @@ fun ForumThreadList(
         val hideBlocked by viewModel.hideBlocked.collectAsStateWithLifecycle()
 
         Container(fluid = !LocalBackButtonState.current) {
-            val fullWidth = com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.fullWidthCard
-            val cardGap = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap
+                        val cardGap = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap
             SwipeUpLazyLoadColumn(
                 modifier = modifier.fillMaxSize(),
                 state = listState,
@@ -200,7 +199,7 @@ fun ForumThreadList(
                     LoadMoreIndicator(noMore = !uiState.hasMore, onThreshold = it)
                 },
             ) {
-                val feedHorizontal = M3EFeedTokens.outerHorizontalPadding(fullWidth)
+                val feedHorizontal = M3EFeedTokens.OuterHorizontalPadding
                 forumRuleTitle?.let { rule ->
                     if (rule.isNotEmpty()) {
                         item(key = "ForumRule") {
@@ -219,8 +218,7 @@ fun ForumThreadList(
 
                 forumThreadList(
                     threads = uiState.threads,
-                    fullWidth = fullWidth,
-                    threadClickListeners = threadClickListeners,
+                                        threadClickListeners = threadClickListeners,
                     onLikeClicked = viewModel::onThreadLikeClicked,
                     hideBlocked = hideBlocked,
                 )
@@ -232,13 +230,12 @@ fun ForumThreadList(
 
 fun LazyListScope.forumThreadList(
     threads: List<ThreadItem>,
-    fullWidth: Boolean = false,
     threadClickListeners: ThreadClickListeners,
     onLikeClicked: (ThreadItem) -> Unit,
     hideBlocked: Boolean = false,
 ) {
     // Top pinned block and regular feed block each form their own continuous segmented group.
-    val outerH = M3EFeedTokens.outerHorizontalPadding(fullWidth)
+    val outerH = M3EFeedTokens.OuterHorizontalPadding
     val topCount = threads.takeWhile { it.isTop }.size
     val regularCount = threads.size - topCount
     itemsIndexed(threads, key = { _, it -> it.id }, ThreadContentType) { index, thread ->
@@ -249,7 +246,7 @@ fun LazyListScope.forumThreadList(
                     .padding(
                         start = outerH,
                         end = outerH,
-                        bottom = if (index == topCount - 1 && regularCount > 0 && !fullWidth) 2.dp else 0.dp,
+                        bottom = if (index == topCount - 1 && regularCount > 0) 2.dp else 0.dp,
                     ),
                 title = thread.title,
                 onClick = { threadClickListeners.onClicked(thread) },
@@ -271,8 +268,7 @@ fun LazyListScope.forumThreadList(
                         .clip(
                             com.huanchengfly.tieba.post.core.designsystem.theme.m3eFeedItemShape(
                                 position = M3EGroupPosition.of(index = regularIndex, count = regularCount),
-                                fullWidth = fullWidth,
-                            )
+                                                            )
                         )
                         .background(MaterialTheme.colorScheme.m3eCardContainer),
                 ) {

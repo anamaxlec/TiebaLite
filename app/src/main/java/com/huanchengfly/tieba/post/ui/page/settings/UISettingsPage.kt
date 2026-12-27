@@ -76,11 +76,19 @@ fun UISettingsPage(
             )
 
             toggleablePreference(
-                property = UISettings::fullWidthCard,
-                title = R.string.title_full_width_card,
-                summary = R.string.summary_full_width_card,
+                property = UISettings::fullWidthContent,
+                title = R.string.title_full_width_content,
+                summary = R.string.summary_full_width_content,
                 leadingIcon = Icons.Outlined.ViewAgenda,
                 iconTone = PreferenceIconTone.Primary,
+            )
+
+            toggleablePreference(
+                property = UISettings::hideBottomNavOnScroll,
+                title = R.string.title_hide_bottom_nav_on_scroll,
+                summary = R.string.summary_hide_bottom_nav_on_scroll,
+                leadingIcon = Icons.Outlined.Dock,
+                iconTone = PreferenceIconTone.Tertiary,
             )
         }
 

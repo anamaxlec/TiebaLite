@@ -73,6 +73,9 @@ internal val FloorBadgePaddingTop = 0.dp
 
 internal val PostContainerPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp)
 
+/** Avatar width (36.dp) + nickname gap (10.dp): content left-aligns to nickname when indented. */
+internal val PostIndentWidth: androidx.compose.ui.unit.Dp = ThreadAvatarSize + 10.dp
+
 @Immutable
 internal class PostClickListeners(
     val onUserClick: (PostData) -> Unit,
@@ -132,13 +135,11 @@ internal fun PostCard(
     val context = LocalContext.current
     val isOp = post.floor == 1
     val author = post.author
-    val fullWidth = com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.fullWidthCard
-    val shape = if (fullWidth) {
-        androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
+    // Card outer margin and rounded corners always stay Flare-grade (4.dp horizontal, 14/4dp shape).
+    val shape: androidx.compose.ui.graphics.Shape = if (isOp) {
+        RoundedCornerShape(12.dp)
     } else {
-        val postShape = m3eGroupedShape(position = position, outerRadius = 14.dp, innerRadius = 4.dp)
-        val opShape = RoundedCornerShape(12.dp)
-        if (isOp) opShape else postShape
+        m3eGroupedShape(position = position, outerRadius = 14.dp, innerRadius = 4.dp)
     }
 
     BlockableContent(
@@ -160,7 +161,7 @@ internal fun PostCard(
         ) {
             Surface(
                 modifier = Modifier
-                    .padding(horizontal = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding)
+                    .padding(horizontal = 4.dp)
                     .fillMaxWidth(),
                 shape = shape,
                 color = MaterialTheme.colorScheme.m3eCardContainer,
@@ -201,9 +202,17 @@ internal fun PostCard(
                         )
                     }
 
+                    val indentContent = com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.let {
+                        !it.fullWidthContent
+                    } && !isOp
                     Column(
                         verticalArrangement = Arrangement.spacedBy(if (isOp) 10.dp else 8.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (indentContent) Modifier.padding(start = PostIndentWidth)
+                                else Modifier
+                            ),
                     ) {
                         AnimatedVisibility(isCollected) {
                             M3EPillTag(
@@ -244,7 +253,6 @@ private fun PostAuthorRow(
     val author = post.author
     val levelColor = Color(com.huanchengfly.tieba.post.utils.ColorUtils.getIconColorByLevel(author.levelId))
     val isOp = post.floor == 1
-    val threadStickyAvatarState = if (!isOp) LocalThreadStickyAvatarState.current else null
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -253,9 +261,6 @@ private fun PostAuthorRow(
         Avatar(
             modifier = Modifier
                 .size(ThreadAvatarSize)
-                .withNonNull(threadStickyAvatarState) {
-                    Modifier.offsetAvatar(key = post.id, floorHeight)
-                }
                 .clickableNoIndication(onClick = onUserClick),
             data = author.avatarUrl.ifEmpty { StringUtil.getAvatarUrl(author.portrait) },
             contentDescription = author.nameShow.ifEmpty { author.name },

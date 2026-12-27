@@ -262,6 +262,11 @@ fun buildThreadContent(
 
 @Composable
 fun FeedCardPlaceholder() {
+    val indentContent = !com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.fullWidthContent
+    val contentIndent = if (indentContent) {
+        com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.contentStartIndent(false, avatarWidth = 32.dp, avatarGap = 10.dp)
+    } else 0.dp
+
     Card(
         header = { UserHeaderPlaceholder(avatarSize = Sizes.Small) },
         content = {
@@ -555,6 +560,11 @@ fun FeedCard(
     val context = LocalContext.current
     val (forumId, forumName, forumAvatar) = thread.simpleForum
 
+    val indentContent = !com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.fullWidthContent
+    val contentIndent = if (indentContent) {
+        com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.contentStartIndent(false, avatarWidth = 32.dp, avatarGap = 10.dp)
+    } else 0.dp
+
     Card(
         header = {
             SharedTransitionUserHeader(
@@ -583,6 +593,7 @@ fun FeedCard(
             )
         },
         content = {
+            Column(modifier = Modifier.padding(start = contentIndent)) {
             if (!thread.content.isNullOrEmpty()) {
                 PbContentText(
                     text = thread.content,
@@ -610,10 +621,11 @@ fun FeedCard(
                     onClick = { onClickOriginThread(it.item) },
                 )
             }
+            }
         },
         action = {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 26.dp),
+                modifier = Modifier.padding(start = contentIndent).fillMaxWidth().padding(top = 6.dp).heightIn(min = 26.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(modifier = Modifier.weight(1.0f)) {

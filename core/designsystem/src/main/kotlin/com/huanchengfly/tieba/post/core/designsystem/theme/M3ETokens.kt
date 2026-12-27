@@ -96,14 +96,21 @@ object M3EFeedTokens {
     val CardContentHorizontal: Dp = 12.dp
     val CardContentVertical: Dp = 11.dp
 
-    fun outerHorizontalPadding(fullWidth: Boolean): Dp =
-        if (fullWidth) 0.dp else OuterHorizontalPadding
+    /** Card outer horizontal inset is always Flare 4.dp (independent of content-indent preference). */
+    fun outerHorizontalPadding(fullWidthContent: Boolean): Dp = OuterHorizontalPadding
 
-    fun cardVerticalGap(fullWidth: Boolean): Dp =
-        if (fullWidth) 2.dp else CardVerticalGap
+    /** Card vertical cadence is always the compact Flare 3.dp. */
+    fun cardVerticalGap(fullWidthContent: Boolean): Dp = CardVerticalGap
 
-    fun cardShape(position: M3EGroupPosition, fullWidth: Boolean): androidx.compose.ui.graphics.Shape =
-        if (fullWidth) androidx.compose.foundation.shape.RoundedCornerShape(0.dp) else m3eFeedItemShape(position)
+    /** Card container shape is always the Flare rounded group shape (never 0.dp square corners). */
+    fun cardShape(position: M3EGroupPosition, fullWidthContent: Boolean): androidx.compose.ui.graphics.Shape =
+        m3eFeedItemShape(position)
+
+    /** Extra start indent applied to body/media/action rows when fullWidthContent == false. */
+    val IndentedContentStartPadding: Dp = 42.dp // 32.dp FeedCard avatar + 10.dp gap
+
+    fun contentStartIndent(fullWidthContent: Boolean, avatarWidth: Dp = IndentedContentStartPadding - 10.dp, avatarGap: Dp = 10.dp): Dp =
+        if (fullWidthContent) 0.dp else avatarWidth + avatarGap
 }
 
 @Stable

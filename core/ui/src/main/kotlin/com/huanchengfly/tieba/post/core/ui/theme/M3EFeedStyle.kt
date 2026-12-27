@@ -9,21 +9,21 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFeedItemShape
 import com.huanchengfly.tieba.post.core.ui.context.LocalUISettings
 
-/** Live feed card outer horizontal margin driven by [LocalUISettings] `fullWidthCard`. */
+/** Feed card outer horizontal margin (always Flare 4.dp; fullWidthContent only affects content indent). */
 val m3eFeedOuterHorizontalPadding: Dp
     @Composable @ReadOnlyComposable
-    get() = M3EFeedTokens.outerHorizontalPadding(LocalUISettings.current.fullWidthCard)
+    get() = M3EFeedTokens.OuterHorizontalPadding
 
 /** Live feed card vertical cadence (3.dp Flare vs 2.dp full-width). */
 val m3eFeedCardVerticalGap: Dp
     @Composable @ReadOnlyComposable
-    get() = M3EFeedTokens.cardVerticalGap(LocalUISettings.current.fullWidthCard)
+    get() = M3EFeedTokens.CardVerticalGap
 
 /** Live feed card shape: Flare rounded corners or RectangleShape when full-width is enabled. */
 @Composable
 @ReadOnlyComposable
 fun m3eFeedCardShape(position: M3EGroupPosition): Shape =
-    m3eFeedItemShape(position, LocalUISettings.current.fullWidthCard)
+    m3eFeedItemShape(position)
 
 @Composable
 @ReadOnlyComposable
