@@ -171,6 +171,12 @@ class MainActivityV2 : AppCompatActivity() {
             preferredDisplayModeId = 0
             preferredRefreshRate = 0f
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            // Android 15+ touch boost keeps LTPO peak refresh responsive during touch gestures
+            // and disables balanced frame-rate power savings so scrolling stays at native 120Hz.
+            window.setFrameRateBoostOnTouchEnabled(true)
+            window.setFrameRatePowerSavingsBalanced(false)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

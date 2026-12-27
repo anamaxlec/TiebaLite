@@ -191,6 +191,17 @@ import kotlinx.coroutines.launch
  * */
 private typealias NavEntryContentKeyList = List<Any>
 
+/**
+ * Canonical order of the 4 primary destinations shown in both the floating M3E dock and the
+ * wide/landscape navigation rail. Never filtered by login state.
+ */
+internal val MainPageTopDestinations: List<MainDestination> = listOf(
+    MainDestination.Home,
+    MainDestination.Forums,
+    MainDestination.Notification,
+    MainDestination.User,
+)
+
 @Stable
 val MainDestination.titleRes: Int
     @StringRes get() = when(this) {
@@ -235,14 +246,9 @@ fun MainPage(
     val navigationState = navigator.state
     val account = LocalAccount.current
     val loggedIn = account != null
-    val mainDestinations: List<MainDestination> = remember(loggedIn) {
-        listOfNotNull(
-            MainDestination.Home,
-            MainDestination.Forums,
-            MainDestination.Notification.takeIf { loggedIn },
-            MainDestination.User,
-        )
-    }
+    // Boss-decided: bottom navigation always shows 4 tabs (Home / Forums / Notification / User)
+    // regardless of login state; NotificationsPage renders an M3E login prompt when logged out.
+    val mainDestinations: List<MainDestination> = remember { MainPageTopDestinations }
     val mainDestContentKeys: NavEntryContentKeyList = remember(mainDestinations) {
         mainDestinations.fastMap { it.defaultContentKey }
     }
@@ -403,7 +409,7 @@ fun MainPage(
                     onSelect = { item ->
                         val dest = item.key as MainDestination
                         navigator.navigate(key = dest)
-                        if (dest === MainDestination.Notification) vm.onNavigateNotification()
+                        if (dest === MainDestination.Notification && loggedIn) vm.onNavigateNotification()
                     },
                     onReselect = { item ->
                         val dest = item.key as MainDestination
@@ -429,7 +435,7 @@ fun MainPage(
                         isSelected = { it === navigationState.currentTopLevelKey },
                         onSelect = { dest ->
                             navigator.navigate(key = dest)
-                            if (dest === MainDestination.Notification) vm.onNavigateNotification()
+                            if (dest === MainDestination.Notification && loggedIn) vm.onNavigateNotification()
                         },
                         onReSelect = { dest ->
                             coroutineScope.emitGlobalEvent(GlobalEvent.ScrollToTop(dest))
@@ -927,7 +933,7 @@ private val TbNavigationSuiteType.isNavigationBar
 @Preview("MainNavigationItems", device = Devices.PIXEL_TABLET)
 @Composable
 private fun MainNavigationItemsPreview() = TiebaLiteTheme {
-    val destinations = listOf(MainDestination.Home, MainDestination.Explore, MainDestination.Notification, MainDestination.User)
+    val destinations = MainPageTopDestinations
     val isSelected: (MainDestination) -> Boolean = { it == MainDestination.Home }
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -948,7 +954,7 @@ private fun MainNavigationItemsPreview() = TiebaLiteTheme {
 @Preview("MainBottomNavigationItems", device = Devices.PIXEL_9)
 @Composable
 private fun MainBottomNavigationItemsPreview() = TiebaLiteTheme {
-    val destinations = listOf(MainDestination.Home, MainDestination.Explore, MainDestination.Notification, MainDestination.User)
+    val destinations = MainPageTopDestinations
     val isSelected: (MainDestination) -> Boolean = { it == MainDestination.Home }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
