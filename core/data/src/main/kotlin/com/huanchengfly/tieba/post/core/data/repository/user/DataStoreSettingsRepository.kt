@@ -253,6 +253,7 @@ private object UISettingsTransformer: PreferenceTransformer<UISettings> {
             // Real-time backdrop blur (Haze) is off by default for 120Hz frame-rate stability; opaque M3E tonal surfaces.
             reduceEffect = it[booleanPreferencesKey(KEY_REDUCE_EFFECT)] ?: true,
             reduceMotion = it[booleanPreferencesKey(KEY_REDUCE_MOTION)] ?: isShippingApiBelowS,
+            fullWidthCard = it[booleanPreferencesKey(KEY_FULL_WIDTH_CARD)] ?: false,
             setupFinished = it[booleanPreferencesKey(KEY_SETUP_FINISHED)] == true,
             homeForumList = it[booleanPreferencesKey(KEY_HOME_SINGLE_FORUM_LIST)] == true,
             showHistoryInHome = it[booleanPreferencesKey(KEY_HOME_PAGE_SHOW_HISTORY)] ?: true,
@@ -271,6 +272,7 @@ private object UISettingsTransformer: PreferenceTransformer<UISettings> {
         it[booleanPreferencesKey(KEY_HIDE_EXPLORE)] = ui.hideExplore
         it[booleanPreferencesKey(KEY_REDUCE_EFFECT)] = ui.reduceEffect
         it[booleanPreferencesKey(KEY_REDUCE_MOTION)] = ui.reduceMotion
+        it[booleanPreferencesKey(KEY_FULL_WIDTH_CARD)] = ui.fullWidthCard
         it[booleanPreferencesKey(KEY_SETUP_FINISHED)] = ui.setupFinished
         it[booleanPreferencesKey(KEY_HOME_SINGLE_FORUM_LIST)] = ui.homeForumList
         it[booleanPreferencesKey(KEY_HOME_PAGE_SHOW_HISTORY)] = ui.showHistoryInHome
@@ -293,6 +295,7 @@ private object UISettingsTransformer: PreferenceTransformer<UISettings> {
     private const val KEY_SETUP_FINISHED = "ui_setup"
     private const val KEY_REDUCE_EFFECT = "ui_reduce_effect"
     private const val KEY_REDUCE_MOTION = "ui_reduce_motion"
+    private const val KEY_FULL_WIDTH_CARD = "ui_full_width_card"
     private const val KEY_HOME_SINGLE_FORUM_LIST = "ui_forum_list_in_home"
     private const val KEY_HOME_PAGE_SHOW_HISTORY = "ui_history_in_home"
 }

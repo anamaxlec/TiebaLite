@@ -51,6 +51,13 @@ private val FeedGroupedBottom = RoundedCornerShape(topStart = 4.dp, topEnd = 4.d
  * when stacked on a tight 3.dp vertical cadence. Pre-allocated (zero per-item allocation).
  */
 @Stable
+fun m3eFeedItemShape(
+    position: M3EGroupPosition,
+    fullWidth: Boolean,
+): androidx.compose.ui.graphics.Shape =
+    if (fullWidth) androidx.compose.foundation.shape.RoundedCornerShape(0.dp) else m3eFeedItemShape(position)
+
+@Stable
 fun m3eFeedItemShape(position: M3EGroupPosition): RoundedCornerShape = when (position) {
     M3EGroupPosition.Single -> FeedGroupedSingle
     M3EGroupPosition.Top -> FeedGroupedTop

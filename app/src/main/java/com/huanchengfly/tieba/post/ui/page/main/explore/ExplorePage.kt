@@ -331,7 +331,10 @@ fun Modifier.exploreFeedItemModifier(
     cardLayout: Boolean,
     position: com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single,
 ): Modifier {
-    val shape = if (cardLayout) {
+    val fullWidth = com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.fullWidthCard
+    val shape = if (fullWidth) {
+        androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
+    } else if (cardLayout) {
         RoundedCornerShape(M3ERadius.Medium)
     } else {
         com.huanchengfly.tieba.post.core.designsystem.theme.m3eFeedItemShape(position)

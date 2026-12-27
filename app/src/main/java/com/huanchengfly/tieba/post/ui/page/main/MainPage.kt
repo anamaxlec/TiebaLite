@@ -18,9 +18,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
@@ -336,22 +334,37 @@ fun MainPage(
                         rememberTbThemeSceneDecoratorStrategy(directive, sharedTransitionScope = this@SharedTransitionLayout),
                         rememberSettingsSceneStrategy(sharedTransitionScope = this@SharedTransitionLayout),
                     ),
-                    sharedTransitionScope = this@SharedTransitionLayout,
+                    // Disable NavDisplay shared-element overlay transitions: shared elements inside
+                    // destinations are already disabled via LocalSharedTransitionScope = null, and
+                    // detaching here prevents any overlay layer from surviving pop/predictive cancel.
+                    sharedTransitionScope = null,
                     transitionSpec = topTransitionSpec(
                         navSuiteScaffoldState = scaffoldState,
                         contentKeys = mainDestContentKeys,
                         defaultSpect = navTransitions.transitionSpec
                     ),
                     popTransitionSpec = {
+                        val leavingSearch = initialState.entries.lastOrNull()?.contentKey?.let { key ->
+                            isSearchContentKey(key)
+                        } ?: false
                         when {
+                            leavingSearch -> NavTransitions.searchPopContentTransform()
                             targetState.key in mainDestContentKeys -> {
-                                MAIN_TAB_FADE_IN togetherWith navTransitions.popExitTransition
+                                ContentTransform(
+                                    targetContentEnter = MAIN_TAB_FADE_IN,
+                                    initialContentExit = slideOutHorizontally(
+                    animationSpec = androidx.compose.animation.core.tween(220),
+                    targetOffsetX = { it / 8 },
+                ) + fadeOut(androidx.compose.animation.core.tween(200), targetAlpha = 0f),
+                                    targetContentZIndex = -1f,
+                                    sizeTransform = null,
+                                )
                             }
 
                             else -> navTransitions.popTransitionSpec
                         }
                     },
-                    predictivePopTransitionSpec = predictiveTransition(scaffoldState, navTransitions),
+                    predictivePopTransitionSpec = predictiveTransition(scaffoldState, navTransitions, mainDestContentKeys),
                     onBack = onBack,
                 )
             }
@@ -848,7 +861,9 @@ private fun <T : Any> topTransitionSpec(
             to = i
         }
     }
+    val isPushingSearch = targetKey != null && isSearchContentKey(targetKey)
     when {
+        isPushingSearch -> NavTransitions.searchEnterContentTransform()
         from == -1 || to == -1 -> defaultSpect
 
         navigationSuiteType.isNavigationBar -> if (from > to) SlideRtl else SlideLtr
@@ -859,13 +874,57 @@ private fun <T : Any> topTransitionSpec(
     }
 }
 
+internal fun isSearchContentKey(key: Any): Boolean {
+    if (key == Destination.Search) return true
+    if (key is Pair<*, *>) {
+        return key.second.toString().endsWith("Destination\$Search")
+    }
+    return key.toString().endsWith("Destination\$Search")
+}
+
 private fun predictiveTransition(
     navSuiteScaffoldState: TbNavigationSuiteScaffoldState,
     navTransitions: NavTransitions,
-): AnimatedContentTransitionScope<Scene<NavKey>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform = { _ ->
-    // Geometry matches popTransitionSpec (vertical shared-axis retreat), so Predictive Back preview
-    // and release never jump between horizontal and vertical axes or apply scale distortion.
-    NavTransitions.predictivePopContentTransform()
+    mainDestContentKeys: List<Any>,
+): AnimatedContentTransitionScope<Scene<NavKey>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform = { swipeEdge ->
+    val initialKey = initialState.entries.lastOrNull()?.contentKey
+    val targetKey = targetState.entries.lastOrNull()?.contentKey
+    val leavingTopLevel = initialKey != null && mainDestContentKeys.contains(initialKey)
+    val returningToTopLevel = targetKey != null && mainDestContentKeys.contains(targetKey)
+    when {
+        initialKey != null && isSearchContentKey(initialKey) ->
+            NavTransitions.predictiveSearchPopContentTransform(swipeEdge)
+
+        // Cross-tab predictive back: pure horizontal Shared Axis X + clean alpha convergence,
+        // never scale distortion, with outgoing on the higher Z layer fading completely to 0f.
+        returningToTopLevel && !leavingTopLevel ->
+            ContentTransform(
+                targetContentEnter = slideInHorizontally(
+                    animationSpec = androidx.compose.animation.core.spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                    initialOffsetX = {
+                        val dir = if (swipeEdge == androidx.navigationevent.NavigationEvent.EDGE_RIGHT) -1 else 1
+                        -dir * it * 6 / 100
+                    },
+                ) + fadeIn(androidx.compose.animation.core.tween(200), initialAlpha = 0.6f),
+                initialContentExit = slideOutHorizontally(
+                    animationSpec = androidx.compose.animation.core.spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                    targetOffsetX = {
+                        val dir = if (swipeEdge == androidx.navigationevent.NavigationEvent.EDGE_RIGHT) -1 else 1
+                        dir * it * 18 / 100
+                    },
+                ) + fadeOut(androidx.compose.animation.core.tween(200), targetAlpha = 0f),
+                targetContentZIndex = -1f,
+                sizeTransform = null,
+            )
+
+        else -> NavTransitions.predictivePopContentTransform(swipeEdge)
+    }
 }
 
 private val MAIN_TAB_SPATIAL_SPEC: FiniteAnimationSpec<IntOffset>
@@ -880,7 +939,11 @@ private val MAIN_TAB_FADE_OUT: ExitTransition
 private val SlideRtl: ContentTransform by unsafeLazy {
     ContentTransform(
         slideInHorizontally(MAIN_TAB_SPATIAL_SPEC, initialOffsetX = { -it / 24 }) + MAIN_TAB_FADE_IN,
-        slideOutHorizontally(MAIN_TAB_SPATIAL_SPEC, targetOffsetX = { it / 32 }) + MAIN_TAB_FADE_OUT,
+        slideOutHorizontally(MAIN_TAB_SPATIAL_SPEC, targetOffsetX = { it / 32 }) + fadeOut(
+            androidx.compose.material3.MotionScheme.expressive().fastEffectsSpec(),
+            targetAlpha = 0.85f,
+        ),
+        targetContentZIndex = 1f,
         sizeTransform = null,
     )
 }
@@ -888,26 +951,40 @@ private val SlideRtl: ContentTransform by unsafeLazy {
 private val SlideLtr: ContentTransform by unsafeLazy {
     ContentTransform(
         slideInHorizontally(MAIN_TAB_SPATIAL_SPEC, initialOffsetX = { it / 24 }) + MAIN_TAB_FADE_IN,
-        slideOutHorizontally(MAIN_TAB_SPATIAL_SPEC, targetOffsetX = { -it / 32 }) + MAIN_TAB_FADE_OUT,
+        slideOutHorizontally(MAIN_TAB_SPATIAL_SPEC, targetOffsetX = { -it / 32 }) + fadeOut(
+            androidx.compose.material3.MotionScheme.expressive().fastEffectsSpec(),
+            targetAlpha = 0.85f,
+        ),
+        targetContentZIndex = 1f,
         sizeTransform = null,
     )
 }
 
 private val SlideTtb: ContentTransform by unsafeLazy {
     ContentTransform(
-        slideInVertically(MAIN_TAB_SPATIAL_SPEC, initialOffsetY = { -it / 32 }) + MAIN_TAB_FADE_IN,
-        slideOutVertically(MAIN_TAB_SPATIAL_SPEC, targetOffsetY = { it / 32 }) + MAIN_TAB_FADE_OUT,
+        slideInHorizontally(MAIN_TAB_SPATIAL_SPEC, initialOffsetX = { it / 32 }) + MAIN_TAB_FADE_IN,
+        slideOutHorizontally(MAIN_TAB_SPATIAL_SPEC, targetOffsetX = { -it / 48 }) + fadeOut(
+            androidx.compose.material3.MotionScheme.expressive().fastEffectsSpec(),
+            targetAlpha = 0.85f,
+        ),
+        targetContentZIndex = 1f,
         sizeTransform = null,
     )
 }
 
 private val SlideBtt: ContentTransform by unsafeLazy {
     ContentTransform(
-        slideInVertically(MAIN_TAB_SPATIAL_SPEC, initialOffsetY = { it / 32 }) + MAIN_TAB_FADE_IN,
-        slideOutVertically(MAIN_TAB_SPATIAL_SPEC, targetOffsetY = { -it / 32 }) + MAIN_TAB_FADE_OUT,
+        slideInHorizontally(MAIN_TAB_SPATIAL_SPEC, initialOffsetX = { -it / 32 }) + MAIN_TAB_FADE_IN,
+        slideOutHorizontally(MAIN_TAB_SPATIAL_SPEC, targetOffsetX = { it / 48 }) + fadeOut(
+            androidx.compose.material3.MotionScheme.expressive().fastEffectsSpec(),
+            targetAlpha = 0.85f,
+        ),
+        targetContentZIndex = 1f,
         sizeTransform = null,
     )
 }
+
+private val PopReturnTransitions: ContentTransform by unsafeLazy { NavTransitions.DefaultTransitions.popTransitionSpec }
 
 @ReadOnlyComposable
 @Composable

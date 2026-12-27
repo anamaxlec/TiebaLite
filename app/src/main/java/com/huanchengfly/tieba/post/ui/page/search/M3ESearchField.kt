@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
@@ -67,6 +68,9 @@ fun M3ESearchField(
     backContentDescription: String = stringResource(id = R.string.button_back),
     leadingIcon: ImageVector? = null,
     focusRequester: FocusRequester? = null,
+    containerColor: Color = MaterialTheme.colorScheme.m3eFloatingContainer,
+    border: BorderStroke? = BorderStroke(0.5.dp, MaterialTheme.colorScheme.m3eSubtleOutline),
+    shadowElevation: Dp = 0.dp,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val isKeywordNotEmpty = keyword.isNotEmpty()
@@ -74,9 +78,11 @@ fun M3ESearchField(
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.m3eFloatingContainer,
+        color = containerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.m3eSubtleOutline),
+        border = border,
+        shadowElevation = shadowElevation,
+        tonalElevation = 0.dp,
     ) {
         Row(
             modifier = Modifier

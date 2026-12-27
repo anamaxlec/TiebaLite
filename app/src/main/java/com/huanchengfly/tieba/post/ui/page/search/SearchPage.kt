@@ -3,6 +3,7 @@ package com.huanchengfly.tieba.post.ui.page.search
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -74,7 +78,6 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.navigation.Navigator
-import com.huanchengfly.tieba.post.core.ui.animation.localSharedBounds
 import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedButtonGroup
 import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption
 import com.huanchengfly.tieba.post.core.ui.component.M3EMediumTopAppBar
@@ -204,8 +207,17 @@ fun SearchPage(
         derivedStateOf { isInputKeywordNotEmpty && inputKeyword != uiState.submittedKeyword }
     }
 
-    BackHandler(enabled = isKeywordNotEmpty && isInputKeywordNotEmpty) {
+    // Only intercept Back while un-submitted suggestion input is showing; normal result/history
+    // browsing must fall through to Nav3 predictive back so edge swipes never get swallowed.
+    BackHandler(enabled = showSuggestion) {
         onKeywordSubmit("")
+    }
+
+    val searchFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        // Delay slightly so the bottom-right bloom enter transition finishes before IME animates in.
+        delay(260)
+        runCatching { searchFocusRequester.requestFocus() }
     }
 
     BlurScaffold(
@@ -217,36 +229,16 @@ fun SearchPage(
             blurEnabled = isKeywordNotEmpty || pagerState.isScrolling
         },
         topBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding(),
+            AnimatedVisibility(
+                visible = isInputKeywordNotEmpty && isKeywordNotEmpty && !showSuggestion,
             ) {
-                SearchTopBar(
+                Column(
                     modifier = Modifier
-                        .padding(horizontal = M3ESpacing.Md, vertical = M3ESpacing.Sm)
-                        .localSharedBounds(key = SearchToolbarSharedBoundsKey, zIndexInOverlay = 2.0f),
-                    keyword = inputKeyword,
-                    onKeywordChange = {
-                        inputKeyword = it
-                        viewModel.onKeywordInputChanged(keyword = it.trim())
-                    },
-                    onKeywordSubmit = onKeywordSubmit,
-                    onBack = {
-                        coroutineScope.launch { // Clear SearchBox for transition animation
-                            keyboardController?.hide()
-                            if (isKeywordNotEmpty && isInputKeywordNotEmpty) {
-                                onKeywordSubmit("")
-                                delay(150) // Wait keyboard animation
-                            }
-                            navigator.navigateUp()
-                        }
-                    }
-                )
-
-                AnimatedVisibility(
-                    visible = isInputKeywordNotEmpty && isKeywordNotEmpty && !showSuggestion,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.m3ePageCanvas)
+                        .statusBarsPadding()
+                        .padding(vertical = M3ESpacing.Xs),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     SearchTabRow(
                         modifier = Modifier.padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Xs),
@@ -257,6 +249,35 @@ fun SearchPage(
                         onSelectSortType = viewModel::onSortTypeChanged
                     )
                 }
+            }
+        },
+        bottomBar = {
+            // Bottom thumb-zone M3E floating capsule: borderless, zero shadow, opaque surfaceContainerHigh.
+            // Sits above IME when keyboard is open and above system nav bar when closed.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.m3ePageCanvas)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                SearchTopBar(
+                    modifier = Modifier.fillMaxWidth(),
+                    keyword = inputKeyword,
+                    onKeywordChange = {
+                        inputKeyword = it
+                        viewModel.onKeywordInputChanged(keyword = it.trim())
+                    },
+                    onKeywordSubmit = onKeywordSubmit,
+                    onBack = {
+                        keyboardController?.hide()
+                        focusManager.clearFocus(force = true)
+                        navigator.navigateUp()
+                    },
+                    focusRequester = searchFocusRequester,
+                    borderless = true,
+                )
             }
         },
         snackbarHostState = snackbarHostState
@@ -321,12 +342,12 @@ private fun SearchSuggestionList(
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(
-            start = com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.OuterHorizontalPadding,
-            end = com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.OuterHorizontalPadding,
+            start = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding,
+            end = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding,
             top = contentPadding.calculateTopPadding() + 4.dp,
-            bottom = M3ESpacing.Xxl,
+            bottom = contentPadding.calculateBottomPadding() + 12.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(M3ESpacing.GroupItemGap),
+        verticalArrangement = Arrangement.spacedBy(com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap),
     ) {
         suggestion.forum?.let { forum ->
             item(key = forum.id, contentType = 0) {
@@ -621,6 +642,8 @@ private fun SearchTopBar(
     onKeywordChange: (String) -> Unit,
     onKeywordSubmit: (String) -> Unit = {},
     onBack: () -> Unit = {},
+    focusRequester: FocusRequester? = null,
+    borderless: Boolean = false,
 ) {
     M3ESearchField(
         keyword = keyword,
@@ -628,6 +651,13 @@ private fun SearchTopBar(
         modifier = modifier.fillMaxWidth(),
         onKeywordSubmit = onKeywordSubmit,
         onBack = onBack,
+        focusRequester = focusRequester,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = if (borderless) null else androidx.compose.foundation.BorderStroke(
+            0.5.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f),
+        ),
+        shadowElevation = 0.dp,
         placeholder = {
             Text(
                 text = stringResource(id = R.string.hint_search),

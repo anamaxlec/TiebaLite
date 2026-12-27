@@ -15,9 +15,7 @@ internal class DetailPaneBackHandlerScene<T : Any>(
 
     override val content: @Composable () -> Unit = {
         scene.content()
-        if (scene.entries.size > 1) {
-            BackHandler(onBack = onNavBack)
-        }
+        BackHandler(enabled = scene.entries.size > 1, onBack = onNavBack)
     }
 
     override fun equals(other: Any?): Boolean {

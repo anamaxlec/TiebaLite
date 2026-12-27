@@ -46,4 +46,26 @@ class M3EFeedTokensTest {
         assertEquals(2.dp, M3ESpacing.GroupItemGap)
         assertTrue(m3eFeedItemShape(M3EGroupPosition.Single) is RoundedCornerShape)
     }
+
+    @Test
+    fun fullWidthTokensDisableMarginsRoundingAndTightenGap() {
+        assertEquals(4.dp, M3EFeedTokens.outerHorizontalPadding(false))
+        assertEquals(0.dp, M3EFeedTokens.outerHorizontalPadding(true))
+
+        assertEquals(3.dp, M3EFeedTokens.cardVerticalGap(false))
+        assertEquals(2.dp, M3EFeedTokens.cardVerticalGap(true))
+
+        val position = M3EGroupPosition.Single
+        val defaultShape = M3EFeedTokens.cardShape(position, fullWidth = false)
+        assertTrue(defaultShape is RoundedCornerShape)
+
+        val fullShape = M3EFeedTokens.cardShape(position, fullWidth = true)
+        assertEquals(RoundedCornerShape(0.dp), fullShape)
+        assertEquals(RoundedCornerShape(0.dp), m3eFeedItemShape(position, fullWidth = true))
+        assertTrue(m3eFeedItemShape(position, fullWidth = false) is RoundedCornerShape)
+
+        // Inner card content padding stays symmetric 12dp / 11dp in both modes.
+        assertEquals(12.dp, M3EFeedTokens.CardContentHorizontal)
+        assertEquals(11.dp, M3EFeedTokens.CardContentVertical)
+    }
 }

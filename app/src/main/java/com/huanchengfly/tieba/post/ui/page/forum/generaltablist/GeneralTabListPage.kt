@@ -69,11 +69,13 @@ fun GeneralTabListPage(
     ) {
         val hideBlocked by viewModel.hideBlocked.collectAsStateWithLifecycle()
         Container(fluid = !LocalBackButtonState.current) {
+            val fullWidth = com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.fullWidthCard
+            val cardGap = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap
             SwipeUpLazyLoadColumn(
                 modifier = modifier.fillMaxSize(),
                 state = listState,
                 contentPadding = contentPadding,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(cardGap),
                 isLoading = uiState.isLoadingMore,
                 onLoad = viewModel::loadMore,
                 onLazyLoad = viewModel::loadMore.takeIf { uiState.hasMore },
@@ -98,6 +100,7 @@ fun GeneralTabListPage(
                     threads = uiState.threads,
                     threadClickListeners = threadClickListeners,
                     onLikeClicked = viewModel::onThreadLikeClicked,
+                    fullWidth = fullWidth,
                     hideBlocked = hideBlocked,
                 )
             }

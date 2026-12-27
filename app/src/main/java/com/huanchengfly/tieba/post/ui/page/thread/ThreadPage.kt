@@ -429,16 +429,9 @@ fun ThreadPage(
         }
     }
 
-    state.thread?.collectMarkPid?.let { collectMarkPid ->
-        StrongBox {
-            val interceptBack by remember {
-                derivedStateOf {
-                    bottomSheetState.isVisible || collectMarkPid != lazyListState.middleVisiblePost(state)?.id
-                }
-            }
-            BackHandler(enabled = interceptBack, onBack = onBackPressedCallback)
-        }
-    }
+    // Only modal bottom sheets intercept Back. Normal ThreadPage browsing must never swallow Back
+    // so Android 14-16 Predictive Back finger-tracking pop remains active on every Thread visit.
+    BackHandler(enabled = bottomSheetState.isVisible, onBack = onBackPressedCallback)
 
     StateScreen(
         modifier = Modifier.background(MaterialTheme.colorScheme.m3ePageCanvas) then modifier,

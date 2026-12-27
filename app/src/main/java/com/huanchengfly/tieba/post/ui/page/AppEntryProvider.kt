@@ -11,6 +11,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.DialogSceneStrategy
+import androidx.navigation3.ui.NavDisplay
+import com.huanchengfly.tieba.post.ui.common.NavTransitions
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.data.model.NotificationsType
 import com.huanchengfly.tieba.post.core.designsystem.component.PainterDetailPlaceholder
@@ -179,7 +181,12 @@ fun EntryProviderScope<NavKey>.appEntry(
     }
 
     entry<Destination.Search>(
-        metadata = ListDetailSceneStrategy.listPane(),
+        metadata = ListDetailSceneStrategy.listPane() +
+            NavDisplay.transitionSpec { NavTransitions.searchEnterContentTransform() } +
+            NavDisplay.popTransitionSpec { NavTransitions.searchPopContentTransform() } +
+            NavDisplay.predictivePopTransitionSpec { swipeEdge ->
+                NavTransitions.predictiveSearchPopContentTransform(swipeEdge)
+            },
     ) {
         SearchPage(navigator)
     }

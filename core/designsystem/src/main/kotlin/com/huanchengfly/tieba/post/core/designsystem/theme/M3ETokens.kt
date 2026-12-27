@@ -95,6 +95,15 @@ object M3EFeedTokens {
     val CardSingleRadius: Dp = 12.dp
     val CardContentHorizontal: Dp = 12.dp
     val CardContentVertical: Dp = 11.dp
+
+    fun outerHorizontalPadding(fullWidth: Boolean): Dp =
+        if (fullWidth) 0.dp else OuterHorizontalPadding
+
+    fun cardVerticalGap(fullWidth: Boolean): Dp =
+        if (fullWidth) 2.dp else CardVerticalGap
+
+    fun cardShape(position: M3EGroupPosition, fullWidth: Boolean): androidx.compose.ui.graphics.Shape =
+        if (fullWidth) androidx.compose.foundation.shape.RoundedCornerShape(0.dp) else m3eFeedItemShape(position)
 }
 
 @Stable

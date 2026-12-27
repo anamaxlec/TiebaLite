@@ -50,6 +50,7 @@ fun EntryProviderScope<NavKey>.mainEntry(
             onNavigate = { dest -> navigator.navigate(key = dest) },
             onGoToForums = { navigator.navigate(key = MainDestination.Forums) },
             onLoginClicked = { navigator.navigate(key = Destination.Login) },
+            onSearchClicked = { navigator.navigate(key = Destination.Search) },
         )
     }
 

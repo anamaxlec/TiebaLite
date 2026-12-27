@@ -147,7 +147,7 @@ fun TopicDetailPage(
                         modifier = Modifier.fillMaxSize(),
                         state = lazyListState,
                         contentPadding = contentPadding + PaddingValues(top = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap),
                         isLoading = uiState.isLoadingMore,
                         onLazyLoad = viewModel::onLoadMore.takeIf { uiState.hasMore },
                         bottomIndicator = defaultBottomIndicator,
@@ -164,8 +164,8 @@ fun TopicDetailPage(
                             ) {
                                 FeedCard(
                                     modifier = Modifier
-                                        .padding(horizontal = 4.dp)
-                                        .clip(com.huanchengfly.tieba.post.core.designsystem.theme.m3eFeedItemShape(M3EGroupPosition.of(index, uiState.threads.size)))
+                                        .padding(horizontal = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding)
+                                        .clip(com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShape(M3EGroupPosition.of(index, uiState.threads.size)))
                                         .background(MaterialTheme.colorScheme.m3eCardContainer),
                                     thread = item,
                                     onClick = threadClickListeners.onClicked,

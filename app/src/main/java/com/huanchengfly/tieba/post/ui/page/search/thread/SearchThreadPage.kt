@@ -78,8 +78,8 @@ fun SearchThreadPage(
 
             val data = uiState.data
             val paddedContentPadding = PaddingValues(
-                start = contentPadding.calculateLeftPadding(LayoutDirection.Ltr) + com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.OuterHorizontalPadding,
-                end = contentPadding.calculateRightPadding(LayoutDirection.Ltr) + com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.OuterHorizontalPadding,
+                start = contentPadding.calculateLeftPadding(LayoutDirection.Ltr) + com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding,
+                end = contentPadding.calculateRightPadding(LayoutDirection.Ltr) + com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding,
                 top = contentPadding.calculateTopPadding() + 4.dp,
                 bottom = contentPadding.calculateBottomPadding() + M3ESpacing.Xxl,
             )
@@ -88,7 +88,7 @@ fun SearchThreadPage(
                 modifier = modifier.fillMaxSize(),
                 state = listState,
                 contentPadding = paddedContentPadding,
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap),
                 isLoading = isLoadingMore,
                 onLoad = onLazyLoad,
                 onLazyLoad = onLazyLoad.takeIf { uiState.hasMore },
@@ -104,7 +104,7 @@ fun SearchThreadPage(
                             .fillMaxWidth()
                             .background(
                                 color = MaterialTheme.colorScheme.m3eCardContainer,
-                                shape = com.huanchengfly.tieba.post.core.designsystem.theme.m3eFeedItemShape(position),
+                                shape = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShape(position),
                             )
                     ) {
                         SearchThreadItem(

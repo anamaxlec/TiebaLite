@@ -96,17 +96,18 @@ fun UserPostList(
                 modifier = Modifier.fillMaxSize(),
                 state = lazyListState,
                 contentPadding = contentPadding,
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap),
                 isLoading = uiState.isLoadingMore,
                 onLazyLoad = viewModel::onLoadMore.takeIf { uiState.hasMore },
                 bottomIndicator = defaultBottomIndicator,
             ) {
-                itemsIndexed(data, key = { _, it -> it.lazyListKey }) { _, post ->
+                itemsIndexed(data, key = { _, it -> it.lazyListKey }) { index, post ->
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(horizontal = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding)
                             .animateItem(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShapeOf(index, data.size),
                         color = MaterialTheme.colorScheme.m3eCardContainer,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ) {

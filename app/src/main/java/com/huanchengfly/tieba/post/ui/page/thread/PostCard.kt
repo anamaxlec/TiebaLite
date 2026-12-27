@@ -132,9 +132,14 @@ internal fun PostCard(
     val context = LocalContext.current
     val isOp = post.floor == 1
     val author = post.author
-    val postShape = remember(position) { m3eGroupedShape(position = position, outerRadius = 14.dp, innerRadius = 4.dp) }
-    val opShape = remember { RoundedCornerShape(12.dp) }
-    val shape = if (isOp) opShape else postShape
+    val fullWidth = com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.fullWidthCard
+    val shape = if (fullWidth) {
+        androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
+    } else {
+        val postShape = m3eGroupedShape(position = position, outerRadius = 14.dp, innerRadius = 4.dp)
+        val opShape = RoundedCornerShape(12.dp)
+        if (isOp) opShape else postShape
+    }
 
     BlockableContent(
         blocked = post.blocked,
@@ -155,7 +160,7 @@ internal fun PostCard(
         ) {
             Surface(
                 modifier = Modifier
-                    .padding(horizontal = 4.dp)
+                    .padding(horizontal = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding)
                     .fillMaxWidth(),
                 shape = shape,
                 color = MaterialTheme.colorScheme.m3eCardContainer,

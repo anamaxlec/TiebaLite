@@ -304,7 +304,7 @@ fun SubPostsPage(
                     .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
                 state = lazyListState,
                 contentPadding = contentPadding,
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap),
                 isLoading = isLoadingMore,
                 onLazyLoad = viewModel::onLoadMore.takeIf { hasMore },
                 bottomIndicator = defaultBottomIndicator,
@@ -509,9 +509,9 @@ private fun SubPostItem(
             val author = item.author
             androidx.compose.material3.Surface(
                 modifier = modifier
-                    .padding(horizontal = 4.dp)
+                    .padding(horizontal = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding)
                     .fillMaxWidth(),
-                shape = com.huanchengfly.tieba.post.core.designsystem.theme.m3eFeedItemShape(position = position),
+                shape = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShape(position = position),
                 color = MaterialTheme.colorScheme.m3eCardContainer,
                 shadowElevation = 0.dp,
                 tonalElevation = 0.dp,
@@ -540,7 +540,7 @@ private fun SubPostItem(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalArrangement = Arrangement.spacedBy(com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,

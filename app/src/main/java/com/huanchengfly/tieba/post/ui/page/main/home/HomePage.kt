@@ -102,9 +102,9 @@ import com.huanchengfly.tieba.post.utils.LocalAccount
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private enum class AggregateTab(val labelRes: Int) {
+enum class AggregateTab(val labelRes: Int) {
+    Aggregate(R.string.title_aggregate),
     Concern(R.string.title_concern),
-    Personalized(R.string.title_personalized),
     Hot(R.string.title_hot),
 }
 
@@ -129,6 +129,7 @@ fun AggregateHomePage(
     onNavigate: (Destination) -> Unit,
     onGoToForums: () -> Unit,
     onLoginClicked: () -> Unit,
+    onSearchClicked: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeAggregateViewModel = hiltViewModel(),
 ) {
@@ -146,8 +147,8 @@ fun AggregateHomePage(
     val recentForums by viewModel.recentForums.collectAsStateWithLifecycle()
 
     val tabs = AggregateTab.entries
-    // Default: 关注 (index 0) for logged-in users, 推荐 (index 1) for guests.
-    val defaultTab = if (loggedIn) 0 else 1
+    // 聚合 is always index 0 and the initial page for both guests and logged-in users.
+    val defaultTab = 0
     val pagerState = rememberPagerState(initialPage = defaultTab, pageCount = { tabs.size })
 
     var defaultTabResolved by rememberSaveable { mutableStateOf(false) }
@@ -359,7 +360,7 @@ fun AggregateHomePage(
             }
         }
 
-        // 2. Foreground Material sheet surface: [关注 / 推荐 / 热榜] + feed on m3ePageCanvas with
+        // 2. Foreground Material sheet surface: [聚合 / 关注 / 热榜] + feed on m3ePageCanvas with
         //    24dp -> 0dp top corners. Opaque surface covers the pills when collapsed; placement via
         //    layout{} keeps touch hit-testing aligned with the rendered position every frame.
         Surface(
@@ -432,11 +433,13 @@ fun AggregateHomePage(
                             }
                         }
 
-                        AggregateTab.Personalized -> PersonalizedPage(
+                        AggregateTab.Aggregate -> AggregateFeedPage(
                             contentPadding = listContentPadding,
                             threadClickListeners = threadClickListeners,
                             gridState = gridState,
-                            onHideFab = {},
+                            onGoToForums = onGoToForums,
+                            onSearchClicked = onSearchClicked,
+                            onLoginClicked = onLoginClicked,
                         )
 
                         AggregateTab.Hot -> HotPage(

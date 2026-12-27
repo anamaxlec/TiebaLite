@@ -195,6 +195,8 @@
     <string name="button_undo">撤销</string>
     <string name="title_reduce_effect">减弱模糊效果</string>
     <string name="title_reduce_motion">减弱动态效果</string>
+    <string name="title_full_width_card">全宽卡片布局</string>
+    <string name="summary_full_width_card">关闭卡片左右留白与圆角，信息流与帖子卡片 100% 贴边铺满屏幕</string>
     <string name="title_settings_dark_amoled">纯黑背景</string>
     <string name="title_settings_night_mode">夜间模式设置</string>
     <string name="title_image_load_type_smart_origin">智能省流量</string>
@@ -336,6 +338,12 @@
     <string name="no_more">没有更多了</string>
     <string name="desc_comment">评论</string>
     <string name="title_concern">关注</string>
+    <string name="title_aggregate">聚合</string>
+    <string name="summary_aggregate_followed_guide">已为你聚合关注贴吧 · 在「贴吧」页置顶常看吧可定制聚合源</string>
+    <string name="summary_aggregate_guest_empty">先逛几个常看的吧，这里会把它们的最新帖子聚合成一条信息流</string>
+    <string name="action_aggregate_go_forums">去贴吧看看</string>
+    <string name="action_aggregate_go_search">去搜索找吧</string>
+    <string name="action_aggregate_go_login">登录同步置顶吧</string>
     <string name="title_personalized">推荐</string>
     <string name="hot_topic_rank">话题榜</string>
     <string name="topic_tag_hot">热</string>

@@ -74,6 +74,14 @@ fun UISettingsPage(
                 leadingIcon = Icons.Outlined.AutoAwesomeMotion,
                 iconTone = PreferenceIconTone.Tertiary,
             )
+
+            toggleablePreference(
+                property = UISettings::fullWidthCard,
+                title = R.string.title_full_width_card,
+                summary = R.string.summary_full_width_card,
+                leadingIcon = Icons.Outlined.ViewAgenda,
+                iconTone = PreferenceIconTone.Primary,
+            )
         }
 
         group(title = R.string.settings_group_dark_mode) {

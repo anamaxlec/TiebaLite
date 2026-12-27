@@ -74,18 +74,20 @@ fun UserThreadPage(
     ) {
         Container(fluid = fluid) {
             val data = uiState.data
+            val fullWidth = com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.fullWidthCard
+            val cardShape = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShape(com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single)
             val hasMore = uiState.hasMore
 
             SwipeUpLazyLoadColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = lazyListState,
                 contentPadding = PaddingValues(
-                    start = com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.OuterHorizontalPadding,
-                    end = com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.OuterHorizontalPadding,
+                    start = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding,
+                    end = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding,
                     top = 4.dp,
                     bottom = M3ESpacing.Xxl,
                 ),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap),
                 isLoading = uiState.isLoadingMore,
                 onLazyLoad = viewModel::onLoadMore.takeIf { hasMore },
                 bottomIndicator = defaultBottomIndicator,
@@ -94,8 +96,9 @@ fun UserThreadPage(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(horizontal = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding)
                             .animateItem(),
-                        shape = RoundedCornerShape(M3ERadius.Card),
+                        shape = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShape(com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single),
                         color = MaterialTheme.colorScheme.m3eCardContainer,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ) {

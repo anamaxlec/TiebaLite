@@ -29,11 +29,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -194,7 +196,7 @@ private val AvatarLandscapeSize: Dp
 
 /** The default expanded size of an avatar in [UserProfileTopAppBar] */
 private val AvatarExpandedSize: Dp
-    @Composable @ReadOnlyComposable get() = if (isWindowWidthCompact()) 96.dp else 128.dp
+    @Composable @ReadOnlyComposable get() = 72.dp
 
 /** The default expanded height of a [UserProfileTopAppBar] */
 private val UserAppbarExpandHeight: Dp
@@ -433,10 +435,11 @@ fun UserProfilePage(
                     detailContent = movableUserProfileDetail,
                 ) {
                     UserIntro(
-                        modifier = Modifier.padding(start = 16.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         profile = userProfile,
                         landscape = contentLandscapeLayout,
                         onAppealClicked = onAppealClicked,
+                        showMetaBadges = false,
                     )
                 }
             },
@@ -547,7 +550,7 @@ private fun UserProfileTopAppBar(
     }
 
     if (!ContentLandscapeLayout) {
-        val titleModifier = Modifier.padding(start = 2.dp)
+        val titleModifier = Modifier.padding(start = 0.dp)
         CollapsingAvatarTopAppBar(
             modifier = modifier,
             avatar = {
@@ -560,11 +563,30 @@ private fun UserProfileTopAppBar(
             },
             title = {
                 val nickname = profile.nickname ?: profile.name
-                Nickname(modifier = titleModifier, nickname, transitionKey, block)
+                Column(
+                    modifier = titleModifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalAlignment = Alignment.Start,
+                ) {
+                    Nickname(
+                        modifier = titleModifier.fillMaxWidth(),
+                        nickname = nickname,
+                        transitionKey = transitionKey,
+                        block = block,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    )
+                    if (profile.nickname != null && profile.name.isNotEmpty()) {
+                        Username(
+                            modifier = titleModifier.fillMaxWidth(),
+                            username = profile.name,
+                            transitionKey = transitionKey,
+                            block = block,
+                        )
+                    }
+                    UserMetaBadgeFlowRow(profile = profile)
+                }
             },
-            subtitle = {
-                detailContent(titleModifier, false /* isLandscape */)
-            },
+            subtitle = null,
             navigationIcon = navIcon,
             actions = actionsMenu,
             expandedHeight = UserAppbarExpandHeight,
@@ -572,7 +594,17 @@ private fun UserProfileTopAppBar(
             colors = rememberAvatarTopBarColors(),
             scrollBehavior = scrollBehavior,
             collapsibleExtraContent = true,
-            content = content
+            content = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = M3ESpacing.Xs),
+                    verticalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) { content() }
+                    detailContent(Modifier.fillMaxWidth(), false /* isLandscape */)
+                }
+            },
         )
     } else {
         TopAppBar(
@@ -631,7 +663,7 @@ private fun UserProfileTabRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Xs),
+            .padding(horizontal = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding + M3ESpacing.Sm, vertical = M3ESpacing.Xs),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -710,7 +742,8 @@ private fun Nickname(
     modifier: Modifier = Modifier,
     nickname: String?,
     transitionKey: String? = null,
-    block: UserBlockState = UserBlockState.None
+    block: UserBlockState = UserBlockState.None,
+    style: TextStyle = LocalTextStyle.current,
 ) {
     NameText(
         modifier = modifier.block {
@@ -722,6 +755,7 @@ private fun Nickname(
         },
         name = nickname ?: stringResource(R.string.app_name),
         block = block,
+        style = style,
     )
 }
 
@@ -808,22 +842,27 @@ private fun UserProfileDetail(
         }
 
         Column(
-            modifier = if (landscape) Modifier.fillMaxWidth() else Modifier.fillMaxWidth(0.8f),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = if (landscape) Alignment.CenterHorizontally else Alignment.Start
+            horizontalAlignment = if (landscape) Alignment.CenterHorizontally else Alignment.Start,
         ) {
             if (landscape) {
                 val nickname = profile.nickname ?: profile.name
-                Nickname(nickname = nickname, transitionKey = transitionKey, block = block)
-            }
-
-            if (profile.nickname != null && profile.name.isNotEmpty()) {
-                Username(username = profile.name, transitionKey = transitionKey, block = block)
+                Nickname(
+                    nickname = nickname,
+                    transitionKey = transitionKey,
+                    block = block,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                )
+                if (profile.nickname != null && profile.name.isNotEmpty()) {
+                    Username(username = profile.name, transitionKey = transitionKey, block = block)
+                }
+                UserMetaBadgeFlowRow(profile = profile)
             }
 
             M3EStatPillBar(
                 stats = statItems,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
                 containerColor = MaterialTheme.colorScheme.m3eGroupedItemContainer,
             )
         }
@@ -875,6 +914,7 @@ private fun UserIntro(
     profile: UserProfile,
     landscape: Boolean,
     onAppealClicked: (() -> Unit)? = null,
+    showMetaBadges: Boolean = true,
 ) {
     val context = LocalContext.current
     val flowArrangement = Arrangement.spacedBy(6.dp)
@@ -890,7 +930,9 @@ private fun UserIntro(
 
         Text(
             text = profile.intro ?: stringResource(id = R.string.tip_no_intro),
+            modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodyMedium,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Start,
             maxLines = if (landscape) Int.MAX_VALUE else 3,
             overflow = TextOverflow.Ellipsis
         )
@@ -898,7 +940,8 @@ private fun UserIntro(
         FlowRow (
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = flowArrangement,
-            verticalArrangement = flowArrangement
+            verticalArrangement = flowArrangement,
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             profile.bazuDesc?.let {
                 VerifiedText(verify = it)
@@ -913,29 +956,107 @@ private fun UserIntro(
             }
         }
 
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = flowArrangement,
-            verticalArrangement = flowArrangement
+        if (showMetaBadges) {
+            UserMetaBadgeFlowRow(profile = profile)
+        }
+    }
+}
+
+/** Unified 26.dp tonal meta badge row (sex / ID copy / IP location) with strict vertical centering. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun UserMetaBadgeFlowRow(
+    profile: UserProfile,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        MetaBadge26(
+            text = profile.sex,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            singleGlyph = true,
+        )
+        MetaBadge26(
+            text = stringResource(id = R.string.text_profile_user_id, profile.tiebaUid),
+            leadingIcon = Icons.Outlined.ContentCopy,
+            onClick = { TiebaUtil.copyText(context, profile.tiebaUid) },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        profile.address?.takeIf { it.isNotBlank() }?.let { address ->
+            MetaBadge26(
+                text = stringResource(id = R.string.text_profile_ip_location, address),
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MetaBadge26(
+    text: String,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null,
+    onClick: (() -> Unit)? = null,
+    singleGlyph: Boolean = false,
+) {
+    val inner: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier
+                .fillMaxHeight()
+                .then(if (singleGlyph) Modifier.width(26.dp) else Modifier)
+                .padding(horizontal = if (singleGlyph) 0.dp else 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (leadingIcon != null) 4.dp else 0.dp, Alignment.CenterHorizontally),
         ) {
-            M3EPillTag(
-                text = profile.sex,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            )
-            M3EPillTag(
-                text = stringResource(id = R.string.text_profile_user_id, profile.tiebaUid),
-                leadingIcon = Icons.Outlined.ContentCopy,
-                onClick = { TiebaUtil.copyText(context, profile.tiebaUid) },
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            )
-            profile.address?.let {
-                M3EPillTag(
-                    text = stringResource(id = R.string.text_profile_ip_location, it),
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(13.dp),
+                    tint = contentColor,
                 )
             }
+            Text(
+                text = text,
+                color = contentColor,
+                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 14.sp),
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         }
+    }
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            modifier = modifier.height(26.dp),
+            shape = CircleShape,
+            color = containerColor,
+            contentColor = contentColor,
+            shadowElevation = 0.dp,
+            tonalElevation = 0.dp,
+            content = inner,
+        )
+    } else {
+        Surface(
+            modifier = modifier.height(26.dp),
+            shape = CircleShape,
+            color = containerColor,
+            contentColor = contentColor,
+            shadowElevation = 0.dp,
+            tonalElevation = 0.dp,
+            content = inner,
+        )
     }
 }
 
@@ -1025,11 +1146,12 @@ private fun StateScreenScope.LoadingScreen(
                 Spacer(modifier = Modifier.height(12.dp))
                 // Sex, ID, IP
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(modifier = Modifier.size(38.dp, 24.dp).placeholder(shape = CircleShape))
-                    Box(modifier = Modifier.size(140.dp, 24.dp).placeholder(shape = CircleShape))
-                    Box(modifier = Modifier.size(86.dp, 24.dp).placeholder(shape = CircleShape))
+                    Box(modifier = Modifier.size(26.dp, 26.dp).placeholder(shape = CircleShape))
+                    Box(modifier = Modifier.size(130.dp, 26.dp).placeholder(shape = CircleShape))
+                    Box(modifier = Modifier.size(86.dp, 26.dp).placeholder(shape = CircleShape))
                 }
             }
         }
@@ -1043,18 +1165,35 @@ private fun StateScreenScope.LoadingScreen(
                     UserAvatar(Modifier.matchParentSize(), avatar, uid, transitionKey)
                 },
                 title = {
-                    Nickname(titleModifier, nickname, transitionKey)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Nickname(
+                            titleModifier.fillMaxWidth(),
+                            nickname,
+                            transitionKey,
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(modifier = Modifier.size(26.dp, 26.dp).placeholder(shape = CircleShape))
+                            Box(modifier = Modifier.size(130.dp, 26.dp).placeholder(shape = CircleShape))
+                            Box(modifier = Modifier.size(86.dp, 26.dp).placeholder(shape = CircleShape))
+                        }
+                    }
                 },
-                subtitle = {
-                    UserProfileDetailPlaceholder(titleModifier, uid, avatar, nickname, username, transitionKey)
-                },
+                subtitle = null,
                 navigationIcon = navIcon,
                 expandedHeight = UserAppbarExpandHeight,
                 avatarMax = AvatarExpandedSize,
                 colors = rememberAvatarTopBarColors(),
                 collapsibleExtraContent = true
             ) {
-                introPlaceholderContent(Modifier.padding(start = 16.dp))
+                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    introPlaceholderContent(Modifier.fillMaxWidth())
+                    Box(modifier = Modifier.fillMaxWidth().height(68.dp).placeholder(shape = RoundedCornerShape(22.dp)))
+                }
             }
         } else {
             TopAppBar(title = {}, navigationIcon = navIcon, colors = rememberAvatarTopBarColors())

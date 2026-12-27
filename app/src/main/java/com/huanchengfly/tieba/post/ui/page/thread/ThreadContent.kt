@@ -313,7 +313,7 @@ internal fun StateScreenScope.ThreadContent(
                 .testColumn(),
             state = lazyListState,
             contentPadding = contentPadding + PaddingValues(top = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap),
             isLoading = isLoadingMore,
             onLoad = onSwipeUpRefresh,
             onLazyLoad = viewModel::requestLoadMore.takeIf { hasMore && state.data.isNotEmpty() },
@@ -341,7 +341,7 @@ internal fun StateScreenScope.ThreadContent(
                     state.thread?.originThreadInfo?.let { info ->
                         OriginThreadCard(
                             originThreadInfo = info,
-                            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 0.dp)
+                            modifier = Modifier.padding(start = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding, end = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding, bottom = 0.dp)
                         ) {
                             val threadId = info.item.tid.toLong()
                             navigator.navigate(Thread(threadId, forumId = info.get { fid }))
@@ -350,7 +350,7 @@ internal fun StateScreenScope.ThreadContent(
 
                     state.thread?.pollInfo?.let { pollInfo ->
                         ThreadPoll(
-                            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 0.dp),
+                            modifier = Modifier.padding(start = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding, end = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding, bottom = 0.dp),
                             info = pollInfo,
                             onPull = viewModel::requestPollPost.takeIf { localUid != null },
                         )
