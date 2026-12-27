@@ -29,7 +29,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -511,56 +514,142 @@ private fun UserProfileTopAppBar(
 
     if (!ContentLandscapeLayout) {
         val nickname = profile.nickname ?: profile.name
-        CollapsingAvatarTopAppBar(
-            modifier = modifier.clipToBounds(),
-            avatar = {
-                UserAvatar(
-                    modifier = Modifier.matchParentSize(),
-                    avatar = remember { StringUtil.getBigAvatarUrl(profile.portrait) },
-                    uid = profile.uid,
-                    transitionKey = transitionKey
+        val canvasColor = MaterialTheme.colorScheme.m3ePageCanvas
+        val collapsedFraction = { scrollBehavior.state.collapsedFraction.coerceIn(0f, 1f) }
+
+        // Monotonic, jitter-free M3E collapsing header:
+        // - Fixed 64dp TopAppBar with compact 32dp avatar + single-line nickname fading/gliding in
+        //   only after the expanded header scrolls out.
+        // - Expanded header scrolls naturally upward inside clipToBounds() with gentle fade-out.
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(canvasColor)
+                .statusBarsPadding(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .padding(start = 4.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                navIcon()
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 4.dp)
+                        .graphicsLayer {
+                            val t = ((collapsedFraction() - 0.45f) / 0.35f).coerceIn(0f, 1f)
+                            alpha = t
+                            translationY = (1f - t) * 6.dp.toPx()
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Avatar(
+                        data = remember { StringUtil.getBigAvatarUrl(profile.portrait) },
+                        size = 32.dp,
+                    )
+                    Text(
+                        text = nickname,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = actionsMenu,
                 )
-            },
-            // Keep collapsed sticky top bar strictly single-line: 32dp avatar + nickname only.
-            // Username & meta badges live inside the collapsible extra content so emojis never peek out.
-            title = {
-                Nickname(
-                    modifier = Modifier.fillMaxWidth(),
-                    nickname = nickname,
-                    transitionKey = transitionKey,
-                    block = block,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                )
-            },
-            subtitle = null,
-            navigationIcon = navIcon,
-            actions = actionsMenu,
-            expandedHeight = UserAppbarExpandHeight,
-            avatarMax = AvatarExpandedSize,
-            colors = rememberProfileTopBarColors(),
-            scrollBehavior = scrollBehavior,
-            collapsibleExtraContent = true,
-            content = {
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clipToBounds()
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints.copy(minHeight = 0))
+                        val fullHeight = placeable.height
+                        val limit = -fullHeight.toFloat()
+                        if (scrollBehavior.state.heightOffsetLimit != limit) {
+                            scrollBehavior.state.heightOffsetLimit = limit
+                        }
+                        val offset = scrollBehavior.state.heightOffset.coerceIn(limit, 0f)
+                        val visibleHeight = (fullHeight + offset).roundToInt().coerceIn(0, fullHeight)
+                        layout(constraints.maxWidth, visibleHeight) {
+                            placeable.placeRelative(0, offset.roundToInt())
+                        }
+                    },
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = M3ESpacing.Xs),
-                    verticalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp)
+                        .graphicsLayer {
+                            alpha = (1f - collapsedFraction() * 1.35f).coerceIn(0f, 1f)
+                        },
                 ) {
-                    if (profile.nickname != null && profile.name.isNotEmpty()) {
-                        Username(
-                            modifier = Modifier.fillMaxWidth(),
-                            username = profile.name,
+                    // Row 1: 72dp Hero avatar + vertically centered nickname & @username
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        UserAvatar(
+                            modifier = Modifier.size(AvatarExpandedSize),
+                            avatar = remember { StringUtil.getBigAvatarUrl(profile.portrait) },
+                            uid = profile.uid,
                             transitionKey = transitionKey,
-                            block = block,
                         )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Nickname(
+                                modifier = Modifier.fillMaxWidth(),
+                                nickname = nickname,
+                                transitionKey = transitionKey,
+                                block = block,
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            )
+                            if (profile.nickname != null && profile.name.isNotEmpty()) {
+                                Text(
+                                    text = "@${profile.name}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Row 2: Tidy 26dp meta badges row
                     UserMetaBadgeFlowRow(profile = profile)
-                    Column(modifier = Modifier.fillMaxWidth()) { content() }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Row 3: Subtle bio text
+                    ProvideTextStyle(
+                        MaterialTheme.typography.bodySmall.copy(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) { content() }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Row 4: Full-width 4-column tonal stats bar
                     detailContent(Modifier.fillMaxWidth(), false /* isLandscape */)
                 }
-            },
-        )
+            }
+        }
     } else {
         TopAppBar(
             modifier = modifier,
@@ -1107,28 +1196,54 @@ private fun StateScreenScope.LoadingScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         if (!landscapeLayout) {
-            val titleModifier = Modifier.padding(start = 2.dp)
-            CollapsingAvatarTopAppBar(
-                modifier = Modifier.clipToBounds(),
-                avatar = {
-                    UserAvatar(Modifier.matchParentSize(), avatar, uid, transitionKey)
-                },
-                title = {
-                    Nickname(
-                        titleModifier.fillMaxWidth(),
-                        nickname,
-                        transitionKey,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    )
-                },
-                subtitle = null,
-                navigationIcon = navIcon,
-                expandedHeight = UserAppbarExpandHeight,
-                avatarMax = AvatarExpandedSize,
-                colors = rememberProfileTopBarColors(),
-                collapsibleExtraContent = true
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.m3ePageCanvas)
+                    .statusBarsPadding(),
             ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    navIcon()
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        UserAvatar(Modifier.size(AvatarExpandedSize), avatar, uid, transitionKey)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Nickname(
+                                Modifier.fillMaxWidth(),
+                                nickname,
+                                transitionKey,
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            )
+                            if (!username.isNullOrEmpty()) {
+                                Text(
+                                    text = "@$username",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1138,7 +1253,9 @@ private fun StateScreenScope.LoadingScreen(
                         Box(modifier = Modifier.size(130.dp, 26.dp).placeholder(shape = CircleShape))
                         Box(modifier = Modifier.size(86.dp, 26.dp).placeholder(shape = CircleShape))
                     }
+                    Spacer(modifier = Modifier.height(10.dp))
                     introPlaceholderContent(Modifier.fillMaxWidth())
+                    Spacer(modifier = Modifier.height(14.dp))
                     Box(modifier = Modifier.fillMaxWidth().height(68.dp).placeholder(shape = RoundedCornerShape(22.dp)))
                 }
             }

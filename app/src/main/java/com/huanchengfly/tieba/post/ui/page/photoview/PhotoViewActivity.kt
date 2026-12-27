@@ -3,7 +3,9 @@ package com.huanchengfly.tieba.post.ui.page.photoview
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
@@ -60,7 +62,39 @@ class PhotoViewActivity : AppCompatActivity(), OverlayCustomizer, ViewerCallback
         )
     }
 
+    private val isReduceMotion: Boolean
+        get() = runCatching {
+            Settings.Global.getFloat(
+                contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) == 0f
+        }.getOrDefault(false)
+
+    private fun applyPhotoEnterTransition() {
+        val enterAnim = if (isReduceMotion) R.anim.anim_fade_in else R.anim.m3e_photo_enter
+        val exitAnim = R.anim.m3e_photo_bg_hold
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, enterAnim, exitAnim)
+        } else {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(enterAnim, exitAnim)
+        }
+    }
+
+    private fun applyPhotoExitTransition() {
+        val enterAnim = R.anim.m3e_photo_bg_hold
+        val exitAnim = if (isReduceMotion) R.anim.anim_fade_out else R.anim.m3e_photo_exit
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, enterAnim, exitAnim)
+        } else {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(enterAnim, exitAnim)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        applyPhotoEnterTransition()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_photo_view)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -86,7 +120,7 @@ class PhotoViewActivity : AppCompatActivity(), OverlayCustomizer, ViewerCallback
             Config.VIEWER_BACKGROUND_COLOR = android.graphics.Color.TRANSPARENT
             Config.SWIPE_DISMISS = false
 
-            if (Components.working) finish()
+            if (Components.working) Components.release()
             Components.initialize(
                 imageLoader = SimpleImageLoader(
                     lifecycle = lifecycle,
@@ -106,6 +140,18 @@ class PhotoViewActivity : AppCompatActivity(), OverlayCustomizer, ViewerCallback
             val indicator = findViewById<View>(android.R.id.progress) ?: return@collectIn
             (indicator.parent as ViewGroup).removeView(indicator)
         }
+    }
+
+    override fun finish() {
+        super.finish()
+        applyPhotoExitTransition()
+    }
+
+    override fun onDestroy() {
+        if (isFinishing && Components.working) {
+            Components.release()
+        }
+        super.onDestroy()
     }
 
     private fun onOpenThread(photo: PhotoViewItem) {
@@ -231,11 +277,11 @@ class PhotoViewActivity : AppCompatActivity(), OverlayCustomizer, ViewerCallback
         class ImageViewerFragment : ImageViewerDialogFragment() {
 
             /**
-             * Suppress exit animation in super
-             * */
+             * Finish cleanly so PhotoViewActivity plays its M3E scale+fade exit animation
+             * before releasing Components in onDestroy().
+             */
             override fun onBackPressed() {
                 requireActivity().finish()
-                Components.release() // Do not wait onDestroyView, release it now
             }
         }
     }

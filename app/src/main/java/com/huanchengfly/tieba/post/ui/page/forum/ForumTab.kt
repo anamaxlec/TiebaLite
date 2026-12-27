@@ -186,20 +186,20 @@ private fun EqualWidthTonalTabs(
         val slotWidthPx = with(density) { slotWidth.toPx() }
         val maxPage = (count - 1).toFloat().coerceAtLeast(0f)
 
-        // Single lightweight tonal active pill (zero elevation, zero shadow)
+        // Single lightweight M3E tonal active capsule (36dp tall, vertically centered, zero shadow)
         Box(
             modifier = Modifier
-                .fillMaxHeight()
+                .align(Alignment.CenterStart)
+                .height(36.dp)
                 .offset {
                     val pagePosition = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
                         .coerceIn(0f, maxPage)
                     IntOffset(x = (pagePosition * slotWidthPx).roundToInt(), y = 0)
                 }
                 .width(slotWidth)
-                .fillMaxHeight()
                 .padding(horizontal = 3.dp)
                 .clip(CircleShape)
-                .background(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f), shape = CircleShape),
+                .background(color = MaterialTheme.colorScheme.secondaryContainer, shape = CircleShape),
         )
 
         Row(
@@ -214,7 +214,7 @@ private fun EqualWidthTonalTabs(
                 }
                 val textColor by animateColorAsState(
                     targetValue = if (selected) {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.onSecondaryContainer
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
@@ -226,7 +226,7 @@ private fun EqualWidthTonalTabs(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight()
+                        .height(36.dp)
                         .clip(CircleShape)
                         .selectable(
                             selected = selected,
@@ -240,7 +240,7 @@ private fun EqualWidthTonalTabs(
                     Text(
                         text = tab.tabName,
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         color = textColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -274,8 +274,11 @@ private fun ScrollableTonalTabs(
             .horizontalScroll(scrollState),
     ) {
         val lastTabIndex = tabs.lastIndex.coerceAtLeast(0)
+        // Fix: explicit 36dp capsule height aligned CenterStart (previously collapsed to 0px!).
         Box(
             modifier = Modifier
+                .align(Alignment.CenterStart)
+                .height(36.dp)
                 .offset {
                     val pagePosition = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
                         .coerceIn(0f, lastTabIndex.toFloat())
@@ -303,9 +306,8 @@ private fun ScrollableTonalTabs(
                         placeable.placeRelative(0, 0)
                     }
                 }
-                .padding(horizontal = 2.dp, vertical = 2.dp)
                 .clip(CircleShape)
-                .background(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f), shape = CircleShape),
+                .background(color = MaterialTheme.colorScheme.secondaryContainer, shape = CircleShape),
         )
 
         Row(
@@ -320,7 +322,7 @@ private fun ScrollableTonalTabs(
                 }
                 val textColor by animateColorAsState(
                     targetValue = if (selected) {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.onSecondaryContainer
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
@@ -329,7 +331,7 @@ private fun ScrollableTonalTabs(
                 )
                 Box(
                     modifier = Modifier
-                        .fillMaxHeight()
+                        .height(36.dp)
                         .onGloballyPositioned { coords ->
                             tabBounds[index] = coords.positionInParent().x to coords.size.width.toFloat()
                         }
@@ -344,7 +346,7 @@ private fun ScrollableTonalTabs(
                     Text(
                         text = tab.tabName,
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         color = textColor,
                         maxLines = 1,
                     )

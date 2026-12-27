@@ -436,12 +436,8 @@ fun SubPostsPage(
                     }
                 },
             ) {
-                M3ECapsuleAction(
-                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(R.string.button_back),
-                    onClick = navigator::navigateUp,
-                )
-
+                // Single back button lives exclusively in the right 52dp smart FAB when hideReply=true
+                // (no duplicate back button in the main capsule).
                 M3ECapsuleStatusChip(
                     text = subStatusText,
                     progress = { readingProgress },
