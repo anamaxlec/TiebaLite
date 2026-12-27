@@ -51,7 +51,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -156,6 +155,7 @@ fun AggregateHomePage(
     val pinnedForumsOrNull by viewModel.pinnedForums.collectAsStateWithLifecycle()
     val pinnedForums = pinnedForumsOrNull.orEmpty()
     val suggestedForums by viewModel.suggestedForums.collectAsStateWithLifecycle()
+    val recentForums by viewModel.recentForums.collectAsStateWithLifecycle()
 
     val tabs = AggregateTab.entries
     // Default: 关注 (index 0) for logged-in users, 推荐 (index 1) for guests.
@@ -347,11 +347,12 @@ fun AggregateHomePage(
                     PinnedPillFlowRow(
                         loggedIn = loggedIn,
                         pinnedForums = pinnedForums,
+                        recentForums = recentForums,
                         suggestedForums = suggestedForums,
                         collapseFraction = { collapseFraction },
                         reduceMotion = reduceMotion,
                         onForumClick = onForumClicked,
-                        onAddClick = {
+                        onGuideClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
                             onGoToForums()
                         },
@@ -511,11 +512,12 @@ fun AggregateHomePage(
 private fun PinnedPillFlowRow(
     loggedIn: Boolean,
     pinnedForums: List<LikedForum>,
+    recentForums: List<LikedForum>,
     suggestedForums: List<LikedForum>,
     collapseFraction: () -> Float,
     reduceMotion: Boolean,
     onForumClick: (LikedForum) -> Unit,
-    onAddClick: () -> Unit,
+    onGuideClick: () -> Unit,
     onLoginClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -524,9 +526,14 @@ private fun PinnedPillFlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val displayForums = when {
+            pinnedForums.isNotEmpty() -> pinnedForums.take(MaxFlowPinnedPills)
+            recentForums.isNotEmpty() -> recentForums.take(8)
+            else -> emptyList()
+        }
         val itemsCount = when {
-            !loggedIn -> 2
-            pinnedForums.isNotEmpty() -> minOf(pinnedForums.size, MaxFlowPinnedPills) + 1
+            displayForums.isNotEmpty() -> displayForums.size
+            !loggedIn -> 1
             else -> 1 + minOf(suggestedForums.size, 5)
         }.coerceAtLeast(1)
 
@@ -536,16 +543,13 @@ private fun PinnedPillFlowRow(
                 modifier = Modifier.graphicsLayer {
                     val rawF = collapseFraction()
                     if (reduceMotion) {
-                        // Reduced motion: simple gentle fade only, no rotation, wave, or scale bounce
                         alpha = (1f - rawF.coerceIn(0f, 1f)).coerceIn(0f, 1f)
                     } else {
                         val denom = (itemsCount - 1).coerceAtLeast(1).toFloat()
-                        // Bottom rows / rightmost pills get swallowed first -> ripple travels up-left.
                         val normalizedPos = index.coerceIn(0, itemsCount - 1).toFloat() / denom
                         val delay = (1f - normalizedPos) * MaxStaggerSpan
                         val span = (1f - MaxStaggerSpan).coerceAtLeast(0.1f)
                         val t = ((rawF - delay) / span).coerceIn(0f, 1f)
-                        // Gentle sink capped at 12dp, completed by t=0.65
                         val sinkT = (t / 0.65f).coerceIn(0f, 1f)
                         val sinkEase = sinkT * sinkT * (3f - 2f * sinkT)
                         translationY = sinkEase * PillSinkDistanceDp.dp.toPx()
@@ -554,8 +558,6 @@ private fun PinnedPillFlowRow(
                         scaleY = s
                         val tiltDir = if (index % 2 == 0) -1f else 1f
                         rotationZ = tiltDir * 1.8f * sin(t * PI).toFloat()
-                        // Dissolve early (fully transparent by t=0.52, after sinking <11dp) so no pill
-                        // ever lingers near the clip boundary or approaches the tab labels.
                         val fadeT = ((t - 0.16f) / 0.36f).coerceIn(0f, 1f)
                         val fadeEase = fadeT * fadeT * (3f - 2f * fadeT)
                         alpha = (1f - fadeEase).coerceIn(0f, 1f)
@@ -567,13 +569,8 @@ private fun PinnedPillFlowRow(
         }
 
         when {
-            !loggedIn -> {
-                StaggeredPillItem(0) { GuestLoginPill(onClick = onLoginClick) }
-                StaggeredPillItem(1) { AddPinPill(onClick = onAddClick) }
-            }
-
-            pinnedForums.isNotEmpty() -> {
-                pinnedForums.take(MaxFlowPinnedPills).forEachIndexed { index, forum ->
+            displayForums.isNotEmpty() -> {
+                displayForums.forEachIndexed { index, forum ->
                     StaggeredPillItem(index) {
                         PinnedForumPill(
                             forum = forum,
@@ -581,11 +578,14 @@ private fun PinnedPillFlowRow(
                         )
                     }
                 }
-                StaggeredPillItem(itemsCount - 1) { AddPinPill(onClick = onAddClick) }
+            }
+
+            !loggedIn -> {
+                StaggeredPillItem(0) { GuestLoginPill(onClick = onLoginClick) }
             }
 
             else -> {
-                StaggeredPillItem(0) { PinnedGuidePill(onClick = onAddClick) }
+                StaggeredPillItem(0) { PinnedGuidePill(onClick = onGuideClick) }
                 suggestedForums.take(5).forEachIndexed { idx, forum ->
                     StaggeredPillItem(idx + 1) {
                         PinnedForumPill(forum = forum, onClick = { onForumClick(forum) })
@@ -707,6 +707,7 @@ private fun PinnedForumPill(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 116.dp),
             )
+            if (forum.level.any { it.isDigit() }) {
             Surface(
                 shape = CircleShape,
                 color = levelBg,
@@ -721,27 +722,7 @@ private fun PinnedForumPill(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun AddPinPill(onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 0.dp,
-        border = null,
-        modifier = Modifier.size(44.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = stringResource(R.string.tip_pin_feed_manage),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
+            }
         }
     }
 }

@@ -1,6 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.main
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
@@ -17,9 +16,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.graphics.res.animatedVectorResource
-import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
-import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -42,10 +38,14 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Forum
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
@@ -199,16 +199,6 @@ val MainDestination.titleRes: Int
         MainDestination.Explore -> R.string.title_explore
         MainDestination.Notification -> R.string.title_notifications
         MainDestination.User -> R.string.title_user
-    }
-
-@Stable
-val MainDestination.iconRes: Int
-    @DrawableRes get() = when(this) {
-        MainDestination.Home -> R.drawable.ic_animated_rounded_inventory_2
-        MainDestination.Forums -> R.drawable.ic_round_forum
-        MainDestination.Explore -> R.drawable.ic_animated_toy_fans
-        MainDestination.Notification -> R.drawable.ic_animated_rounded_notifications
-        MainDestination.User -> R.drawable.ic_animated_rounded_person
     }
 
 val bottomNavigationPlaceholder: @Composable () -> Unit = {
@@ -640,32 +630,24 @@ private fun MainDestinationIcon(
     selected: Boolean,
     contentDescription: String?,
 ) {
-    if (dest === MainDestination.User) {
-        Icon(
-            imageVector = if (selected) Icons.Filled.Person else Icons.Outlined.Person,
-            contentDescription = contentDescription,
-            modifier = Modifier.size(Sizes.Tiny),
-        )
-    } else if (dest === MainDestination.Forums) {
-        Icon(
-            imageVector = if (selected) {
-                Icons.Filled.Forum
-            } else {
-                Icons.Outlined.Forum
-            },
-            contentDescription = contentDescription,
-            modifier = Modifier.size(22.dp),
-        )
-    } else {
-        Icon(
-            painter = rememberAnimatedVectorPainter(
-                animatedImageVector = AnimatedImageVector.animatedVectorResource(dest.iconRes),
-                atEnd = selected,
-            ),
-            modifier = Modifier.size(Sizes.Tiny),
-            contentDescription = contentDescription,
-        )
+    val imageVector = when (dest) {
+        MainDestination.Home, MainDestination.Explore ->
+            if (selected) Icons.Rounded.Home else Icons.Outlined.Home
+
+        MainDestination.Forums ->
+            if (selected) Icons.Rounded.GridView else Icons.Outlined.GridView
+
+        MainDestination.Notification ->
+            if (selected) Icons.Rounded.Notifications else Icons.Outlined.Notifications
+
+        MainDestination.User ->
+            if (selected) Icons.Rounded.Person else Icons.Outlined.Person
     }
+    Icon(
+        imageVector = imageVector,
+        contentDescription = contentDescription,
+        modifier = Modifier.size(24.dp),
+    )
 }
 
 @Composable

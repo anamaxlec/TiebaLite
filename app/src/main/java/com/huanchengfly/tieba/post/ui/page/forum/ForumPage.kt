@@ -391,11 +391,6 @@ fun ForumPage(
                         )
                     }
 
-                    ActionItem(
-                        icon = Icons.Rounded.Search,
-                        contentDescription = R.string.btn_search_in_forum,
-                        onClick = { navigator.navigate(ForumSearchPost(forumName, forumData.id)) }
-                    )
 
                     ClickMenu(
                         menuContent = {
@@ -539,14 +534,18 @@ fun ForumPage(
             M3EContextualCapsuleBar(
                 modifier = Modifier.align(Alignment.BottomCenter),
                 visible = toolbarVisible,
-                floatingActionButton = {
-                    M3EFloatingToolbarPrimaryFab(
-                        icon = Icons.Rounded.PostAdd,
-                        contentDescription = stringResource(R.string.btn_post),
-                        onClick = {
-                            viewModel.onFabClicked(ForumFAB.POST, currentTabId)
-                        },
-                    )
+                floatingActionButton = if (LocalHabitSettings.current.hideReply) {
+                    null
+                } else {
+                    {
+                        M3EFloatingToolbarPrimaryFab(
+                            icon = Icons.Rounded.PostAdd,
+                            contentDescription = stringResource(R.string.btn_post),
+                            onClick = {
+                                viewModel.onFabClicked(ForumFAB.POST, currentTabId)
+                            },
+                        )
+                    }
                 },
             ) {
                 M3ECapsuleStatusChip(

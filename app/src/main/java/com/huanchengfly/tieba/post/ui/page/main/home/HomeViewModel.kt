@@ -67,7 +67,7 @@ class HomeViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val homeRepo: HomeRepository,
     private val okSignRepo: OKSignRepository,
-    historyRepo: HistoryRepository,
+    private val historyRepo: HistoryRepository,
     settingsRepo: SettingsRepository,
     private val sessionManager: SessionManager,
 ) : BaseStateViewModel<HomeUiState>() {
@@ -153,6 +153,10 @@ class HomeViewModel @Inject constructor(
     }
 
     fun onListModeChanged() = uiSettings.save { it.copy(homeForumList = !it.homeForumList) }
+
+    fun onClearForumHistory() = launchInVM {
+        historyRepo.deleteAllForumHistory()
+    }
 
     @RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)
     private fun notifyLoginExpire(msg: String, account: Account?) {

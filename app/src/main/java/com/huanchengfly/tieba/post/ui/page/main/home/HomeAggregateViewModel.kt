@@ -2,7 +2,9 @@ package com.huanchengfly.tieba.post.ui.page.main.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.huanchengfly.tieba.post.core.database.model.ForumHistory
 import com.huanchengfly.tieba.post.repository.ForumRepository
+import com.huanchengfly.tieba.post.repository.HistoryRepository
 import com.huanchengfly.tieba.post.repository.HomeRepository
 import com.huanchengfly.tieba.post.ui.models.LikedForum
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,6 +35,7 @@ import javax.inject.Inject
 class HomeAggregateViewModel @Inject constructor(
     homeRepo: HomeRepository,
     private val forumRepo: ForumRepository,
+    historyRepo: HistoryRepository,
 ) : ViewModel() {
 
     private val avatarOverrides = MutableStateFlow<Map<Long, String>>(emptyMap())
@@ -55,8 +58,30 @@ class HomeAggregateViewModel @Inject constructor(
         list.take(6).map { forum -> forum.applyAvatar(avatars[forum.id]) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** Recent visited forums from the dedicated forum_history table (never threads). */
+    private val recentHistory: StateFlow<List<ForumHistory>> = historyRepo.getForumHistoryTop10()
+        .map { list -> list.distinctBy { it.name }.take(8) }
+        .catch { emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val recentForums: StateFlow<List<LikedForum>> = combine(recentHistory, avatarOverrides) { list, avatars ->
+        list.map { history ->
+            val level = ""
+            LikedForum(
+                id = history.id,
+                name = history.name,
+                avatar = avatars[history.id].orEmpty().ifBlank { history.avatar },
+                level = level,
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     init {
-        combine(rawPinned, rawSuggested) { pinned, suggested -> pinned.orEmpty() + suggested }
+        combine(rawPinned, rawSuggested, recentHistory) { pinned, suggested, history ->
+            pinned.orEmpty() + suggested + history.map {
+                LikedForum(id = it.id, name = it.name, avatar = it.avatar)
+            }
+        }
             .map { forums -> forums.distinctBy { it.id } }
             .distinctUntilChangedByIdList()
             .onEach { forums -> enrichAvatars(forums) }

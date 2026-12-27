@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -46,7 +47,7 @@ private fun ActionBtn(
     Row(
         modifier = modifier
             .onNotNull(onClick) { clickableNoIndication(onClick = it) }
-            .padding(vertical = 2.dp),
+            .padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
@@ -87,7 +88,8 @@ fun ThreadActionButtonRow(
 ) {
     val context = LocalContext.current
     Row(
-        modifier = modifier,
+        modifier = modifier.height(24.dp),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.End),
     ) {
         ActionBtn(

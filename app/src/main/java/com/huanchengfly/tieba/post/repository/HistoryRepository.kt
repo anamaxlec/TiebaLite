@@ -143,6 +143,12 @@ class HistoryRepository @Inject constructor(
         }
     }
 
+    suspend fun deleteAllForumHistory() {
+        withContext(NonCancellable) {
+            forumHistoryDao.deleteAll()
+        }
+    }
+
     suspend fun deleteAll() = transactionRunner {
         threadHistoryDao.deleteAll()
         forumHistoryDao.deleteAll()

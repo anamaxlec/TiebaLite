@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -174,9 +175,7 @@ fun Card(
                     onClick?.let { clickable(onClick = it) }
                 }
             }
-            .block {
-                if (action != null) padding(top = 10.dp) else padding(vertical = 10.dp)
-            }
+            .padding(vertical = 12.dp)
             .padding(contentPadding)
     ) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
@@ -614,7 +613,7 @@ fun FeedCard(
         },
         action = {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 28.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(modifier = Modifier.weight(1.0f)) {

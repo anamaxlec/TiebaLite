@@ -50,7 +50,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
@@ -149,7 +156,6 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.PaletteBackground
 import com.huanchengfly.tieba.post.ui.models.Like
 import com.huanchengfly.tieba.post.ui.page.main.MainDestination
 import com.huanchengfly.tieba.post.ui.page.main.forums.HistoryItem
-import com.huanchengfly.tieba.post.ui.page.main.iconRes
 import com.huanchengfly.tieba.post.ui.page.main.titleRes
 import com.huanchengfly.tieba.post.ui.page.main.user.StatCard
 import com.huanchengfly.tieba.post.ui.page.subposts.PostLikeButton
@@ -612,22 +618,21 @@ private fun CompactNavigationDrawer(modifier: Modifier = Modifier) {
                 onClick = { if (index != selected) { selected = index } },
                 label = { Text(text = stringResource(navigationItem.titleRes)) },
                 icon = {
-                    if (navigationItem == MainDestination.Forums) {
-                        Icon(
-                            imageVector = Icons.Outlined.Forum,
-                            contentDescription = null,
-                            modifier = Modifier.size(Sizes.Tiny),
-                        )
-                    } else {
-                        Icon(
-                            painter = rememberAnimatedVectorPainter(
-                                animatedImageVector = AnimatedImageVector.animatedVectorResource(navigationItem.iconRes),
-                                atEnd = index == selected
-                            ),
-                            contentDescription = null,
-                            modifier = Modifier.size(Sizes.Tiny)
-                        )
+                    val icon = when (navigationItem) {
+                        MainDestination.Home, MainDestination.Explore ->
+                            if (index == selected) Icons.Rounded.Home else Icons.Outlined.Home
+                        MainDestination.Forums ->
+                            if (index == selected) Icons.Rounded.GridView else Icons.Outlined.GridView
+                        MainDestination.Notification ->
+                            if (index == selected) Icons.Rounded.Notifications else Icons.Outlined.Notifications
+                        MainDestination.User ->
+                            if (index == selected) Icons.Rounded.Person else Icons.Outlined.Person
                     }
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
             )
         }
