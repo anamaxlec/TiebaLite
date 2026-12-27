@@ -2,13 +2,11 @@ package com.huanchengfly.tieba.post.ui.page.settings
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.BrandingWatermark
-import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.outlined.CalendarViewDay
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.PhotoSizeSelectActual
 import androidx.compose.material.icons.outlined.SecurityUpdateWarning
 import androidx.compose.material.icons.outlined.SpeakerNotesOff
-import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.rounded.UnfoldLess
 import androidx.compose.runtime.Composable
@@ -88,16 +86,6 @@ fun HabitSettingsPage(
                 iconTone = PreferenceIconTone.Tertiary,
             )
 
-            collectSeeLzPreference() // 收藏贴自动只看楼主
-
-            toggleablePreference(
-                property = HabitSettings::collectedDesc,
-                title = R.string.settings_collect_thread_desc_sort,
-                leadingIcon = Icons.AutoMirrored.Rounded.Sort,
-                iconTone = PreferenceIconTone.Primary,
-                summaryOn = R.string.tip_collect_thread_desc_sort_on,
-                summaryOff = R.string.tip_collect_thread_desc_sort
-            )
         }
 
         group(title = R.string.settings_group_reply) {
@@ -139,17 +127,6 @@ fun SettingsSegmentedPrefsScope<HabitSettings>.forumSortPreference() {
         ),
         leadingIcon = Icons.Outlined.CalendarViewDay,
         iconTone = PreferenceIconTone.Secondary,
-    )
-}
-
-fun SettingsSegmentedPrefsScope<HabitSettings>.collectSeeLzPreference() {
-    toggleablePreference(
-        property = HabitSettings::collectedDesc,
-        title = R.string.settings_collect_thread_see_lz,
-        leadingIcon = Icons.Outlined.StarOutline,
-        iconTone = PreferenceIconTone.Tertiary,
-        summaryOn = R.string.tip_collect_thread_see_lz_on,
-        summaryOff = R.string.tip_collect_thread_see_lz
     )
 }
 

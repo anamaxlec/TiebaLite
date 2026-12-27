@@ -17,8 +17,7 @@ import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FontDownload
-import androidx.compose.material.icons.outlined.House
-import androidx.compose.material.icons.outlined.Houseboat
+import androidx.compose.material.icons.outlined.Dock
 import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.outlined.ViewColumn
@@ -73,7 +72,7 @@ fun UISettingsPage(
                 property = UISettings::reduceMotion,
                 title = R.string.title_reduce_motion,
                 leadingIcon = Icons.Outlined.AutoAwesomeMotion,
-                iconTone = PreferenceIconTone.Primary,
+                iconTone = PreferenceIconTone.Tertiary,
             )
         }
 
@@ -146,11 +145,7 @@ fun UISettingsPage(
                 property = UISettings::bottomNavFloating,
                 title = R.string.settings_nav_floating,
                 summary = R.string.summary_nav_floating,
-                leadingIcon = if (currentPreference.bottomNavFloating) {
-                    Icons.Outlined.Houseboat
-                } else {
-                    Icons.Outlined.House
-                },
+                leadingIcon = Icons.Outlined.Dock,
                 iconTone = PreferenceIconTone.Primary,
             )
 
@@ -162,7 +157,7 @@ fun UISettingsPage(
                     NavigationLabel.SELECTED -> Icons.AutoMirrored.Outlined.LabelImportant
                     NavigationLabel.NONE -> Icons.AutoMirrored.Outlined.LabelOff
                 },
-                iconTone = PreferenceIconTone.Primary,
+                iconTone = PreferenceIconTone.Secondary,
                 options = persistentMapOf(
                     NavigationLabel.ALWAYS to R.string.title_nav_label_always,
                     NavigationLabel.SELECTED to R.string.title_nav_label_selected,
@@ -176,14 +171,14 @@ fun UISettingsPage(
                 property = UISettings::showHistoryInHome,
                 title = R.string.settings_home_page_show_history_forum,
                 leadingIcon = Icons.Outlined.WatchLater,
-                iconTone = PreferenceIconTone.Primary,
+                iconTone = PreferenceIconTone.Secondary,
             )
 
             toggleablePreference(
                 property = UISettings::hideExplore,
                 title = R.string.title_hide_explore,
                 leadingIcon = toyFansIcon.imageVector,
-                iconTone = PreferenceIconTone.Primary,
+                iconTone = PreferenceIconTone.Tertiary,
             )
         }
     }
@@ -225,7 +220,7 @@ fun SettingsSegmentedPrefsScope<UISettings>.forumListPreference() {
         } else {
             Icons.Outlined.ViewColumn
         },
-        iconTone = PreferenceIconTone.Primary,
+        iconTone = PreferenceIconTone.Tertiary,
     )
 }
 
@@ -235,6 +230,6 @@ fun SettingsSegmentedPrefsScope<UISettings>.reduceEffectPreference() {
         property = UISettings::reduceEffect,
         title = R.string.title_reduce_effect,
         leadingIcon = Icons.Outlined.BlurOn,
-        iconTone = PreferenceIconTone.Primary,
+        iconTone = PreferenceIconTone.Secondary,
     )
 }

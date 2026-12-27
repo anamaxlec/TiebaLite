@@ -178,7 +178,7 @@
     <string name="settings_collect_thread_desc_sort">收藏贴自动倒序浏览</string>
     <string name="tip_collect_thread_desc_sort">从收藏进入贴子将自动切换至倒序浏览</string>
     <string name="tip_collect_thread_desc_sort_on">从收藏进入的贴子将自动切换至倒序浏览</string>
-    <string name="tip_sticky_header">控制帖子页中的功能栏滚动时的行为</string>
+    <string name="tip_sticky_header">控制帖子与楼中楼页顶栏在滚动时的固定或跟随折叠行为</string>
     <string name="toast_feed_refresh">更新了 %1$d 条动态</string>
     <string name="button_submit_dislike">不感兴趣</string>
     <string name="title_dislike">不喜欢推荐用户的理由</string>
@@ -323,7 +323,7 @@
     <string name="summary_not_logged_in">未登录，点击登录</string>
     <string name="title_settings_more">更多</string>
     <string name="title_settings_worker">Worker Info</string>
-    <string name="title_settings_sticky_header">帖子功能栏</string>
+    <string name="title_settings_sticky_header">顶栏固定与滚动折叠</string>
     <string name="summary_block_settings">眼不见心不烦</string>
     <string name="summary_settings_custom">个性你的 UI 界面</string>
     <string name="summary_settings_habit">万般功能不如自己顺手</string>

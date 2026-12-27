@@ -48,7 +48,6 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.VerticalAlignTop
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingToolbarDefaults
@@ -678,11 +677,6 @@ fun ThreadPage(
                             onClick = onToggleCollect,
                         )
                     }
-                    M3ECapsuleAction(
-                        icon = Icons.Rounded.Tune,
-                        contentDescription = stringResource(R.string.btn_more),
-                        onClick = { showBottomSheet = true },
-                    )
                 }
             }
 

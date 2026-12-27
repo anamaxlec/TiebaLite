@@ -91,7 +91,6 @@ import com.huanchengfly.tieba.post.core.ui.component.containerColor
 import com.huanchengfly.tieba.post.core.ui.component.contentColor
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowWidthCompact
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
-import com.huanchengfly.tieba.post.ui.page.settings.collectSeeLzPreference
 import com.huanchengfly.tieba.post.ui.page.settings.darkImagePreference
 import com.huanchengfly.tieba.post.ui.page.settings.darkThemeModePreference
 import com.huanchengfly.tieba.post.ui.page.settings.forumListPreference
@@ -460,8 +459,6 @@ private fun HabitPage(modifier: Modifier = Modifier, habitSettings: Settings<Hab
             initialValue = HabitSettings(),
         ) {
             forumSortPreference()
-
-            collectSeeLzPreference()
 
             hideReplyPreference()
             hideLikePreference()

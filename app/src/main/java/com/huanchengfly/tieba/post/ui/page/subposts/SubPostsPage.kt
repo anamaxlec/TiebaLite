@@ -522,7 +522,7 @@ private fun SubPostItem(
             ) {
                 Column(
                     modifier = Modifier
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .padding(horizontal = 12.dp, vertical = 12.dp)
                         .onSizeChanged { floorHeight = it.height },
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -563,7 +563,14 @@ private fun SubPostItem(
                                         text = stringResource(id = R.string.tip_lz),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontSize = 10.sp,
-                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier
+                                            .background(
+                                                MaterialTheme.colorScheme.primaryContainer,
+                                                RoundedCornerShape(4.dp),
+                                            )
+                                            .padding(horizontal = 4.dp, vertical = 1.dp),
                                     )
                                 }
                             }

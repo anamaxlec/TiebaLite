@@ -82,6 +82,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.containerWidthFraction
 import com.huanchengfly.tieba.post.ui.widgets.compose.hazeSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.placeholder
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceIconTone
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceLeadingIcon
 import com.huanchengfly.tieba.post.utils.LocalAccount
 import com.huanchengfly.tieba.post.utils.StringUtil
 import kotlinx.coroutines.launch
@@ -409,14 +411,24 @@ private fun UserMenu(
                 "store" -> M3ESegmentedItem(
                     position = pos,
                     headlineContent = { Text(stringResource(id = R.string.title_my_collect)) },
-                    leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_favorite), null) },
+                    leadingContent = {
+                        PreferenceLeadingIcon(
+                            imageVector = ImageVector.vectorResource(id = R.drawable.ic_favorite),
+                            tone = PreferenceIconTone.Primary,
+                        )
+                    },
                     onClick = onThreadStoreClicked,
                 )
 
                 "history" -> M3ESegmentedItem(
                     position = pos,
                     headlineContent = { Text(stringResource(id = R.string.title_history)) },
-                    leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_outline_watch_later_24), null) },
+                    leadingContent = {
+                        PreferenceLeadingIcon(
+                            imageVector = ImageVector.vectorResource(id = R.drawable.ic_outline_watch_later_24),
+                            tone = PreferenceIconTone.Secondary,
+                        )
+                    },
                     onClick = onHistoryClicked,
                 )
 
@@ -430,7 +442,12 @@ private fun UserMenu(
                         position = pos,
                         headlineContent = { Text(stringResource(id = R.string.title_theme)) },
                         supportingContent = { Text(stringResource(id = R.string.my_info_night), fontSize = 12.sp) },
-                        leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_brush_24), null) },
+                        leadingContent = {
+                            PreferenceLeadingIcon(
+                                imageVector = ImageVector.vectorResource(id = R.drawable.ic_brush_24),
+                                tone = PreferenceIconTone.Tertiary,
+                            )
+                        },
                         trailingContent = {
                             M3ESwitch(
                                 checked = isDarkMode,
@@ -457,7 +474,12 @@ private fun UserMenu(
                 "service" -> M3ESegmentedItem(
                     position = pos,
                     headlineContent = { Text(stringResource(id = R.string.my_info_service_center)) },
-                    leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_help_outline_black_24), null) },
+                    leadingContent = {
+                        PreferenceLeadingIcon(
+                            imageVector = ImageVector.vectorResource(id = R.drawable.ic_help_outline_black_24),
+                            tone = PreferenceIconTone.Secondary,
+                        )
+                    },
                     onClick = onServiceCenterClicked,
                 )
             }
@@ -468,13 +490,23 @@ private fun UserMenu(
         M3ESegmentedItem(
             position = M3EGroupPosition.Top,
             headlineContent = { Text(stringResource(id = R.string.title_settings)) },
-            leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_settings_24), null) },
+            leadingContent = {
+                PreferenceLeadingIcon(
+                    imageVector = ImageVector.vectorResource(id = R.drawable.ic_settings_24),
+                    tone = PreferenceIconTone.Primary,
+                )
+            },
             onClick = onSettingsClicked,
         )
         M3ESegmentedItem(
             position = M3EGroupPosition.Bottom,
             headlineContent = { Text(stringResource(id = R.string.my_info_about)) },
-            leadingContent = { Icon(ImageVector.vectorResource(id = R.drawable.ic_info_black_24), null) },
+            leadingContent = {
+                PreferenceLeadingIcon(
+                    imageVector = ImageVector.vectorResource(id = R.drawable.ic_info_black_24),
+                    tone = PreferenceIconTone.Tertiary,
+                )
+            },
             onClick = onAboutClicked,
         )
     }
