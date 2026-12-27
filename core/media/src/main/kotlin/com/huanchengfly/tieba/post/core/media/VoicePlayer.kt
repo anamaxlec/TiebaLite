@@ -46,7 +46,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -63,14 +62,6 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
-import com.airbnb.lottie.LottieProperty
-import com.airbnb.lottie.SimpleColorFilter
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.rememberLottieComposition
-import com.airbnb.lottie.compose.rememberLottieDynamicProperties
-import com.airbnb.lottie.compose.rememberLottieDynamicProperty
 import com.huanchengfly.tieba.post.core.media.buttons.PlayPauseButtonState
 import com.huanchengfly.tieba.post.core.media.buttons.rememberPlayPauseButtonState
 import com.huanchengfly.tieba.post.core.media.state.LocalVoicePlaybackStateState
@@ -155,21 +146,16 @@ fun VoicePlayer(
                 isPlaying = playing,
             )
 
-            val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.lottie_audio_wave))
-            val colorFilter = remember(colors.primary) {
-                SimpleColorFilter(colors.primary.toArgb())
-            }
-            val playLottieAnimation = playing && !playButtonState.showPlay
-            LottieAnimation(
-                composition = composition,
-                isPlaying = playLottieAnimation,
-                iterations = if (playLottieAnimation) LottieConstants.IterateForever else 1,
+            val progress = if (length > 0L) {
+                (playBackState.positionMs.toFloat() / length.toFloat()).coerceIn(0f, 1f)
+            } else 0f
+            androidx.compose.material3.LinearWavyProgressIndicator(
+                progress = { if (playing) progress else 0f },
                 modifier = Modifier
                     .weight(1f)
-                    .graphicsLayer { alpha = if (playLottieAnimation) 1.0f else 0.0f },
-                dynamicProperties = rememberLottieDynamicProperties(
-                    rememberLottieDynamicProperty(LottieProperty.COLOR_FILTER, colorFilter, "**")
-                )
+                    .height(22.dp),
+                color = colors.primary,
+                trackColor = colors.primary.copy(alpha = 0.22f),
             )
 
             TimeText(

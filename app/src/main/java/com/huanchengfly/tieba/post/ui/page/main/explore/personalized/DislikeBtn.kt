@@ -181,14 +181,10 @@ private fun DislikeMenu(
                     menuState.dismiss()
                     onDismiss?.invoke()
                 },
-                modifier = modifier.withNonNull(hazeState) {
-                    val hazeTints = listOf(HazeTint(MaterialTheme.colorScheme.background.copy(alpha = 0.74f)))
-                    Modifier.hazeSource(state, zIndex = 1f)
-                        .hazeEffect(state) { tints = hazeTints }
-                },
+                modifier = modifier,
                 offset = DpOffset.Zero,
                 shape = menuShape,
-                containerColor = MaterialTheme.colorScheme.background,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 MenuScope(menuState, onDismiss = onDismiss).menuContent()
             }

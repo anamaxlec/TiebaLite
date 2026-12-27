@@ -206,7 +206,7 @@ fun ForumSearchPostPage(
                             .fillMaxSize()
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
                         contentPadding = contentPadding,
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(3.dp),
                         isLoading = isLoadingMore,
                         onLazyLoad = viewModel::onLoadMore.takeIf { hasMore },
                         bottomIndicator = defaultBottomIndicator
@@ -214,8 +214,8 @@ fun ForumSearchPostPage(
                         itemsIndexed(data) { index, item ->
                             SearchThreadItem(
                                 modifier = Modifier
-                                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius.Card))
+                                    .padding(horizontal = 4.dp, vertical = 0.dp)
+                                    .clip(com.huanchengfly.tieba.post.core.designsystem.theme.m3eFeedItemShape(com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, data.size)))
                                     .background(MaterialTheme.colorScheme.m3eCardContainer),
                                 item = item,
                                 onClick = threadClickListener,

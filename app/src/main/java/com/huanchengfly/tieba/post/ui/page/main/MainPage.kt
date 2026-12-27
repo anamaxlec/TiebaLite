@@ -263,8 +263,10 @@ fun MainPage(
     )
 
     val isTranslucent = MaterialTheme.colorScheme.isTranslucent
-    val blurEffect = !uiSettings.reduceEffect && !isTranslucent && !isListDetail
-    val hazeState = if (blurEffect) rememberTbHazeState() else null
+    // Live Haze backdrop blur is disabled on high-refresh surfaces for 120Hz frame pacing;
+    // opaque tonal M3E surfaces handle separation instead.
+    val blurEffect = false
+    val hazeState: TbHazeState? = null
     val floatingDockState = rememberM3EFloatingDockState(initialExpanded = true)
     val useM3EFloatingDock = scaffoldState.layoutType.isFloatingNavigationBar
     val dockClearance = remember(uiSettings.bottomNavLabel) {
@@ -306,7 +308,7 @@ fun MainPage(
             )
 
             val onBack: () -> Unit = navigator::navigateUp
-            val navTransitions = if (!uiSettings.reduceMotion || isListDetail || isTranslucent) {
+            val navTransitions = if (!uiSettings.reduceMotion || isListDetail) {
                 NavTransitions.DefaultTransitions
             } else {
                 NavTransitions.SlideTransitions
@@ -337,7 +339,7 @@ fun MainPage(
                     popTransitionSpec = {
                         when {
                             targetState.key in mainDestContentKeys -> {
-                                MAIN_FADE_IN_TRANSITION togetherWith navTransitions.popExitTransition
+                                MAIN_TAB_FADE_IN togetherWith navTransitions.popExitTransition
                             }
 
                             else -> navTransitions.popTransitionSpec
@@ -717,16 +719,12 @@ private fun MainNavigationItems(
 private fun mainNavigationSuiteColors(floatingNavBar: Boolean, blur: Boolean): NavigationSuiteColors {
     return TiebaLiteTheme.extendedColorScheme.run {
         NavigationSuiteDefaults.colors(
-            shortNavigationBarContainerColor = if (floatingNavBar) {
-                colorScheme.vibrantFloatingNavigationBarColor.copy(
-                    alpha = when {
-                        colorScheme.isTranslucent -> 0.65f
-                        blur -> if (darkTheme) 0.86f else 0.74f
-                        else -> 1f
-                    }
-                )
+            shortNavigationBarContainerColor = if (floatingNavBar && colorScheme.isTranslucent) {
+                colorScheme.vibrantFloatingNavigationBarColor.copy(alpha = 0.65f)
+            } else if (floatingNavBar) {
+                colorScheme.surfaceContainerHigh
             } else {
-                navigationContainer
+                navigationContainer.copy(alpha = 1f)
             },
             shortNavigationBarContentColor = if (floatingNavBar) {
                 colorScheme.vibrantFloatingNavigationBarContentColor
@@ -858,59 +856,50 @@ private fun <T : Any> topTransitionSpec(
 private fun predictiveTransition(
     navSuiteScaffoldState: TbNavigationSuiteScaffoldState,
     navTransitions: NavTransitions,
-): AnimatedContentTransitionScope<Scene<NavKey>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform = { event ->
-    // Use scale predictive transition if isReduceMotion, list-detail or isTranslucent is true
-    if (navTransitions === NavTransitions.DefaultTransitions || !navSuiteScaffoldState.layoutType.isNavigationBar) {
-        NavTransitions.DefaultTransitions.popTransitionSpec
-    } else {
-        val edgeEnterTransition = slideInHorizontally(
-            initialOffsetX = { if (event == NavigationEvent.EDGE_LEFT) -it / 8 else it / 8 }
-        ) + scaleIn(
-            initialScale = 0.9f
-        )
-        val edgeExitTransition = slideOutHorizontally(
-            targetOffsetX = { if (event == NavigationEvent.EDGE_LEFT) it else -it }
-        ) + fadeOut(
-            animationSpec = tween(delayMillis = 100)
-        )
-        edgeEnterTransition togetherWith edgeExitTransition
-    }
+): AnimatedContentTransitionScope<Scene<NavKey>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform = { _ ->
+    // Geometry matches popTransitionSpec (vertical shared-axis retreat), so Predictive Back preview
+    // and release never jump between horizontal and vertical axes or apply scale distortion.
+    NavTransitions.predictivePopContentTransform()
 }
 
-private val MAIN_TRANSITION_SPEC: FiniteAnimationSpec<IntOffset> =
-    spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
+private val MAIN_TAB_SPATIAL_SPEC: FiniteAnimationSpec<IntOffset>
+    get() = androidx.compose.material3.MotionScheme.expressive().fastSpatialSpec()
 
-private val MAIN_FADE_IN_TRANSITION: EnterTransition =
-    fadeIn(tween(durationMillis = 300, easing = FastOutSlowInEasing))
+private val MAIN_TAB_FADE_IN: EnterTransition
+    get() = fadeIn(androidx.compose.material3.MotionScheme.expressive().fastEffectsSpec())
 
-private val MAIN_FADE_OUT_TRANSITION: ExitTransition =
-    fadeOut(tween(durationMillis = 300, easing = FastOutSlowInEasing))
+private val MAIN_TAB_FADE_OUT: ExitTransition
+    get() = fadeOut(androidx.compose.material3.MotionScheme.expressive().fastEffectsSpec())
 
 private val SlideRtl: ContentTransform by unsafeLazy {
     ContentTransform(
-        slideInHorizontally(MAIN_TRANSITION_SPEC, initialOffsetX = { -it }) + MAIN_FADE_IN_TRANSITION,
-        slideOutHorizontally(MAIN_TRANSITION_SPEC, targetOffsetX = { it }) + MAIN_FADE_OUT_TRANSITION,
+        slideInHorizontally(MAIN_TAB_SPATIAL_SPEC, initialOffsetX = { -it / 24 }) + MAIN_TAB_FADE_IN,
+        slideOutHorizontally(MAIN_TAB_SPATIAL_SPEC, targetOffsetX = { it / 32 }) + MAIN_TAB_FADE_OUT,
+        sizeTransform = null,
     )
 }
 
 private val SlideLtr: ContentTransform by unsafeLazy {
     ContentTransform(
-        slideInHorizontally(MAIN_TRANSITION_SPEC, initialOffsetX = { it }) + MAIN_FADE_IN_TRANSITION,
-        slideOutHorizontally(MAIN_TRANSITION_SPEC, targetOffsetX = { -it }) + MAIN_FADE_OUT_TRANSITION
+        slideInHorizontally(MAIN_TAB_SPATIAL_SPEC, initialOffsetX = { it / 24 }) + MAIN_TAB_FADE_IN,
+        slideOutHorizontally(MAIN_TAB_SPATIAL_SPEC, targetOffsetX = { -it / 32 }) + MAIN_TAB_FADE_OUT,
+        sizeTransform = null,
     )
 }
 
 private val SlideTtb: ContentTransform by unsafeLazy {
     ContentTransform(
-        slideInVertically(MAIN_TRANSITION_SPEC, initialOffsetY = { it }) + MAIN_FADE_IN_TRANSITION,
-        slideOutVertically(MAIN_TRANSITION_SPEC, targetOffsetY = { -it }) + MAIN_FADE_OUT_TRANSITION
+        slideInVertically(MAIN_TAB_SPATIAL_SPEC, initialOffsetY = { -it / 32 }) + MAIN_TAB_FADE_IN,
+        slideOutVertically(MAIN_TAB_SPATIAL_SPEC, targetOffsetY = { it / 32 }) + MAIN_TAB_FADE_OUT,
+        sizeTransform = null,
     )
 }
 
 private val SlideBtt: ContentTransform by unsafeLazy {
     ContentTransform(
-        slideInVertically(MAIN_TRANSITION_SPEC, initialOffsetY = { -it }) + MAIN_FADE_IN_TRANSITION,
-        slideOutVertically(MAIN_TRANSITION_SPEC, targetOffsetY = { it }) + MAIN_FADE_OUT_TRANSITION
+        slideInVertically(MAIN_TAB_SPATIAL_SPEC, initialOffsetY = { it / 32 }) + MAIN_TAB_FADE_IN,
+        slideOutVertically(MAIN_TAB_SPATIAL_SPEC, targetOffsetY = { -it / 32 }) + MAIN_TAB_FADE_OUT,
+        sizeTransform = null,
     )
 }
 

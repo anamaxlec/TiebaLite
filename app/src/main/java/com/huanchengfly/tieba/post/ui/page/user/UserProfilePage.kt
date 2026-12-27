@@ -37,6 +37,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.rounded.Verified
@@ -100,10 +102,6 @@ import androidx.window.core.layout.WindowSizeClass
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.transformations
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.rememberLottieComposition
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.CommonUiEvent
 import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
@@ -382,7 +380,7 @@ fun UserProfilePage(
                 Column {
                     UserProfileTabRow(tabs, pagerState, collapseFraction)
 
-                    HorizontalPager(pagerState, Modifier.fillMaxSize() then modifier, key = { it }) {
+                    HorizontalPager(pagerState, Modifier.fillMaxSize() then modifier, key = { it }, beyondViewportPageCount = 0) {
                         pagerContents[it](fluid)
                     }
                 }
@@ -1009,7 +1007,7 @@ private fun StateScreenScope.LoadingScreen(
     val navIcon = remember {
         movableContentOf { BackNavigationIcon(onBackPressed = onBack) }
     }
-    val loadingLottieContent = remember {
+    val loadingIndicatorContent = remember {
         movableContentOf<Modifier> {
             Box(modifier = it, contentAlignment = Alignment.Center) {
                 DefaultLoadingScreen()
@@ -1085,10 +1083,10 @@ private fun StateScreenScope.LoadingScreen(
                     introPlaceholderContent(Modifier)
                 }
 
-                loadingLottieContent(Modifier.fillMaxSize())
+                loadingIndicatorContent(Modifier.fillMaxSize())
             }
         } else {
-            loadingLottieContent(Modifier.fillMaxSize())
+            loadingIndicatorContent(Modifier.fillMaxSize())
         }
     }
 }
@@ -1105,15 +1103,20 @@ private fun UserPageHide(hiddenTab: Tab) {
         },
         modifier = Modifier.fillMaxSize(),
         image = {
-            val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.lottie_hide))
-            LottieAnimation(
-                composition = composition,
-                iterations = LottieConstants.IterateForever,
-                modifier = Modifier
-                    .padding(vertical = 16.dp)
-                    .fillMaxWidth()
-                    .aspectRatio(2.5f)
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 16.dp).size(64.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(
+                        imageVector = Icons.Outlined.VisibilityOff,
+                        contentDescription = null,
+                        modifier = Modifier.size(30.dp),
+                    )
+                }
+            }
         },
     )
 }
@@ -1124,16 +1127,20 @@ private fun UserPageEmpty() {
         title = { Text(text = stringResource(id = R.string.title_empty)) },
         modifier = Modifier.fillMaxSize(),
         image = {
-            val composition by rememberLottieComposition(
-                LottieCompositionSpec.RawRes(R.raw.lottie_empty_box)
-            )
-            LottieAnimation(
-                composition = composition,
-                iterations = LottieConstants.IterateForever,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(2.0f)
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.padding(vertical = 16.dp).size(64.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(
+                        imageVector = Icons.Rounded.Inbox,
+                        contentDescription = null,
+                        modifier = Modifier.size(30.dp),
+                    )
+                }
+            }
         },
     )
 }

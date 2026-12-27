@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -132,8 +133,8 @@ fun HotPage(
                 columns = defaultGridCells(),
                 state = gridState,
                 modifier = modifier.fillMaxSize().testColumn(),
-                contentPadding = contentPadding,
-                verticalItemSpacing = if (useCardLayout) 8.dp else 2.dp,
+                contentPadding = if (useCardLayout) contentPadding else contentPadding + PaddingValues(horizontal = com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.OuterHorizontalPadding, vertical = 2.dp),
+                verticalItemSpacing = if (useCardLayout) 8.dp else com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.CardVerticalGap,
                 horizontalArrangement = Arrangement.spacedBy(if (useCardLayout) 8.dp else 0.dp),
             ) {
                 if (topicList.isNotEmpty()) {
@@ -253,7 +254,7 @@ fun HotPage(
                             modifier = Modifier
                                 .then(
                                     if (useCardLayout) Modifier.padding(horizontal = 8.dp)
-                                        .clip(RoundedCornerShape(M3ERadius.Card))
+                                        .clip(RoundedCornerShape(M3ERadius.Medium))
                                         .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow)
                                     else Modifier.exploreFeedItemModifier(cardLayout = false, position = pos)
                                 )

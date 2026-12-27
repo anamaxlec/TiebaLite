@@ -71,7 +71,7 @@ internal val ThreadAvatarSize: androidx.compose.ui.unit.Dp = 36.dp
 @Deprecated("Avatar sticky offsets are now per-row without overlapping floor badges", ReplaceWith("0.dp"))
 internal val FloorBadgePaddingTop = 0.dp
 
-internal val PostContainerPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+internal val PostContainerPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp)
 
 @Immutable
 internal class PostClickListeners(
@@ -132,8 +132,8 @@ internal fun PostCard(
     val context = LocalContext.current
     val isOp = post.floor == 1
     val author = post.author
-    val postShape = remember(position) { m3eGroupedShape(position = position, outerRadius = 16.dp, innerRadius = 4.dp) }
-    val opShape = remember { RoundedCornerShape(16.dp) }
+    val postShape = remember(position) { m3eGroupedShape(position = position, outerRadius = 14.dp, innerRadius = 4.dp) }
+    val opShape = remember { RoundedCornerShape(12.dp) }
     val shape = if (isOp) opShape else postShape
 
     BlockableContent(
@@ -155,7 +155,7 @@ internal fun PostCard(
         ) {
             Surface(
                 modifier = Modifier
-                    .padding(horizontal = 8.dp, vertical = if (isOp) 2.dp else 0.dp)
+                    .padding(horizontal = 4.dp)
                     .fillMaxWidth(),
                 shape = shape,
                 color = MaterialTheme.colorScheme.m3eCardContainer,
@@ -164,11 +164,11 @@ internal fun PostCard(
                 Column(
                     modifier = Modifier
                         .padding(
-                            horizontal = if (isOp) 16.dp else 12.dp,
-                            vertical = if (isOp) 14.dp else 10.dp,
+                            horizontal = 12.dp,
+                            vertical = if (isOp) 12.dp else 11.dp,
                         )
                         .onSizeChanged { floorHeight = it.height },
-                    verticalArrangement = Arrangement.spacedBy(if (isOp) 12.dp else 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isOp) 10.dp else 8.dp),
                 ) {
                     if (isOp) {
                         // Title-first reader front page
@@ -197,7 +197,7 @@ internal fun PostCard(
                     }
 
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(if (isOp) 12.dp else 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (isOp) 10.dp else 8.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         AnimatedVisibility(isCollected) {

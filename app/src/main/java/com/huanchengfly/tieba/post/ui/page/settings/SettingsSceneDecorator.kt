@@ -46,12 +46,6 @@ data class SettingsSceneDecorator<T : Any>(
             Box(
                 modifier = Modifier
                     .cacheSize(!isMovableContentCaller)
-                    .withNonNull(sharedTransitionScope) {
-                        Modifier.sharedElement(
-                            sharedContentState = rememberSharedContentState("settings-title"),
-                            animatedVisibilityScope = animatedContentScope
-                        )
-                    }
             ) {
                 M3ETopAppBar(
                     title = stringResource(title),

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -95,7 +96,7 @@ private fun TopThreadItem(
         Surface(
             onClick = onClick,
             modifier = modifier,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.m3eCardContainer,
         ) {
             Row(
@@ -187,8 +188,8 @@ fun ForumThreadList(
             SwipeUpLazyLoadColumn(
                 modifier = modifier.fillMaxSize(),
                 state = listState,
-                contentPadding = contentPadding,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                contentPadding = contentPadding + PaddingValues(top = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
                 isLoading = uiState.isLoadingMore,
                 onLoad = viewModel::loadMore,
                 onLazyLoad = viewModel::loadMore.takeIf { uiState.hasMore },
@@ -199,7 +200,7 @@ fun ForumThreadList(
                 forumRuleTitle?.let { rule ->
                     if (rule.isNotEmpty()) {
                         item(key = "ForumRule") {
-                            Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                            Box(modifier = Modifier.padding(horizontal = 4.dp, vertical = 0.dp)) {
                                 TopThreadItem(
                                     title = rule,
                                     onClick = onForumRuleClicked,
@@ -239,9 +240,9 @@ fun LazyListScope.forumThreadList(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        start = 8.dp,
-                        end = 8.dp,
-                        bottom = if (index == topCount - 1 && regularCount > 0) 6.dp else 0.dp,
+                        start = 4.dp,
+                        end = 4.dp,
+                        bottom = if (index == topCount - 1 && regularCount > 0) 2.dp else 0.dp,
                     ),
                 title = thread.title,
                 onClick = { threadClickListeners.onClicked(thread) },
@@ -252,7 +253,7 @@ fun LazyListScope.forumThreadList(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 8.dp, end = 8.dp),
+                    .padding(start = 4.dp, end = 4.dp),
             ) {
                 BlockableContent(
                     blocked = thread.blocked,
@@ -261,10 +262,8 @@ fun LazyListScope.forumThreadList(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(
-                            m3eGroupedShape(
-                                position = M3EGroupPosition.of(index = regularIndex, count = regularCount),
-                                outerRadius = 16.dp,
-                                innerRadius = 4.dp,
+                            com.huanchengfly.tieba.post.core.designsystem.theme.m3eFeedItemShape(
+                                position = M3EGroupPosition.of(index = regularIndex, count = regularCount)
                             )
                         )
                         .background(MaterialTheme.colorScheme.m3eCardContainer),

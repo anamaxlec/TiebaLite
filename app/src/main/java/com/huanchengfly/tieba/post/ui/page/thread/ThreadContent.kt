@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -311,7 +312,8 @@ internal fun StateScreenScope.ThreadContent(
                 .fillMaxSize()
                 .testColumn(),
             state = lazyListState,
-            contentPadding = contentPadding,
+            contentPadding = contentPadding + PaddingValues(top = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
             isLoading = isLoadingMore,
             onLoad = onSwipeUpRefresh,
             onLazyLoad = viewModel::requestLoadMore.takeIf { hasMore && state.data.isNotEmpty() },
@@ -339,7 +341,7 @@ internal fun StateScreenScope.ThreadContent(
                     state.thread?.originThreadInfo?.let { info ->
                         OriginThreadCard(
                             originThreadInfo = info,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp)
+                            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 0.dp)
                         ) {
                             val threadId = info.item.tid.toLong()
                             navigator.navigate(Thread(threadId, forumId = info.get { fid }))
@@ -348,13 +350,13 @@ internal fun StateScreenScope.ThreadContent(
 
                     state.thread?.pollInfo?.let { pollInfo ->
                         ThreadPoll(
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
+                            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 0.dp),
                             info = pollInfo,
                             onPull = viewModel::requestPollPost.takeIf { localUid != null },
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(1.dp))
                 }
             }
 
@@ -538,7 +540,7 @@ fun ThreadHeader(
 ) = Row(
     modifier = modifier
         .fillMaxWidth()
-        .padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+        .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(6.dp),
 ) {

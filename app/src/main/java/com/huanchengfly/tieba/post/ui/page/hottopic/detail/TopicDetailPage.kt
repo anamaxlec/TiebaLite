@@ -146,7 +146,8 @@ fun TopicDetailPage(
                     SwipeUpLazyLoadColumn(
                         modifier = Modifier.fillMaxSize(),
                         state = lazyListState,
-                        contentPadding = contentPadding + PaddingValues(top = 8.dp),
+                        contentPadding = contentPadding + PaddingValues(top = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                         isLoading = uiState.isLoadingMore,
                         onLazyLoad = viewModel::onLoadMore.takeIf { uiState.hasMore },
                         bottomIndicator = defaultBottomIndicator,
@@ -163,8 +164,8 @@ fun TopicDetailPage(
                             ) {
                                 FeedCard(
                                     modifier = Modifier
-                                        .padding(horizontal = 8.dp, vertical = 1.dp)
-                                        .clip(m3eGroupedShape(M3EGroupPosition.of(index, uiState.threads.size), outerRadius = 16.dp, innerRadius = 4.dp))
+                                        .padding(horizontal = 4.dp)
+                                        .clip(com.huanchengfly.tieba.post.core.designsystem.theme.m3eFeedItemShape(M3EGroupPosition.of(index, uiState.threads.size)))
                                         .background(MaterialTheme.colorScheme.m3eCardContainer),
                                     thread = item,
                                     onClick = threadClickListeners.onClicked,

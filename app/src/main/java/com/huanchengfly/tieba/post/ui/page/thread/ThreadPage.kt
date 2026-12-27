@@ -261,7 +261,7 @@ fun ThreadPage(
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val snackbarHostState = rememberSnackbarHostState()
-    val hazeState = if (isHazeBlurEnabled()) rememberTbHazeState() else null
+    val hazeState: com.huanchengfly.tieba.post.ui.widgets.compose.TbHazeState? = null
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isEmpty by remember {
@@ -441,7 +441,7 @@ fun ThreadPage(
     }
 
     StateScreen(
-        modifier = Modifier.background(MaterialTheme.colorScheme.surface) then modifier,
+        modifier = Modifier.background(MaterialTheme.colorScheme.m3ePageCanvas) then modifier,
         isEmpty =  isEmpty,
         isLoading = state.isRefreshing,
         error = state.error,
@@ -451,15 +451,7 @@ fun ThreadPage(
             useMD2Layout = MaterialTheme.colorScheme.isTranslucent,
             topBar = {
                 CenterAlignedTopAppBar(
-                    modifier = Modifier.withNonNull(hazeState) {
-                        Modifier.defaultHazeEffect(
-                            fallbackTint = if (useStickyHeader) fallbackTint else HazeTint.Unspecified
-                        ) {
-                            blurEnabled = !topAppBarScrollBehavior.isFullyCollapsed &&
-                                    !animatedContentScope.isPostExitAniRunning &&
-                                    (lazyListState.canScrollBackward || topAppBarScrollBehavior.isOverlapping)
-                        }
-                    },
+                    modifier = Modifier,
                     title = {
                         state.forum?.let { forum ->
                             ForumTitleChip(forum = forum) {
@@ -507,6 +499,10 @@ fun ThreadPage(
                             )
                         }
                     },
+                    colors = TiebaLiteTheme.topAppBarColors.copy(
+                        containerColor = MaterialTheme.colorScheme.m3ePageCanvas,
+                        scrolledContainerColor = MaterialTheme.colorScheme.m3ePageCanvas,
+                    ),
                     scrollBehavior = topAppBarScrollBehavior
                 ) {
                     if (useStickyHeaderWorkaround && state.thread?.replyNum != null) {

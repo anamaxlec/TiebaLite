@@ -469,6 +469,7 @@ fun ForumPage(
                         .fillMaxSize(),
                     flingBehavior = PagerDefaults.flingBehavior(pagerState, snapPositionalThreshold = 0.75f),
                     key = { it },
+                    beyondViewportPageCount = 0,
                     verticalAlignment = Alignment.Top,
                 ) { page ->
                     val currentTab = forumTabs[page]

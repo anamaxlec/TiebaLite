@@ -62,7 +62,6 @@ fun ConcernPage(
         
 
         PullToRefreshBox(
-            modifier = Modifier.padding(horizontal = 8.dp),
             isRefreshing = isRefreshing,
             onRefresh = viewModel::onRefresh,
             contentPadding = contentPadding
@@ -75,8 +74,8 @@ fun ConcernPage(
                 columns = gridColumns,
                 state = gridState,
                 modifier = modifier.fillMaxSize(),
-                contentPadding = contentPadding + PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                verticalItemSpacing = if (isCardLayout) 8.dp else 2.dp,
+                contentPadding = contentPadding + PaddingValues(horizontal = com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.OuterHorizontalPadding, vertical = 2.dp),
+                verticalItemSpacing = if (isCardLayout) 8.dp else com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.CardVerticalGap,
                 horizontalArrangement = Arrangement.spacedBy(if (isCardLayout) 8.dp else 0.dp),
                 isLoading = { uiState.isLoadingMore },
                 onLazyLoad = viewModel::onLoadMore.takeIf { uiState.hasMore },

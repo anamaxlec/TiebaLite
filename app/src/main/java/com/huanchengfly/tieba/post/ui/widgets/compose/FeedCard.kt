@@ -131,7 +131,7 @@ val ThreadContentType: (index: Int, item: ThreadItem) -> FeedType by unsafeLazy 
     }
 }
 
-internal val CardHorizontalSpacing = 10.dp
+internal val CardHorizontalSpacing = 12.dp
 
 internal val DefaultCardPaddings = PaddingValues(horizontal = CardHorizontalSpacing)
 
@@ -175,7 +175,7 @@ fun Card(
                     onClick?.let { clickable(onClick = it) }
                 }
             }
-            .padding(vertical = 12.dp)
+            .padding(vertical = 11.dp)
             .padding(contentPadding)
     ) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
@@ -186,7 +186,7 @@ fun Card(
 
         Column(
             verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = 5.dp),
             content = content
         )
 
@@ -613,7 +613,7 @@ fun FeedCard(
         },
         action = {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 28.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 26.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(modifier = Modifier.weight(1.0f)) {

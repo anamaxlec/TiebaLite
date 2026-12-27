@@ -11,7 +11,12 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
-import androidx.compose.material3.LoadingIndicator
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
@@ -67,13 +72,21 @@ fun FeedLazyVerticalStaggeredGrid(
 
             onLazyLoad?.let {
                 item(key = LoadingIndicatorContentType, contentType = LoadingIndicatorContentType) {
-                    LoadingIndicator(
-                        modifier = Modifier.onVisibilityChanged(minDurationMs = 300) { visible ->
-                            if (visible && !isLoading() && state.layoutInfo.visibleItemsInfo.size > 1) {
-                                onLazyLoad()
-                            }
-                        },
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .onVisibilityChanged(minDurationMs = 300) { visible ->
+                                if (visible && !isLoading() && state.layoutInfo.visibleItemsInfo.size > 1) {
+                                    onLazyLoad()
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ContainedLoadingIndicator(
+                            modifier = Modifier.size(44.dp),
+                        )
+                    }
                 }
             }
         }

@@ -300,6 +300,7 @@ fun SearchPage(
             HorizontalPager(
                 state = pagerState,
                 key = { pages[it].titleRes },
+                beyondViewportPageCount = 0,
                 modifier = Modifier.fillMaxSize(),
                 flingBehavior = PagerDefaults.flingBehavior(pagerState, snapPositionalThreshold = 0.75f)
             ) { i ->
@@ -320,9 +321,9 @@ private fun SearchSuggestionList(
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(
-            start = M3ESpacing.ScreenHorizontal,
-            end = M3ESpacing.ScreenHorizontal,
-            top = contentPadding.calculateTopPadding() + M3ESpacing.Sm,
+            start = com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.OuterHorizontalPadding,
+            end = com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.OuterHorizontalPadding,
+            top = contentPadding.calculateTopPadding() + 4.dp,
             bottom = M3ESpacing.Xxl,
         ),
         verticalArrangement = Arrangement.spacedBy(M3ESpacing.GroupItemGap),

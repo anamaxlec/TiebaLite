@@ -63,17 +63,21 @@ fun BasicPbContentText(
     style: TextStyle = LocalTextStyle.current
 ) {
     val lineHeightSp = lineHeight.takeOrElse { style.lineHeight }.takeOrElse { 24.sp/* BodyLarge */}
-    val mergedStyle = style.merge(
-        color = color.takeOrElse { style.color.takeOrElse { LocalContentColor.current } },
+    val defaultColor = LocalContentColor.current
+    val combinedLineHeight = lineHeightSp + lineSpacing
+    val mergedStyle = remember(style, color, defaultColor, fontSize, fontWeight, textAlign, lineHeight, lineSpacing, fontFamily, textDecoration, fontStyle, letterSpacing, lineHeightSp) {
+        style.merge(
+            color = color.takeOrElse { style.color.takeOrElse { defaultColor } },
         fontSize = fontSize,
         fontWeight = fontWeight,
         textAlign = textAlign ?: TextAlign.Unspecified,
-        lineHeight = lineHeightSp + lineSpacing,
+        lineHeight = combinedLineHeight,
         fontFamily = fontFamily,
         textDecoration = textDecoration,
         fontStyle = fontStyle,
-        letterSpacing = letterSpacing
-    )
+            letterSpacing = letterSpacing
+        )
+    }
 
     BasicText(
         text = text,

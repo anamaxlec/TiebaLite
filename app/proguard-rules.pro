@@ -119,3 +119,95 @@
 
 # @Serializable and @Polymorphic are used at runtime for polymorphic serialization.
 -keepattributes RuntimeVisibleAnnotations,AnnotationDefault
+
+# =============================================================================
+# R8 Sideload / Release hardening: reflection, navigation keys, serialization,
+# Room generated DB / WorkManager, WebView JS bridge, and non-ASCII file names.
+# =============================================================================
+
+
+# Navigation 3 NavKeySerializer persists and restores NavKeys via Class.forName(className) +
+# kotlinx.serialization.serializer(KClass). Destination subclasses must keep exact class names,
+# constructors, and generated serializers so state restoration / deep links never crash.
+-keepnames @kotlinx.serialization.Serializable class *
+-keepnames class * implements androidx.navigation3.runtime.NavKey
+-keepclassmembers,allowobfuscation class * extends androidx.navigation3.runtime.NavKey {
+    public static final <1>$Companion Companion;
+    public static ** serializer(...);
+    public <init>(...);
+}
+-keep,allowoptimization,allowshrinking class com.huanchengfly.tieba.post.ui.page.Destination$** { *; }
+-keep,allowoptimization,allowshrinking class com.huanchengfly.tieba.post.ui.page.main.MainDestination$** { *; }
+
+# All @Serializable classes: keep constructors, companion serializers and fields used by Wire / JSON.
+-keep,allowobfuscation,allowshrinking class com.huanchengfly.tieba.post.core.network.model.** { *; }
+-keep,allowobfuscation,allowshrinking class com.huanchengfly.tieba.post.core.network.source.** { *; }
+-keepclassmembers,allowobfuscation class * {
+    @kotlinx.serialization.Serializable <fields>;
+}
+-keepclassmembers class * {
+    *** Companion;
+}
+-keepclasseswithmembers class * {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# Wire ProtoAdapter.get(Class) looks up public static field "ADAPTER" by exact name.
+-keepclassmembers class * extends com.squareup.wire.Message {
+    public static com.squareup.wire.ProtoAdapter ADAPTER;
+}
+-keepclassmembers class * extends com.squareup.wire.EnumAdapter {
+    *;
+}
+
+# kotlin.reflect property / copy() reflection (SettingsSaver, TiebaWebView route::class serializer)
+-keepclassmembers class com.huanchengfly.tieba.post.core.data.model.settings.** {
+    <fields>;
+    <init>(...);
+    *** copy(...);
+}
+-keep class kotlin.reflect.KProperty { *; }
+
+# Room database implementation class and AutoMigration specs instantiated via reflection
+-keep class * extends androidx.room.RoomDatabase {
+    public <init>();
+}
+-keepclassmembers class * extends androidx.room.RoomDatabase { <init>(); }
+-keepnames class * extends androidx.room.RoomDatabase
+-keep class * extends androidx.room.migration.AutoMigrationSpec { <init>(); }
+-keep class androidx.room.** { *; }
+
+# WorkManager Database / InputMerger / HiltWorkerFactory instantiation
+-keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }
+-keep class androidx.work.impl.WorkDatabase { <init>(); }
+-keep class * extends androidx.work.InputMerger { <init>(); }
+-keep class com.huanchengfly.tieba.post.workers.** { *; }
+-keep class androidx.hilt.work.** { *; }
+
+# androidx.startup Initializers (ShortcutInitializer discovered from AndroidManifest metadata)
+-keep class * extends androidx.startup.Initializer {
+    public <init>();
+}
+-keepnames class * extends androidx.startup.Initializer
+
+# WebView Javascript interfaces and callbacks
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-dontwarn org.chromium.**
+
+# uCrop / image viewer Activities
+-keep class com.yalantis.ucrop.** { *; }
+-dontwarn com.yalantis.ucrop.**
+
+# Coil, OkHttp, Okio, Media3 internal optional platform classes
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn javax.naming.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-dontwarn org.slf4j.**
+-dontwarn coil3.**
+-dontwarn androidx.media3.**
+-dontwarn androidx.compose.ui.tooling.**

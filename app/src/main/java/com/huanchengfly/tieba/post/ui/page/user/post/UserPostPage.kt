@@ -96,7 +96,7 @@ fun UserPostList(
                 modifier = Modifier.fillMaxSize(),
                 state = lazyListState,
                 contentPadding = contentPadding,
-                verticalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
                 isLoading = uiState.isLoadingMore,
                 onLazyLoad = viewModel::onLoadMore.takeIf { uiState.hasMore },
                 bottomIndicator = defaultBottomIndicator,
@@ -106,7 +106,7 @@ fun UserPostList(
                         modifier = Modifier
                             .fillMaxWidth()
                             .animateItem(),
-                        shape = RoundedCornerShape(M3ERadius.Card),
+                        shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.m3eCardContainer,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ) {

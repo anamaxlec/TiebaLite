@@ -166,6 +166,11 @@ class MainActivityV2 : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         clientConfig.refreshActiveTimestamp()
+        // Never pin a specific display mode (e.g. 60Hz); keep native LTPO / 120Hz panel refresh unlocked.
+        window.attributes = window.attributes.apply {
+            preferredDisplayModeId = 0
+            preferredRefreshRate = 0f
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

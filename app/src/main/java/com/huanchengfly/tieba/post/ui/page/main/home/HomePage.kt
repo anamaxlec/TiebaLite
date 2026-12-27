@@ -1,7 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.main.home
 
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -10,15 +9,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlin.math.PI
-import kotlin.math.sin
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
@@ -68,8 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -108,7 +99,6 @@ import com.huanchengfly.tieba.post.ui.page.main.explore.personalized.Personalize
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.utils.ColorUtils
 import com.huanchengfly.tieba.post.utils.LocalAccount
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -121,18 +111,16 @@ private enum class AggregateTab(val labelRes: Int) {
 private const val TabStripHeightDp = 50f
 private const val MaxFlowPinnedPills = 24
 private const val InitialPillsHeightEstimateDp = 164f
-private const val WaveAmplitudeDp = 16f
-private const val MaxStaggerSpan = 0.34f
-private const val PillSinkDistanceDp = 12f
+private const val SheetMaxCornerRadiusDp = 24f
 
 /**
- * Tab 1 — Re:Source-style aggregate home.
+ * Tab 1 — Aggregate home with top-anchored Material 3 Expressive surface layering.
  *
- * Pinned "常看贴吧" pills wrap in a FlowRow above a trackless 3-tab feed (关注 / 推荐 / 热榜) with no
- * top app bar. Scrolling up triggers the M3E "Tidal Wave Swallow" — a dual-frequency organic wave
- * curtain rises seamlessly from the tab strip surface, while pills sink, tilt, and fade in a
- * staggered bottom-right -> top-left ripple behind the wave crest. Reduce motion falls back to a
- * plain crossfade.
+ * Pinned "常看贴吧" pills sit on a stationary [surfaceContainerLow] backdrop at the very top of
+ * Home. The 3-tab strip (关注 / 推荐 / 热榜) and feed form an opaque Material sheet surface on top
+ * (`m3ePageCanvas`, rounded 24dp -> 0dp corners) that slides smoothly up over the pill backdrop.
+ * Pills re-expand ONLY when the active feed has returned to its absolute top (`!canScrollBackward`);
+ * mid-feed downward scrolling never reopens the header.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -182,21 +170,27 @@ fun AggregateHomePage(
     val fullPillsHeightPx by remember {
         derivedStateOf { measuredPillsHeightPx.takeIf { it > 0f } ?: initialPillsHeightPx }
     }
-
     val reduceMotion = rememberM3EReduceMotion()
+
+    // 0f = fully expanded (at top), 1f = fully covered by the foreground Material sheet.
     var collapseFraction by remember { mutableFloatStateOf(0f) }
-    var springJob by remember { mutableStateOf<Job?>(null) }
+    var settleJob by remember { mutableStateOf<Job?>(null) }
     val collapseSpring = remember {
-        spring<Float>(
-            dampingRatio = 0.72f,
-            stiffness = Spring.StiffnessMediumLow,
-            visibilityThreshold = 0.002f,
-        )
+        spring<Float>(dampingRatio = 0.86f, stiffness = 520f, visibilityThreshold = 0.001f)
+    }
+    val currentPageGridState: () -> LazyStaggeredGridState = {
+        gridStates[pagerState.currentPage.coerceIn(0, gridStates.lastIndex)]
+    }
+    val atListTop: () -> Boolean = {
+        val state = currentPageGridState()
+        !state.canScrollBackward &&
+            state.firstVisibleItemIndex == 0 &&
+            state.firstVisibleItemScrollOffset == 0
     }
 
-    fun settleTo(target: Float, immediate: Boolean = false) {
-        springJob?.cancel()
-        springJob = coroutineScope.launch {
+    fun settleCollapseTo(target: Float, immediate: Boolean = false) {
+        settleJob?.cancel()
+        settleJob = coroutineScope.launch {
             if (immediate || reduceMotion) {
                 collapseFraction = target
             } else {
@@ -205,15 +199,14 @@ fun AggregateHomePage(
                     targetValue = target,
                     animationSpec = collapseSpring,
                 ) { value, _ ->
-                    // Allow tiny spring overshoot around 0 for buoyant float-out, never beyond 1
-                    collapseFraction = value.coerceIn(-0.06f, 1f)
+                    collapseFraction = value.coerceIn(0f, 1f)
                 }
-                if (target == 0f) collapseFraction = 0f
+                collapseFraction = target
             }
         }
     }
 
-    val collapseConnection = remember(fullPillsHeightPx, coroutineScope) {
+    val collapseConnection = remember(fullPillsHeightPx) {
         object : NestedScrollConnection {
             override fun onPreScroll(
                 available: androidx.compose.ui.geometry.Offset,
@@ -221,76 +214,74 @@ fun AggregateHomePage(
             ): androidx.compose.ui.geometry.Offset {
                 val dy = available.y
                 if (dy == 0f) return androidx.compose.ui.geometry.Offset.Zero
-                springJob?.cancel()
-                collapseFraction = (collapseFraction - dy / fullPillsHeightPx).coerceIn(0f, 1f)
+
+                when {
+                    // Finger pushes feed up (dy < 0): fold pill backdrop under the Material sheet.
+                    dy < 0f && collapseFraction < 1f -> {
+                        settleJob?.cancel()
+                        collapseFraction = (collapseFraction - dy / fullPillsHeightPx).coerceIn(0f, 1f)
+                    }
+
+                    // Finger pulls down (dy > 0): ONLY expand the top-anchored pill zone when the
+                    // active feed is truly at its absolute top. Mid-list scrolling up (item #30)
+                    // has canScrollBackward == true, so it NEVER re-opens the pills here.
+                    dy > 0f && atListTop() && collapseFraction > 0f -> {
+                        settleJob?.cancel()
+                        collapseFraction = (collapseFraction - dy / fullPillsHeightPx).coerceIn(0f, 1f)
+                    }
+                }
+                // Never consume scroll deltas: list + PullToRefresh keep native 1:1 finger tracking.
                 return androidx.compose.ui.geometry.Offset.Zero
             }
 
             override suspend fun onPreFling(
                 available: androidx.compose.ui.unit.Velocity,
             ): androidx.compose.ui.unit.Velocity {
-                if (collapseFraction <= 0.001f) return androidx.compose.ui.unit.Velocity.Zero
+                val f = collapseFraction
+                if (f <= 0f || f >= 1f) return androidx.compose.ui.unit.Velocity.Zero
                 val target = when {
-                    available.y < -250f -> 1f
-                    available.y > 250f -> 0f
-                    collapseFraction >= 0.5f -> 1f
-                    else -> 0f
+                    !atListTop() -> 1f
+                    available.y < -120f -> 1f
+                    available.y > 120f -> 0f
+                    else -> if (f < 0.5f) 0f else 1f
                 }
-                springJob?.cancel()
-                if (kotlin.math.abs(target - collapseFraction) > 0.002f) {
-                    springJob = coroutineScope.launch {
-                        if (reduceMotion) {
-                            collapseFraction = target
-                        } else {
-                            animate(
-                                initialValue = collapseFraction,
-                                targetValue = target,
-                                animationSpec = collapseSpring,
-                            ) { value, _ ->
-                                collapseFraction = value.coerceIn(-0.06f, 1f)
-                            }
-                            if (target == 0f) collapseFraction = 0f
-                        }
-                    }
-                } else {
-                    collapseFraction = target
-                }
+                settleCollapseTo(target)
                 return androidx.compose.ui.unit.Velocity.Zero
             }
         }
     }
 
-    // Gentle, throttled haptic only when fully swallowed (1f) or fully re-emerged (0f)
-    val lastEdgeZone = remember { intArrayOf(0) }
-    val hapticArmed = remember { booleanArrayOf(false) }
-    LaunchedEffect(reduceMotion) {
-        if (reduceMotion) return@LaunchedEffect
+    // Safety guard: once the feed is no longer at the absolute top, ensure pills stay fully tucked
+    // behind the Material sheet even after a large momentum fling.
+    LaunchedEffect(gridStates, pagerState) {
         snapshotFlow {
-            when {
-                collapseFraction >= 0.995f -> 2
-                collapseFraction <= 0.005f -> 0
-                else -> 1
+            val state = currentPageGridState()
+            val scrolledAway = state.canScrollBackward || state.firstVisibleItemIndex > 0 ||
+                state.firstVisibleItemScrollOffset > 0
+            Triple(scrolledAway, collapseFraction, reduceMotion)
+        }.collect { (scrolledAway, fraction, noMotion) ->
+            if (scrolledAway && fraction < 1f) {
+                settleCollapseTo(1f, immediate = noMotion)
+            } else if (noMotion) {
+                collapseFraction = if (atListTop()) 0f else 1f
             }
-        }.distinctUntilChanged().collect { zone ->
-            if (zone == 1) {
-                hapticArmed[0] = true
-            } else if (hapticArmed[0] && lastEdgeZone[0] != zone) {
-                hapticArmed[0] = false
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            }
-            lastEdgeZone[0] = zone
         }
     }
 
-    // Reselect handling: reset collapse and scroll active sub-list to top.
+    // Reselect handling: smoothly scroll active feed to top and restore the pill layer once at top.
     com.huanchengfly.tieba.post.arch.onGlobalEvent<GlobalEvent.ScrollToTop>(
         coroutineScope,
         filter = { it.tag is MainDestination.Home },
     ) {
-        settleTo(0f)
         dockState?.show()
-        gridStates.getOrNull(pagerState.currentPage)?.let { state ->
-            if (state.canScrollBackward) state.animateScrollToItem(0)
+        settleJob?.cancel()
+        coroutineScope.launch {
+            gridStates.getOrNull(pagerState.currentPage)?.let { state ->
+                if (state.canScrollBackward || state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0) {
+                    if (reduceMotion) state.scrollToItem(0) else state.animateScrollToItem(0)
+                }
+            }
+            settleCollapseTo(0f)
         }
     }
 
@@ -298,86 +289,103 @@ fun AggregateHomePage(
         createThreadClickListeners(onNavigate)
     }
 
-    Surface(
+    val pillBackdropColor = MaterialTheme.colorScheme.surfaceContainer
+    val sheetSurfaceColor = MaterialTheme.colorScheme.m3ePageCanvas
+    val statusBarTopPx = with(density) { WindowInsets.statusBars.getTop(this) }
+    val sheetCornerShape = remember {
+        // Stable Shape reading collapseFraction in draw/measure stage avoids Surface recomposition.
+        object : androidx.compose.ui.graphics.Shape {
+            override fun createOutline(
+                size: androidx.compose.ui.geometry.Size,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                density: androidx.compose.ui.unit.Density,
+            ): androidx.compose.ui.graphics.Outline {
+                val p = collapseFraction.coerceIn(0f, 1f)
+                val radiusDp = (SheetMaxCornerRadiusDp * (1f - p)).dp
+                val shape = androidx.compose.foundation.shape.RoundedCornerShape(radiusDp)
+                return shape.createOutline(size, layoutDirection, density)
+            }
+        }
+    }
+
+    Box(
         modifier = modifier
-            .fillMaxSize(),
-        color = canvasColor,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
-    CompositionLocalProvider(
-        LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-    ) {
-    ProvideTextStyle(
-        value = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface),
-    ) {
-    Column(
-        modifier = Modifier
             .fillMaxSize()
-            .background(canvasColor)
+            .background(pillBackdropColor)
             .nestedScroll(collapseConnection),
     ) {
-        Box(
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        ProvideTextStyle(
+            value = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface),
+        ) {
+        // 1. Stationary top-anchored pill backing layer (surfaceContainer). Pills never move out
+        //    of place mid-feed: the foreground Material sheet slides up and covers them instead.
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(canvasColor),
+                .statusBarsPadding()
+                .background(pillBackdropColor),
         ) {
-            // Header content layer (pill zone strictly clipped to its own visibleHeight so no pill
-            // pixel can ever paint outside the pill region or behind the tab strip text)
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .statusBarsPadding(),
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints.copy(minHeight = 0))
+                        val height = placeable.height
+                        if (height > 0) measuredPillsHeightPx = height.toFloat()
+                        layout(constraints.maxWidth, height) {
+                            placeable.placeRelative(0, 0)
+                        }
+                    },
             ) {
-                Box(
+                PinnedPillFlowRow(
+                    loggedIn = loggedIn,
+                    pinnedForums = pinnedForums,
+                    recentForums = recentForums,
+                    suggestedForums = suggestedForums,
+                    collapseFraction = { collapseFraction },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .layout { measurable, constraints ->
-                            val placeable = measurable.measure(constraints.copy(minHeight = 0))
-                            val fullHeight = placeable.height
-                            if (fullHeight > 0) measuredPillsHeightPx = fullHeight.toFloat()
-                            val visibleFraction = collapseFraction.coerceIn(0f, 1f)
-                            val visibleHeight = (fullHeight * (1f - visibleFraction)).roundToInt()
-                                .coerceIn(0, fullHeight)
-                            layout(constraints.maxWidth, visibleHeight) {
-                                placeable.placeRelative(0, 0)
-                            }
-                        }
-                        .clipToBounds(),
-                ) {
-                    PinnedPillFlowRow(
-                        loggedIn = loggedIn,
-                        pinnedForums = pinnedForums,
-                        recentForums = recentForums,
-                        suggestedForums = suggestedForums,
-                        collapseFraction = { collapseFraction },
-                        reduceMotion = reduceMotion,
-                        onForumClick = onForumClicked,
-                        onGuideClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                            onGoToForums()
+                        .onSizeChanged { size ->
+                            if (size.height > 0) measuredPillsHeightPx = size.height.toFloat()
                         },
-                        onLoginClick = onLoginClicked,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onSizeChanged { size ->
-                                if (size.height > 0) measuredPillsHeightPx = size.height.toFloat()
-                            },
-                    )
-                }
+                    onForumClick = onForumClicked,
+                    onGuideClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                        onGoToForums()
+                    },
+                    onLoginClick = onLoginClicked,
+                )
+            }
+        }
 
-                // Wave curtain anchored on the top edge of the foreground sticky tab strip:
-                // drawn in its drawWithContent BEFORE tab content so tab labels sit on solid canvasColor.
-                val wavePrimary = MaterialTheme.colorScheme.primary
-                val waveTertiary = MaterialTheme.colorScheme.tertiary
-                val wavePath = remember { Path() }
-                val ridgePath = remember { Path() }
-                val ribbonBrush = remember(wavePrimary, waveTertiary) {
-                    Brush.horizontalGradient(colors = listOf(wavePrimary, waveTertiary, wavePrimary))
-                }
-                val glowStroke = remember(density) { Stroke(width = with(density) { 6.dp.toPx() }, cap = StrokeCap.Round) }
-                val crestStroke = remember(density) { Stroke(width = with(density) { 2.4.dp.toPx() }, cap = StrokeCap.Round) }
-                val waveAmpPx = with(density) { WaveAmplitudeDp.dp.toPx() }
-                val crestBaseYpx = with(density) { 0.5.dp.toPx() }
+        // 2. Foreground Material sheet surface: [关注 / 推荐 / 热榜] + feed on m3ePageCanvas with
+        //    24dp -> 0dp top corners. Opaque surface covers the pills when collapsed; placement via
+        //    layout{} keeps touch hit-testing aligned with the rendered position every frame.
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .layout { measurable, constraints ->
+                    val fullPills = measuredPillsHeightPx.roundToInt()
+                    val visiblePills = (fullPills * (1f - collapseFraction.coerceIn(0f, 1f)))
+                        .roundToInt()
+                        .coerceIn(0, fullPills)
+                    val sheetTop = statusBarTopPx + visiblePills
+                    val sheetHeight = (constraints.maxHeight - sheetTop).coerceAtLeast(0)
+                    val placeable = measurable.measure(
+                        constraints.copy(minHeight = sheetHeight, maxHeight = sheetHeight)
+                    )
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        placeable.placeRelative(0, sheetTop)
+                    }
+                },
+            shape = sheetCornerShape,
+            color = sheetSurfaceColor,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shadowElevation = 0.dp,
+            tonalElevation = 0.dp,
+        ) {
+            Column(modifier = Modifier.fillMaxSize().background(sheetSurfaceColor)) {
                 AggregateTracklessTabs(
                     tabs = tabs,
                     pagerState = pagerState,
@@ -390,120 +398,60 @@ fun AggregateHomePage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(TabStripHeightDp.dp)
-                        .drawWithContent {
-                            if (!reduceMotion) {
-                                val p = collapseFraction.coerceIn(0f, 1f)
-                                val envelope = if (p <= 0f || p >= 1f) 0f else sin(p * PI).toFloat()
-                                if (envelope > 0.002f) {
-                                    val w = size.width.coerceAtLeast(1f)
-                                    val h = size.height
-                                    val amp = waveAmpPx * envelope
-                                    // Anchor baseline right on the tab strip's top edge (y=0); crest rises up to
-                                    // 14~18dp into the shrinking pill zone above, never dipping into the tab row.
-                                    val crestBaseY = crestBaseYpx
-                                    val troughMaxY = crestBaseYpx
-                                    val phase = p * 7.2f
-                                    val primaryCycles = 1.25f
-                                    val secondaryCycles = 2.8f
-                                    val k1 = (2f * PI.toFloat() * primaryCycles) / w
-                                    val k2 = (2f * PI.toFloat() * secondaryCycles) / w
-                                    val phase2 = -phase * 1.3f + 0.9f
-
-                                    // Inline primitive math only: no local lambda allocation and no boxed Float per sample
-                                    wavePath.rewind()
-                                    ridgePath.rewind()
-                                    val steps = 96
-                                    val invSteps = 1f / steps
-                                    for (i in 0..steps) {
-                                        val x = w * (i * invSteps)
-                                        val wave = 0.64f * sin(k1 * x + phase) + 0.36f * sin(k2 * x + phase2)
-                                        val y = (crestBaseY - amp * wave).coerceAtMost(troughMaxY)
-                                        if (i == 0) {
-                                            wavePath.moveTo(x, y)
-                                            ridgePath.moveTo(x, y)
-                                        } else {
-                                            wavePath.lineTo(x, y)
-                                            ridgePath.lineTo(x, y)
-                                        }
-                                    }
-                                    wavePath.lineTo(w, h)
-                                    wavePath.lineTo(0f, h)
-                                    wavePath.close()
-
-                                    // Solid tide sheet (identical to tab strip / canvas surface color)
-                                    drawPath(path = wavePath, color = canvasColor)
-
-                                    val ridgeAlpha = (0.32f * envelope).coerceIn(0f, 0.32f)
-                                    if (ridgeAlpha > 0.002f) {
-                                        drawPath(
-                                            path = ridgePath,
-                                            brush = ribbonBrush,
-                                            alpha = 0.10f * envelope / 0.32f,
-                                            style = glowStroke,
-                                        )
-                                        drawPath(
-                                            path = ridgePath,
-                                            brush = ribbonBrush,
-                                            alpha = ridgeAlpha,
-                                            style = crestStroke,
-                                        )
-                                    }
-                                }
-                            }
-                            drawContent()
-                        },
+                        .background(sheetSurfaceColor),
                 )
-            }
-        }
 
-        HorizontalPager(
-            state = pagerState,
-            key = { tabs[it].name },
-            verticalAlignment = Alignment.Top,
-            flingBehavior = PagerDefaults.flingBehavior(pagerState, snapPositionalThreshold = 0.75f),
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-        ) { index ->
-            val listContentPadding = PaddingValues(bottom = dockClearance + 8.dp)
-            val gridState = gridStates[index]
+                HorizontalPager(
+                    state = pagerState,
+                    key = { tabs[it].name },
+                    verticalAlignment = Alignment.Top,
+                    beyondViewportPageCount = 0,
+                    flingBehavior = PagerDefaults.flingBehavior(pagerState, snapPositionalThreshold = 0.75f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .background(sheetSurfaceColor),
+                ) { index ->
+                    val listContentPadding = PaddingValues(bottom = dockClearance + 8.dp)
+                    val gridState = gridStates[index]
 
-            when (tabs[index]) {
-                AggregateTab.Concern -> {
-                    if (loggedIn) {
-                        ConcernPage(
+                    when (tabs[index]) {
+                        AggregateTab.Concern -> {
+                            if (loggedIn) {
+                                ConcernPage(
+                                    contentPadding = listContentPadding,
+                                    threadClickListeners = threadClickListeners,
+                                    gridState = gridState,
+                                    onHideFab = {},
+                                )
+                            } else {
+                                GuestPromptFeedState(
+                                    contentPadding = listContentPadding,
+                                    onAction = onLoginClicked,
+                                )
+                            }
+                        }
+
+                        AggregateTab.Personalized -> PersonalizedPage(
                             contentPadding = listContentPadding,
                             threadClickListeners = threadClickListeners,
                             gridState = gridState,
                             onHideFab = {},
                         )
-                    } else {
-                        GuestPromptFeedState(
+
+                        AggregateTab.Hot -> HotPage(
                             contentPadding = listContentPadding,
-                            onAction = onLoginClicked,
+                            gridState = gridState,
+                            threadClickListeners = threadClickListeners,
+                            onNavigateHotTopic = { topic -> onNavigate(topic) },
+                            onHideFab = {},
                         )
                     }
                 }
-
-                AggregateTab.Personalized -> PersonalizedPage(
-                    contentPadding = listContentPadding,
-                    threadClickListeners = threadClickListeners,
-                    gridState = gridState,
-                    onHideFab = {},
-                )
-
-                AggregateTab.Hot -> HotPage(
-                    contentPadding = listContentPadding,
-                    gridState = gridState,
-                    threadClickListeners = threadClickListeners,
-                    onNavigateHotTopic = { topic -> onNavigate(topic) },
-                    onHideFab = {},
-                )
             }
         }
-    }
-    }
-    }
+        }
+        }
     }
 }
 
@@ -515,14 +463,23 @@ private fun PinnedPillFlowRow(
     recentForums: List<LikedForum>,
     suggestedForums: List<LikedForum>,
     collapseFraction: () -> Float,
-    reduceMotion: Boolean,
+    modifier: Modifier = Modifier,
     onForumClick: (LikedForum) -> Unit,
     onGuideClick: () -> Unit,
     onLoginClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     FlowRow(
-        modifier = modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+        modifier = modifier
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .graphicsLayer {
+                // Single hardware layer for all pills: subtle depth micro-scale 1.0 -> 0.94 and
+                // soft alpha fade. Reads collapseFraction only in draw layer (zero recomposition).
+                val p = collapseFraction().coerceIn(0f, 1f)
+                val s = lerp(1f, 0.94f, p)
+                scaleX = s
+                scaleY = s
+                alpha = (1f - p * 1.25f).coerceIn(0f, 1f)
+            },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -531,65 +488,23 @@ private fun PinnedPillFlowRow(
             recentForums.isNotEmpty() -> recentForums.take(8)
             else -> emptyList()
         }
-        val itemsCount = when {
-            displayForums.isNotEmpty() -> displayForums.size
-            !loggedIn -> 1
-            else -> 1 + minOf(suggestedForums.size, 5)
-        }.coerceAtLeast(1)
-
-        @Composable
-        fun StaggeredPillItem(index: Int, content: @Composable () -> Unit) {
-            Box(
-                modifier = Modifier.graphicsLayer {
-                    val rawF = collapseFraction()
-                    if (reduceMotion) {
-                        alpha = (1f - rawF.coerceIn(0f, 1f)).coerceIn(0f, 1f)
-                    } else {
-                        val denom = (itemsCount - 1).coerceAtLeast(1).toFloat()
-                        val normalizedPos = index.coerceIn(0, itemsCount - 1).toFloat() / denom
-                        val delay = (1f - normalizedPos) * MaxStaggerSpan
-                        val span = (1f - MaxStaggerSpan).coerceAtLeast(0.1f)
-                        val t = ((rawF - delay) / span).coerceIn(0f, 1f)
-                        val sinkT = (t / 0.65f).coerceIn(0f, 1f)
-                        val sinkEase = sinkT * sinkT * (3f - 2f * sinkT)
-                        translationY = sinkEase * PillSinkDistanceDp.dp.toPx()
-                        val s = lerp(1f, 0.80f, sinkEase)
-                        scaleX = s
-                        scaleY = s
-                        val tiltDir = if (index % 2 == 0) -1f else 1f
-                        rotationZ = tiltDir * 1.8f * sin(t * PI).toFloat()
-                        val fadeT = ((t - 0.16f) / 0.36f).coerceIn(0f, 1f)
-                        val fadeEase = fadeT * fadeT * (3f - 2f * fadeT)
-                        alpha = (1f - fadeEase).coerceIn(0f, 1f)
-                    }
-                },
-            ) {
-                content()
-            }
-        }
 
         when {
             displayForums.isNotEmpty() -> {
-                displayForums.forEachIndexed { index, forum ->
-                    StaggeredPillItem(index) {
-                        PinnedForumPill(
-                            forum = forum,
-                            onClick = { onForumClick(forum) },
-                        )
-                    }
+                displayForums.forEach { forum ->
+                    PinnedForumPill(
+                        forum = forum,
+                        onClick = { onForumClick(forum) },
+                    )
                 }
             }
 
-            !loggedIn -> {
-                StaggeredPillItem(0) { GuestLoginPill(onClick = onLoginClick) }
-            }
+            !loggedIn -> GuestLoginPill(onClick = onLoginClick)
 
             else -> {
-                StaggeredPillItem(0) { PinnedGuidePill(onClick = onGuideClick) }
-                suggestedForums.take(5).forEachIndexed { idx, forum ->
-                    StaggeredPillItem(idx + 1) {
-                        PinnedForumPill(forum = forum, onClick = { onForumClick(forum) })
-                    }
+                PinnedGuidePill(onClick = onGuideClick)
+                suggestedForums.take(5).forEach { forum ->
+                    PinnedForumPill(forum = forum, onClick = { onForumClick(forum) })
                 }
             }
         }
@@ -601,7 +516,7 @@ private fun GuestLoginPill(onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
         shadowElevation = 0.dp,
         border = null,
         modifier = Modifier.height(44.dp),
@@ -684,7 +599,7 @@ private fun PinnedForumPill(
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
         shadowElevation = 0.dp,
         border = null,
         modifier = Modifier.height(44.dp),

@@ -1,17 +1,25 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import android.content.Context
-import androidx.annotation.RawRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -25,10 +33,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.rememberLottieComposition
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.network.exception.NoConnectivityException
 import com.huanchengfly.tieba.post.core.network.exception.SofireException
@@ -92,7 +96,7 @@ fun TipScreen(
 class ErrorType(
     @StringRes val title: Int,
     val message: String,
-    @RawRes val lottieResId: Int,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
 )
 
 @Composable
@@ -136,14 +140,20 @@ fun ErrorTipScreen(
         },
         modifier = modifier,
         image = {
-            val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(errorType.lottieResId))
-            LottieAnimation(
-                composition = composition,
-                iterations = LottieConstants.IterateForever,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(2f)
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.padding(vertical = 8.dp).size(64.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = errorType.icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
+            }
         },
         message = {
             Text(text = errorType.message)
@@ -203,31 +213,31 @@ fun ErrorStackTraceScreen(
 // Returns null if error is unknown type
 private fun toKnownErrorType(context: Context, err: Throwable?): ErrorType? {
     return when (err) {
-        null -> ErrorType(R.string.title_unknown_error, context.getString(R.string.message_unknown_error), R.raw.lottie_bug_hunting)
+        null -> ErrorType(R.string.title_unknown_error, context.getString(R.string.message_unknown_error), Icons.Outlined.Psychology)
 
         is NoConnectivityException,
         is ConnectException -> ErrorType(
             title = R.string.title_no_internet_connectivity,
             message = context.getString(R.string.message_no_internet_connectivity, err.getErrorMessage()),
-            lottieResId = R.raw.lottie_no_internet
+            icon = Icons.Outlined.CloudOff
         )
 
         is TiebaServerException -> ErrorType(
             title = R.string.title_api_error,
             message = "${err.getErrorMessage()} Code: ${err.getErrorCode()}",
-            lottieResId = R.raw.lottie_error
+            icon = Icons.Outlined.ErrorOutline
         )
 
         is TiebaNotLoggedInException -> ErrorType(
             title = R.string.title_not_logged_in,
             message = context.getString(R.string.message_not_logged_in),
-            lottieResId = R.raw.lottie_astronaut
+            icon = Icons.Outlined.Lock
         )
 
         is SofireException -> ErrorType(
             title = R.string.title_sofire_blocked,
             message = context.getString(R.string.message_sofire_blocked),
-            lottieResId = R.raw.lottie_no_internet
+            icon = Icons.Outlined.CloudOff
         )
 
         else -> null // Unknown Type

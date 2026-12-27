@@ -42,7 +42,10 @@ data class TbThemeScene<T : Any>(
         CompositionLocalProvider(
             LocalBackButtonState provides !isListDetail,
             LocalExtendedColorScheme provides colorSchemeExt,
-            LocalSharedTransitionScope provides sharedTransitionScope.takeUnless { uiSettings.reduceMotion },
+            // Legacy per-widget sharedBounds/sharedElement (nicknames, avatars, forum titles, settings
+            // title) is disabled in favor of pure M3E shared-axis scene transitions: no cross-screen
+            // text stretching, bounds resize jitter, or overlay offscreen rendering cost.
+            LocalSharedTransitionScope provides null,
             LocalUISettings provides uiSettings,
             content = scene.content
         )

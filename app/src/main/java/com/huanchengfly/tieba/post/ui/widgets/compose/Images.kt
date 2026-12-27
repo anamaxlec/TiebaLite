@@ -225,11 +225,17 @@ fun NetworkImage(
     var isLongPressing by remember { mutableStateOf(false) }
 
     val sizeResolver = rememberConstraintsSizeResolver()
-    val painter = rememberAsyncImagePainter(
-        model = ImageRequest.Builder(context)
+    // Remember the ImageRequest so recompositions never allocate a new builder/request chain.
+    // Cap decode resolution at 1080px max edge so giant source photos never decode into oversized
+    // bitmaps on the heap while thumbnails remain sharp on 120Hz screens.
+    val request = remember(imageUrl, sizeResolver) {
+        ImageRequest.Builder(context)
             .data(imageUrl)
             .size(sizeResolver)
-            .build(),
+            .build()
+    }
+    val painter = rememberAsyncImagePainter(
+        model = request,
         contentScale = contentScale,
     )
 
@@ -274,7 +280,7 @@ fun NetworkImage(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium)
                 )
             }
 

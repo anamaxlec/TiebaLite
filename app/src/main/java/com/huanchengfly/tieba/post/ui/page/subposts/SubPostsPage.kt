@@ -304,7 +304,7 @@ fun SubPostsPage(
                     .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
                 state = lazyListState,
                 contentPadding = contentPadding,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
                 isLoading = isLoadingMore,
                 onLazyLoad = viewModel::onLoadMore.takeIf { hasMore },
                 bottomIndicator = defaultBottomIndicator,
@@ -327,7 +327,7 @@ fun SubPostsPage(
                                     }.takeIf { postItem.author.id == myUid } // Check is my Post
                                 ),
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(2.dp))
                         }
                     }
                 }
@@ -336,7 +336,7 @@ fun SubPostsPage(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp),
+                                .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -509,20 +509,16 @@ private fun SubPostItem(
             val author = item.author
             androidx.compose.material3.Surface(
                 modifier = modifier
-                    .padding(horizontal = 8.dp)
+                    .padding(horizontal = 4.dp)
                     .fillMaxWidth(),
-                shape = com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape(
-                    position = position,
-                    outerRadius = 16.dp,
-                    innerRadius = 4.dp,
-                ),
+                shape = com.huanchengfly.tieba.post.core.designsystem.theme.m3eFeedItemShape(position = position),
                 color = MaterialTheme.colorScheme.m3eCardContainer,
                 shadowElevation = 0.dp,
                 tonalElevation = 0.dp,
             ) {
                 Column(
                     modifier = Modifier
-                        .padding(horizontal = 12.dp, vertical = 12.dp)
+                        .padding(horizontal = 12.dp, vertical = 11.dp)
                         .onSizeChanged { floorHeight = it.height },
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -544,7 +540,7 @@ private fun SubPostItem(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,

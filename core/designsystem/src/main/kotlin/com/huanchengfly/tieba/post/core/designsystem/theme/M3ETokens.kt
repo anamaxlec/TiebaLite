@@ -5,6 +5,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.huanchengfly.tieba.post.core.designsystem.util.isDarkScheme
 
 /**
  * Consistent M3E spacing tokens across all screens.
@@ -73,7 +74,7 @@ object M3EMetrics {
 object M3EElevation {
     val Flat: Dp = 0.dp
     val Card: Dp = 0.dp
-    val Sheet: Dp = 2.dp
+    val Sheet: Dp = 0.dp
     val FloatingBar: Dp = 0.dp
     val FloatingFab: Dp = 0.dp
     val Dialog: Dp = 6.dp
@@ -83,13 +84,26 @@ object M3EElevation {
  * Semantic surface container hierarchy roles.
  * Prefer these roles over hardcoded colors or hairline dividers.
  */
+/**
+ * Feed-level outer horizontal inset: 4.dp gives Flare-like ~97% card width on phones.
+ */
+object M3EFeedTokens {
+    val OuterHorizontalPadding: Dp = 4.dp
+    val CardVerticalGap: Dp = 3.dp
+    val CardOuterRadius: Dp = 14.dp
+    val CardInnerRadius: Dp = 4.dp
+    val CardSingleRadius: Dp = 12.dp
+    val CardContentHorizontal: Dp = 12.dp
+    val CardContentVertical: Dp = 11.dp
+}
+
 @Stable
 val ColorScheme.m3ePageCanvas: Color
-    get() = background
+    get() = if (isDarkScheme) background else surfaceContainerLow
 
 @Stable
 val ColorScheme.m3eCardContainer: Color
-    get() = surfaceContainerLow
+    get() = if (isDarkScheme) surfaceContainerLow else surfaceContainerLowest
 
 @Stable
 val ColorScheme.m3eGroupedItemContainer: Color

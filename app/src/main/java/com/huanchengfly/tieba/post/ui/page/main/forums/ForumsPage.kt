@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -81,10 +82,6 @@ import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.rememberLottieComposition
 import com.google.accompanist.placeholder.PlaceholderDefaults
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.isOverlapping
@@ -778,14 +775,7 @@ private fun GuestScreen(
         modifier = modifier,
         image = {
             if (isWindowHeightCompact()) return@TipScreen
-            val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.lottie_astronaut))
-            LottieAnimation(
-                composition = composition,
-                iterations = LottieConstants.IterateForever,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(2f),
-            )
+            M3ETipBadge()
         },
         message = {
             Text(text = stringResource(R.string.home_empty_login), textAlign = TextAlign.Center)
@@ -801,6 +791,24 @@ private fun GuestScreen(
 }
 
 @Composable
+private fun M3ETipBadge() {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier.size(64.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Rounded.Forum,
+                contentDescription = null,
+                modifier = Modifier.size(30.dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun EmptyScreen(modifier: Modifier = Modifier, onExploreClicked: () -> Unit) {
     TipScreen(
         title = {
@@ -809,14 +817,7 @@ private fun EmptyScreen(modifier: Modifier = Modifier, onExploreClicked: () -> U
         modifier = modifier,
         image = {
             if (isWindowHeightCompact()) return@TipScreen
-            val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.lottie_astronaut))
-            LottieAnimation(
-                composition = composition,
-                iterations = LottieConstants.IterateForever,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(2f),
-            )
+            M3ETipBadge()
         },
         actions = {
             ExploreButton(Modifier.widthIn(max = 400.dp).fillMaxWidth(), onClick = onExploreClicked)

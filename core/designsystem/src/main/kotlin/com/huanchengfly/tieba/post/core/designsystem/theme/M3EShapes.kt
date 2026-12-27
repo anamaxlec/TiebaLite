@@ -41,6 +41,23 @@ val M3EShapes = Shapes(
     extraLarge = RoundedCornerShape(M3ERadius.Dialog),
 )
 
+private val FeedGroupedSingle = RoundedCornerShape(12.dp)
+private val FeedGroupedTop = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
+private val FeedGroupedMiddle = RoundedCornerShape(4.dp)
+private val FeedGroupedBottom = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 14.dp, bottomEnd = 14.dp)
+
+/**
+ * Flare-grade compact feed card shape: 12.dp standalone corners, segmented 14.dp outer / 4.dp inner
+ * when stacked on a tight 3.dp vertical cadence. Pre-allocated (zero per-item allocation).
+ */
+@Stable
+fun m3eFeedItemShape(position: M3EGroupPosition): RoundedCornerShape = when (position) {
+    M3EGroupPosition.Single -> FeedGroupedSingle
+    M3EGroupPosition.Top -> FeedGroupedTop
+    M3EGroupPosition.Middle -> FeedGroupedMiddle
+    M3EGroupPosition.Bottom -> FeedGroupedBottom
+}
+
 /**
  * Structural position of an item inside a Pixel-style M3E grouped list or card stack.
  */

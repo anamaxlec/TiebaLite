@@ -54,6 +54,29 @@ android {
             multiDexEnabled = true
         }
 
+        // Offline R8-optimized installable variant for direct sideloading.
+        // Inherits release's R8 minification, resource shrinking, non-debuggable runtime and proguard rules,
+        // and is signed with the bundled debug signing config (or signing.properties if configured) so it
+        // installs directly on a device without a separate release keystore and coexists with other builds.
+        create("sideload") {
+            initWith(getByName("release"))
+            isMinifyEnabled = true
+            isShrinkResources = true
+            isDebuggable = false
+            isJniDebuggable = false
+            isProfileable = false
+            matchingFallbacks += listOf("release")
+            // Keep defaultConfig.applicationId (io.github.anamaxlec.tiebalitem3e), matching app-debug.apk so
+            // aapt2 dump badging reports io.github.anamaxlec.tiebalitem3e and installs coexist with Baidu Tieba.
+            multiDexEnabled = true
+            signingConfig = signingConfigs.findByName("config") ?: signingConfigs.getByName("debug")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "compose-rules.pro",
+                "proguard-rules.pro"
+            )
+        }
+
         // Variant for benchmark, auto-selected by Macrobenchmark
         create("benchmarkRelease") {
             initWith(getByName("release"))
@@ -98,6 +121,9 @@ android {
         getByName("composeTracing") {
             assets.directories.add("src/benchmarkRelease/assets")
         }
+        getByName("sideload") {
+            assets.directories.add("src/benchmarkRelease/assets")
+        }
     }
 
     namespace = "com.huanchengfly.tieba.post"
@@ -131,8 +157,6 @@ dependencies {
     // Required by Navigation Type-Safe
     implementation(libs.kotlinx.serialization.json)
 
-    implementation(libs.lottie)
-    implementation(libs.lottie.compose)
 
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.ui.compose)
@@ -153,7 +177,8 @@ dependencies {
     implementation(libs.androidx.compose.material.iconsCore)
     // Optional - Add full set of material icons
     implementation(libs.androidx.compose.material.iconsExtended)
-    implementation(libs.androidx.compose.runtime.tracing)
+    debugImplementation(libs.androidx.compose.runtime.tracing)
+    "composeTracingImplementation"(libs.androidx.compose.runtime.tracing)
     implementation(libs.androidx.compose.ui.util)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 

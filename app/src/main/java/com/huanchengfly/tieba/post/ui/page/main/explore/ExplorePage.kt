@@ -332,13 +332,9 @@ fun Modifier.exploreFeedItemModifier(
     position: com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single,
 ): Modifier {
     val shape = if (cardLayout) {
-        RoundedCornerShape(M3ERadius.Card)
+        RoundedCornerShape(M3ERadius.Medium)
     } else {
-        com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape(
-            position = position,
-            outerRadius = 16.dp,
-            innerRadius = 4.dp,
-        )
+        com.huanchengfly.tieba.post.core.designsystem.theme.m3eFeedItemShape(position)
     }
     return this
         .clip(shape)

@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.core.designsystem.theme.ExtendedColorScheme
@@ -68,12 +69,12 @@ class TbHazeState(colorScheme: ExtendedColorScheme) {
         style: HazeStyle = hazeStyle,
         fallbackTint: HazeTint = this@TbHazeState.fallbackTint,
         block: (HazeEffectScope.() -> Unit)? = null,
-    ): Modifier = this.hazeEffect(state, style) {
-        if (block != null) {
-            block()
-        }
-        this.inputScale = this@TbHazeState.inputScale
-        this.fallbackTint = if (blurEnabled) HazeTint.Unspecified else fallbackTint
+    ): Modifier {
+        // defaultHazeEffect is retained for source/settings compatibility, but renders a solid
+        // fallback tint without attaching a live hazeEffect render node (zero per-frame GPU blur).
+        // fallbackTint comes from ExtendedColorScheme surface; avoid @Composable inside non-composable fn.
+        val tintColor = fallbackTint.color.takeOrElse { style.backgroundColor }
+        return this.background(tintColor)
     }
 
     companion object {
@@ -98,7 +99,9 @@ fun rememberTbHazeState(): TbHazeState {
 @ReadOnlyComposable
 @Composable
 fun isHazeBlurEnabled(): Boolean {
-    return !MaterialTheme.colorScheme.isTranslucent && !LocalUISettings.current.reduceEffect
+    // Real-time backdrop blur is disabled app-wide by default so top/bottom bars use solid M3E
+    // tonal surfaces and high-refresh scrolling never pays the per-frame blur GPU tax.
+    return false
 }
 
 /**

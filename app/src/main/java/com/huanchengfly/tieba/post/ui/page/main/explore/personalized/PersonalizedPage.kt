@@ -121,7 +121,6 @@ fun PersonalizedPage(
     ) {
         val gridColumns = defaultGridCells()
         PullToRefreshBox(
-            modifier = Modifier.padding(horizontal = 8.dp),
             isRefreshing = isRefreshing,
             onRefresh = viewModel::onRefresh,
             contentPadding = contentPadding
@@ -140,8 +139,8 @@ fun PersonalizedPage(
                 columns = gridColumns,
                 state = gridState,
                 modifier = modifier.fillMaxSize().testColumn(),
-                contentPadding = contentPadding + PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                verticalItemSpacing = if (!gridColumns.isList) 8.dp else 2.dp,
+                contentPadding = contentPadding + PaddingValues(horizontal = com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.OuterHorizontalPadding, vertical = 2.dp),
+                verticalItemSpacing = if (!gridColumns.isList) 8.dp else com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.CardVerticalGap,
                 horizontalArrangement = Arrangement.spacedBy(if (!gridColumns.isList) 8.dp else 0.dp),
                 isLoading = { uiState.isLoadingMore },
                 onLazyLoad = viewModel::onLoadMore.takeUnless { isRefreshing },

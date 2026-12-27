@@ -47,7 +47,7 @@ enum class PbInlineType {
  * */
 class PbInlineContentCache private constructor(
     private val context: Context,
-    maxCacheSize: Int = 4,
+    maxCacheSize: Int = 16,
 ) {
 
     private val cache = LruCache<Int, Map<String, InlineTextContent>>(maxCacheSize)
@@ -136,7 +136,7 @@ class PbInlineContentCache private constructor(
 
         /** Create and [remember] a [PbInlineContentCache] */
         @Composable
-        fun rememberPbInlineContentCache(maxCacheSize: Int = 4): PbInlineContentCache {
+        fun rememberPbInlineContentCache(maxCacheSize: Int = 16): PbInlineContentCache {
             val context = LocalContext.current
             val cache = remember { PbInlineContentCache(context, maxCacheSize) }
             val lzInlineContent = rememberChipInlineContent(

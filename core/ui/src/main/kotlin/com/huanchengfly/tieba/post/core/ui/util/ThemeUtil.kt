@@ -160,9 +160,9 @@ object ThemeUtil {
         colorScheme = colorScheme,
         darkTheme = isDark,
         appBarColors = colorScheme.createTopAppBarColors(
-            scrolledContainerColor = colorScheme.surfaceContainer.copy(alpha = if (isDark) 0.86f else 0.74f),
+            scrolledContainerColor = colorScheme.surfaceContainer.copy(alpha = 1f),
         ),
-        navigationContainer = colorScheme.surfaceContainer.copy(alpha = if (isDark) 0.9f else 0.78f)
+        navigationContainer = colorScheme.surfaceContainer
     )
 
     fun getDarkModeFlow(uiSettings: Settings<UISettings>) = combine(
@@ -197,8 +197,7 @@ object ThemeUtil {
                 when {
                     colorScheme.isTranslucent -> ExtendedColorScheme(colorScheme, isDark, navigationContainer = Color.Transparent)
 
-                    !reduceEffect -> createBlurColorScheme(colorScheme, isDark)
-
+                    // Live Haze blur is disabled by default for 120Hz scrolling: always build opaque tonal surfaces.
                     else -> ExtendedColorScheme(colorScheme, isDark)
                 }
                 .also { _colorState.value = it }

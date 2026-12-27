@@ -91,7 +91,8 @@ fun NotificationsPage(
     ) { contentPadding ->
         HorizontalPager(
             state = pagerState,
-            key = { pages[it] }
+            key = { pages[it] },
+            beyondViewportPageCount = 0,
         ) {
             when (pages[it]) {
                 Type.ReplyMe,

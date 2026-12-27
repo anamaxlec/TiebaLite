@@ -250,7 +250,8 @@ private object UISettingsTransformer: PreferenceTransformer<UISettings> {
             darkPreference = DarkPreference.entries[darkPrefOrdinal],
             darkenImage = it[booleanPreferencesKey(KEY_DARKEN_IMAGE_ON_NIGHT)] ?: true,
             hideExplore = it[booleanPreferencesKey(KEY_HIDE_EXPLORE)] == true,
-            reduceEffect = it[booleanPreferencesKey(KEY_REDUCE_EFFECT)] ?: isShippingApiBelowS,
+            // Real-time backdrop blur (Haze) is off by default for 120Hz frame-rate stability; opaque M3E tonal surfaces.
+            reduceEffect = it[booleanPreferencesKey(KEY_REDUCE_EFFECT)] ?: true,
             reduceMotion = it[booleanPreferencesKey(KEY_REDUCE_MOTION)] ?: isShippingApiBelowS,
             setupFinished = it[booleanPreferencesKey(KEY_SETUP_FINISHED)] == true,
             homeForumList = it[booleanPreferencesKey(KEY_HOME_SINGLE_FORUM_LIST)] == true,
