@@ -149,59 +149,43 @@ class NavTransitions(
         }
 
         /**
-         * Search bloom expansion from the bottom-right search FAB anchor (`TransformOrigin(0.88f, 0.96f)`).
+         * Search enter transition: clean atmospheric fade for the page backdrop while [SearchPage]
+         * drives the genuine horizontal capsule expansion anchored at the bottom-right 52dp search
+         * circle FAB via `LocalNavAnimatedContentScope.current.transition`.
          */
         fun searchEnterContentTransform(): ContentTransform {
-            val spatial = MotionScheme.expressive().defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
-            val floatSpec = MotionScheme.expressive().defaultSpatialSpec<Float>()
             val effects = MotionScheme.expressive().defaultEffectsSpec<Float>()
             return ContentTransform(
-                targetContentEnter = scaleIn(
-                    animationSpec = floatSpec,
-                    initialScale = 0.92f,
-                    transformOrigin = TransformOrigin(0.88f, 0.96f),
-                ) + slideInHorizontally(animationSpec = spatial, initialOffsetX = { it / 20 }) +
-                    fadeIn(animationSpec = effects, initialAlpha = 0f),
-                initialContentExit = slideOutHorizontally(
-                    animationSpec = spatial,
-                    targetOffsetX = { -it * 8 / 100 },
-                ) + fadeOut(animationSpec = effects, targetAlpha = 0.0f),
+                targetContentEnter = fadeIn(animationSpec = effects, initialAlpha = 0f),
+                initialContentExit = fadeOut(animationSpec = effects, targetAlpha = 0f),
                 targetContentZIndex = 1f,
                 sizeTransform = null,
             )
         }
 
         /**
-         * Search collapse back toward the bottom-right FAB anchor, fading cleanly to `0f`.
+         * Search pop transition: clean fade out while the bottom search capsule smoothly collapses
+         * horizontally back into the bottom-right 52dp search circle FAB.
          */
         fun searchPopContentTransform(): ContentTransform {
-            val floatSpec = MotionScheme.expressive().defaultSpatialSpec<Float>()
             val effects = MotionScheme.expressive().defaultEffectsSpec<Float>()
             return ContentTransform(
-                targetContentEnter = fadeIn(animationSpec = effects, initialAlpha = 0f) +
-                    scaleIn(animationSpec = floatSpec, initialScale = 0.96f),
-                initialContentExit = scaleOut(
-                    animationSpec = floatSpec,
-                    targetScale = 0.92f,
-                    transformOrigin = TransformOrigin(0.88f, 0.96f),
-                ) + fadeOut(animationSpec = effects, targetAlpha = 0f),
+                targetContentEnter = fadeIn(animationSpec = effects, initialAlpha = 0f),
+                initialContentExit = fadeOut(animationSpec = effects, targetAlpha = 0f),
                 targetContentZIndex = -1f,
                 sizeTransform = null,
             )
         }
 
+        /**
+         * Predictive back transition for Search: swipeEdge-aware subtle horizontal fade without
+         * corner-scale distortion; [SearchPage]'s bottom search capsule scrubs reversibly back
+         * toward the 52dp right-anchored circle via the live seekable nav transition.
+         */
         fun predictiveSearchPopContentTransform(
             @NavigationEvent.SwipeEdge swipeEdge: Int,
         ): ContentTransform {
             val offsetDirection = PredictiveBackGeometry.outgoingDirection(swipeEdge)
-            val transformOrigin = TransformOrigin(
-                PredictiveBackGeometry.transformOriginX(swipeEdge),
-                0.5f,
-            )
-            val floatSpec = spring<Float>(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMediumLow,
-            )
             val offsetSpec = spring<IntOffset>(
                 dampingRatio = Spring.DampingRatioNoBouncy,
                 stiffness = Spring.StiffnessMedium,
@@ -210,16 +194,9 @@ class NavTransitions(
             return ContentTransform(
                 targetContentEnter = slideInHorizontally(
                     animationSpec = offsetSpec,
-                    initialOffsetX = { offsetDirection * it * 6 / 100 },
-                ) + fadeIn(animationSpec = predictiveEffectsSpec, initialAlpha = 0.5f),
-                initialContentExit = scaleOut(
-                    animationSpec = floatSpec,
-                    targetScale = 0.90f,
-                    transformOrigin = transformOrigin,
-                ) + slideOutHorizontally(
-                    animationSpec = offsetSpec,
-                    targetOffsetX = { offsetDirection * it * 22 / 100 },
-                ) + fadeOut(animationSpec = predictiveEffectsSpec, targetAlpha = 0f),
+                    initialOffsetX = { offsetDirection * it * 4 / 100 },
+                ) + fadeIn(animationSpec = predictiveEffectsSpec, initialAlpha = 0.65f),
+                initialContentExit = fadeOut(animationSpec = predictiveEffectsSpec, targetAlpha = 0f),
                 targetContentZIndex = -1f,
                 sizeTransform = null,
             )

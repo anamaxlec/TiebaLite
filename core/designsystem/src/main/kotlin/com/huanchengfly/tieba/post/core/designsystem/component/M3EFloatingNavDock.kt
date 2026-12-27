@@ -235,9 +235,10 @@ fun M3EFloatingNavDock(
     dockModifier: Modifier = Modifier,
 ) {
     val isShown = visible && (dockState?.expanded ?: true)
+    val reduceMotion = rememberM3EReduceMotion()
     val visibilityProgress by animateFloatAsState(
         targetValue = if (isShown) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        animationSpec = if (reduceMotion) tween(140) else MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "M3EFloatingNavDockVisibility",
     )
 
@@ -260,7 +261,16 @@ fun M3EFloatingNavDock(
                 bottom = M3EMetrics.FloatingDockBottomMargin,
             )
             .graphicsLayer {
-                translationY = lerp(hiddenTranslationPx, 0f, visibilityProgress)
+                if (reduceMotion) {
+                    translationY = 0f
+                    scaleX = 1f
+                    scaleY = 1f
+                } else {
+                    translationY = lerp(hiddenTranslationPx, 0f, visibilityProgress)
+                    val s = lerp(0.92f, 1f, visibilityProgress.coerceIn(0f, 1f))
+                    scaleX = s
+                    scaleY = s
+                }
                 alpha = visibilityProgress.coerceIn(0f, 1f)
             },
         contentAlignment = Alignment.BottomCenter,
@@ -338,12 +348,12 @@ fun M3EFloatingNavDock(
                                     .graphicsLayer {
                                         if (!reduceMotion) {
                                             val pos = liquidProgress.value
-                                            // Stretch when fractional slot progress is mid-flight
+                                            // Liquid jelly stretch mid-flight, settling cleanly at 1f
                                             val frac = pos - kotlin.math.floor(pos)
                                             val travel = sin(frac * Math.PI).toFloat()
                                             val isMidFlight = liquidProgress.isRunning
-                                            scaleX = if (isMidFlight) 1f + 0.14f * travel else 1f
-                                            scaleY = if (isMidFlight) 1f - 0.07f * travel else 1f
+                                            scaleX = if (isMidFlight) 1f + 0.20f * travel else 1f
+                                            scaleY = if (isMidFlight) 1f - 0.09f * travel else 1f
                                         }
                                     }
                                     .clip(CircleShape)
@@ -406,24 +416,20 @@ fun M3EFloatingNavDock(
 
                     val fabSize = if (showLabels) dockHeight else M3EMetrics.FloatingDockCompactFabSize
                     val isCircleFab = fabShape == CircleShape
-                    val restingCorner by animateDpAsState(
-                        targetValue = if (isCircleFab) fabSize / 2f else 16.dp,
-                        label = "M3EFabRestingCorner",
-                    )
-                    val pressedCorner by animateDpAsState(
-                        targetValue = if (isCircleFab) fabSize * (17f / 56f) else 22.dp,
+                    val pressMorph by animateFloatAsState(
+                        targetValue = if (isFabPressed) 1f else 0f,
                         animationSpec = if (reduceMotion) {
-                            tween(durationMillis = 120)
+                            tween(durationMillis = 100)
                         } else {
                             spring(
                                 dampingRatio = Spring.DampingRatioMediumBouncy,
                                 stiffness = Spring.StiffnessMediumLow,
                             )
                         },
-                        label = "M3EFabPressCorner",
+                        label = "M3EFabPressMorph",
                     )
                     val fabScale by animateFloatAsState(
-                        targetValue = if (isFabPressed && !reduceMotion) 0.94f else 1f,
+                        targetValue = if (isFabPressed && !reduceMotion) 0.90f else 1f,
                         animationSpec = if (reduceMotion) {
                             tween(durationMillis = 100)
                         } else {
@@ -434,9 +440,33 @@ fun M3EFloatingNavDock(
                         },
                         label = "M3EFabPressScale",
                     )
-                    val animatedFabShape = remember(fabShape, pressedCorner, restingCorner, isFabPressed) {
-                        if (fabShape == RectangleShape) RectangleShape
-                        else RoundedCornerShape(if (isFabPressed) pressedCorner else restingCorner)
+                    // Zero-allocation Shape morphing Circle (fabSize/2) -> Expressive Squircle (14.dp) on press.
+                    val animatedFabShape: Shape = remember(fabShape, isCircleFab, fabSize) {
+                        if (fabShape == RectangleShape) {
+                            RectangleShape
+                        } else {
+                            object : Shape {
+                                override fun createOutline(
+                                    size: androidx.compose.ui.geometry.Size,
+                                    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                                    density: androidx.compose.ui.unit.Density,
+                                ): androidx.compose.ui.graphics.Outline {
+                                    val restPx = with(density) { (if (isCircleFab) fabSize / 2f else 16.dp).toPx() }
+                                    val pressedPx = with(density) { (if (isCircleFab) 14.dp else 22.dp).toPx() }
+                                    val r = lerp(restPx, pressedPx, pressMorph.coerceIn(0f, 1.15f))
+                                        .coerceIn(0f, size.minDimension * 0.5f)
+                                    return androidx.compose.ui.graphics.Outline.Rounded(
+                                        androidx.compose.ui.geometry.RoundRect(
+                                            left = 0f,
+                                            top = 0f,
+                                            right = size.width,
+                                            bottom = size.height,
+                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+                                        )
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     Box(
@@ -447,9 +477,10 @@ fun M3EFloatingNavDock(
                                     scaleX = fabScale
                                     scaleY = fabScale
                                 }
+                                shape = animatedFabShape
+                                clip = true
                             }
-                            .clip(animatedFabShape)
-                            .background(color = fabContainer, shape = animatedFabShape)
+                            .background(color = fabContainer)
                             .clickable(
                                 interactionSource = fabInteractionSource,
                                 indication = ripple(bounded = true),
@@ -563,35 +594,61 @@ private fun M3EFloatingNavDockItemView(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
+                val iconBounce = remember { Animatable(1f) }
+                LaunchedEffect(selected, reduceMotion) {
+                    if (selected && !reduceMotion) {
+                        iconBounce.snapTo(0.84f)
+                        iconBounce.animateTo(
+                            targetValue = 1.06f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                        )
+                    } else {
+                        iconBounce.animateTo(
+                            targetValue = 1f,
+                            animationSpec = if (reduceMotion) tween(90) else spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                        )
+                    }
+                }
                 if (item.badgeText != null) {
-                    BadgedBox(
-                        badge = {
-                            Badge {
-                                Text(
-                                    text = item.badgeText,
-                                    fontSize = 10.sp,
-                                    maxLines = 1,
-                                )
+                    Box(
+                        modifier = Modifier.graphicsLayer {
+                            if (!reduceMotion) {
+                                val s = iconBounce.value
+                                scaleX = s
+                                scaleY = s
                             }
                         },
                     ) {
-                        item.icon(selected)
+                        BadgedBox(
+                            badge = {
+                                Badge {
+                                    Text(
+                                        text = item.badgeText,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                    )
+                                }
+                            },
+                        ) {
+                            item.icon(selected)
+                        }
                     }
                 } else {
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.06f else 1f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium,
-                        ),
-                        label = "M3EDockIconSpringScale",
-                    )
                     Box(
                         modifier = Modifier
                             .size(24.dp)
                             .graphicsLayer {
-                                scaleX = iconScale
-                                scaleY = iconScale
+                                if (!reduceMotion) {
+                                    val s = iconBounce.value
+                                    scaleX = s
+                                    scaleY = s
+                                }
                             },
                         contentAlignment = Alignment.Center,
                         propagateMinConstraints = true,

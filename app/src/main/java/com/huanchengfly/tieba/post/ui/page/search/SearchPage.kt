@@ -2,7 +2,26 @@ package com.huanchengfly.tieba.post.ui.page.search
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.util.lerp
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
+import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -17,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -213,11 +233,59 @@ fun SearchPage(
         onKeywordSubmit("")
     }
 
+    val reduceMotion = rememberM3EReduceMotion()
+    val navTransition = LocalNavAnimatedContentScope.current.transition
+    val searchMorphProgress by navTransition.animateFloat(
+        transitionSpec = {
+            if (reduceMotion) {
+                tween(110)
+            } else {
+                when {
+                    EnterExitState.PreEnter isTransitioningTo EnterExitState.Visible ->
+                        spring(dampingRatio = 0.78f, stiffness = 400f)
+                    else ->
+                        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+                }
+            }
+        },
+        label = "SearchCapsuleMorph",
+    ) { state ->
+        if (reduceMotion || state == EnterExitState.Visible) 1f else 0f
+    }
+
     val searchFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        // Delay slightly so the bottom-right bloom enter transition finishes before IME animates in.
-        delay(260)
+        // Delay slightly so the horizontal capsule expansion finishes before IME animates in.
+        delay(240)
         runCatching { searchFocusRequester.requestFocus() }
+    }
+
+    val fabStartColor = MaterialTheme.colorScheme.tertiaryContainer
+    val fabStartContentColor = MaterialTheme.colorScheme.onTertiaryContainer
+    val capsuleEndColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val morphCapsuleShape: Shape = remember {
+        object : Shape {
+            override fun createOutline(
+                size: Size,
+                layoutDirection: LayoutDirection,
+                density: Density,
+            ): Outline {
+                val p = searchMorphProgress.coerceIn(0f, 1f)
+                val collapsedWidth = size.height.coerceAtMost(size.width)
+                val leftEdge = lerp(size.width - collapsedWidth, 0f, p)
+                    .coerceIn(0f, (size.width - collapsedWidth).coerceAtLeast(0f))
+                val r = size.height * 0.5f
+                return Outline.Rounded(
+                    RoundRect(
+                        left = leftEdge,
+                        top = 0f,
+                        right = size.width,
+                        bottom = size.height,
+                        cornerRadius = CornerRadius(r, r),
+                    )
+                )
+            }
+        }
     }
 
     BlurScaffold(
@@ -252,32 +320,92 @@ fun SearchPage(
             }
         },
         bottomBar = {
-            // Bottom thumb-zone M3E floating capsule: borderless, zero shadow, opaque surfaceContainerHigh.
-            // Sits above IME when keyboard is open and above system nav bar when closed.
+            // Reversible horizontal capsule morph anchored at bottom-right 52dp Search circle FAB
+            // (exact match with M3EFloatingNavDock's trailing search button). Transparent wrapper
+            // keeps underlying content clean during Predictive Back scrubbing.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.m3ePageCanvas)
                     .navigationBarsPadding()
                     .imePadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(
+                        horizontal = M3EMetrics.FloatingDockHorizontalMargin,
+                        vertical = M3EMetrics.FloatingDockBottomMargin,
+                    ),
+                contentAlignment = Alignment.CenterEnd,
             ) {
-                SearchTopBar(
-                    modifier = Modifier.fillMaxWidth(),
-                    keyword = inputKeyword,
-                    onKeywordChange = {
-                        inputKeyword = it
-                        viewModel.onKeywordInputChanged(keyword = it.trim())
-                    },
-                    onKeywordSubmit = onKeywordSubmit,
-                    onBack = {
-                        keyboardController?.hide()
-                        focusManager.clearFocus(force = true)
-                        navigator.navigateUp()
-                    },
-                    focusRequester = searchFocusRequester,
-                    borderless = true,
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(M3EMetrics.FloatingDockCompactFabSize)
+                        .graphicsLayer {
+                            shape = morphCapsuleShape
+                            clip = true
+                        }
+                        .drawBehind {
+                            val p = searchMorphProgress.coerceIn(0f, 1f)
+                            drawRect(color = lerp(fabStartColor, capsuleEndColor, p))
+                        },
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val p = searchMorphProgress.coerceIn(0f, 1f)
+                                if (reduceMotion) {
+                                    alpha = p
+                                    translationX = 0f
+                                } else {
+                                    alpha = ((p - 0.22f) / 0.62f).coerceIn(0f, 1f)
+                                    translationX = (1f - p) * 20.dp.toPx()
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SearchTopBar(
+                            modifier = Modifier.fillMaxSize(),
+                            keyword = inputKeyword,
+                            onKeywordChange = {
+                                inputKeyword = it
+                                viewModel.onKeywordInputChanged(keyword = it.trim())
+                            },
+                            onKeywordSubmit = onKeywordSubmit,
+                            onBack = {
+                                keyboardController?.hide()
+                                focusManager.clearFocus(force = true)
+                                navigator.navigateUp()
+                            },
+                            focusRequester = searchFocusRequester,
+                            borderless = true,
+                            transparentContainer = true,
+                        )
+                    }
+
+                    // Crossfaded resting Search icon matching the dock's 52dp FAB during morph endpoints.
+                    // Always composed so morphing reads progress strictly inside graphicsLayer (zero recomposition).
+                    if (!reduceMotion) {
+                        Box(
+                            modifier = Modifier
+                                .size(M3EMetrics.FloatingDockCompactFabSize)
+                                .graphicsLayer {
+                                    val p = searchMorphProgress.coerceIn(0f, 1f)
+                                    alpha = (1f - p * 2.4f).coerceIn(0f, 1f)
+                                    val s = lerp(1f, 0.78f, p)
+                                    scaleX = s
+                                    scaleY = s
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = null,
+                                tint = fabStartContentColor,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                }
             }
         },
         snackbarHostState = snackbarHostState
@@ -644,6 +772,7 @@ private fun SearchTopBar(
     onBack: () -> Unit = {},
     focusRequester: FocusRequester? = null,
     borderless: Boolean = false,
+    transparentContainer: Boolean = false,
 ) {
     M3ESearchField(
         keyword = keyword,
@@ -652,7 +781,7 @@ private fun SearchTopBar(
         onKeywordSubmit = onKeywordSubmit,
         onBack = onBack,
         focusRequester = focusRequester,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = if (transparentContainer) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
         border = if (borderless) null else androidx.compose.foundation.BorderStroke(
             0.5.dp,
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f),

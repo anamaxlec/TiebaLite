@@ -1,17 +1,23 @@
 package com.huanchengfly.tieba.post.ui.page.main.home
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.snapshotFlow
 import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
@@ -111,16 +117,15 @@ enum class AggregateTab(val labelRes: Int) {
 private const val TabStripHeightDp = 50f
 private const val MaxFlowPinnedPills = 24
 private const val InitialPillsHeightEstimateDp = 164f
-private const val SheetMaxCornerRadiusDp = 24f
 
 /**
- * Tab 1 — Aggregate home with top-anchored Material 3 Expressive surface layering.
+ * Tab 1 — Aggregate home with unified `m3ePageCanvas` top surface and top-anchored M3E motion.
  *
- * Pinned "常看贴吧" pills sit on a stationary [surfaceContainerLow] backdrop at the very top of
- * Home. The 3-tab strip (关注 / 推荐 / 热榜) and feed form an opaque Material sheet surface on top
- * (`m3ePageCanvas`, rounded 24dp -> 0dp corners) that slides smoothly up over the pill backdrop.
- * Pills re-expand ONLY when the active feed has returned to its absolute top (`!canScrollBackward`);
- * mid-feed downward scrolling never reopens the header.
+ * The status bar area, pinned "常看贴吧" pill tray, and 3-tab strip (聚合 / 关注 / 热榜) all share
+ * the exact same [m3ePageCanvas] background so there is zero horizontal color seam in either
+ * expanded or sticky states. Pills perform a staggered depth micro-scale + upward lift fade as
+ * the sheet closes, and re-expand with an expressive spring ONLY when the active feed returns
+ * to its absolute top (`!canScrollBackward`).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -177,7 +182,7 @@ fun AggregateHomePage(
     var collapseFraction by remember { mutableFloatStateOf(0f) }
     var settleJob by remember { mutableStateOf<Job?>(null) }
     val collapseSpring = remember {
-        spring<Float>(dampingRatio = 0.86f, stiffness = 520f, visibilityThreshold = 0.001f)
+        spring<Float>(dampingRatio = 0.78f, stiffness = 420f, visibilityThreshold = 0.001f)
     }
     val currentPageGridState: () -> LazyStaggeredGridState = {
         gridStates[pagerState.currentPage.coerceIn(0, gridStates.lastIndex)]
@@ -291,42 +296,27 @@ fun AggregateHomePage(
         createThreadClickListeners(onNavigate)
     }
 
-    val pillBackdropColor = MaterialTheme.colorScheme.surfaceContainer
-    val sheetSurfaceColor = MaterialTheme.colorScheme.m3ePageCanvas
+    // Unified canvas across status bar, pinned pill tray, tab strip, and feed container:
+    // guarantees zero color banding in both expanded and sticky states.
+    val uniformCanvasColor = MaterialTheme.colorScheme.m3ePageCanvas
     val statusBarTopPx = with(density) { WindowInsets.statusBars.getTop(this) }
-    val sheetCornerShape = remember {
-        // Stable Shape reading collapseFraction in draw/measure stage avoids Surface recomposition.
-        object : androidx.compose.ui.graphics.Shape {
-            override fun createOutline(
-                size: androidx.compose.ui.geometry.Size,
-                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-                density: androidx.compose.ui.unit.Density,
-            ): androidx.compose.ui.graphics.Outline {
-                val p = collapseFraction.coerceIn(0f, 1f)
-                val radiusDp = (SheetMaxCornerRadiusDp * (1f - p)).dp
-                val shape = androidx.compose.foundation.shape.RoundedCornerShape(radiusDp)
-                return shape.createOutline(size, layoutDirection, density)
-            }
-        }
-    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(pillBackdropColor)
+            .background(uniformCanvasColor)
             .nestedScroll(collapseConnection),
     ) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         ProvideTextStyle(
             value = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface),
         ) {
-        // 1. Stationary top-anchored pill backing layer (surfaceContainer). Pills never move out
-        //    of place mid-feed: the foreground Material sheet slides up and covers them instead.
+        // 1. Stationary top-anchored pill tray sharing exact m3ePageCanvas with status bar & tabs.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .background(pillBackdropColor),
+                .background(uniformCanvasColor),
         ) {
             Box(
                 modifier = Modifier
@@ -346,6 +336,7 @@ fun AggregateHomePage(
                     recentForums = recentForums,
                     suggestedForums = suggestedForums,
                     collapseFraction = { collapseFraction },
+                    reduceMotion = reduceMotion,
                     modifier = Modifier
                         .fillMaxWidth()
                         .onSizeChanged { size ->
@@ -361,12 +352,12 @@ fun AggregateHomePage(
             }
         }
 
-        // 2. Foreground Material sheet surface: [聚合 / 关注 / 热榜] + feed on m3ePageCanvas with
-        //    24dp -> 0dp top corners. Opaque surface covers the pills when collapsed; placement via
-        //    layout{} keeps touch hit-testing aligned with the rendered position every frame.
-        Surface(
+        // 2. Foreground feed container: [聚合 / 关注 / 热榜] + pager on the exact same
+        //    m3ePageCanvas color. Placement via layout{} keeps hit-testing 1:1 every frame.
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(uniformCanvasColor)
                 .layout { measurable, constraints ->
                     val fullPills = measuredPillsHeightPx.roundToInt()
                     val visiblePills = (fullPills * (1f - collapseFraction.coerceIn(0f, 1f)))
@@ -381,16 +372,12 @@ fun AggregateHomePage(
                         placeable.placeRelative(0, sheetTop)
                     }
                 },
-            shape = sheetCornerShape,
-            color = sheetSurfaceColor,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            shadowElevation = 0.dp,
-            tonalElevation = 0.dp,
         ) {
-            Column(modifier = Modifier.fillMaxSize().background(sheetSurfaceColor)) {
+            Column(modifier = Modifier.fillMaxSize().background(uniformCanvasColor)) {
                 AggregateTracklessTabs(
                     tabs = tabs,
                     pagerState = pagerState,
+                    reduceMotion = reduceMotion,
                     onSelect = { index ->
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         coroutineScope.launch {
@@ -400,7 +387,7 @@ fun AggregateHomePage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(TabStripHeightDp.dp)
-                        .background(sheetSurfaceColor),
+                        .background(uniformCanvasColor),
                 )
 
                 HorizontalPager(
@@ -412,7 +399,7 @@ fun AggregateHomePage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .background(sheetSurfaceColor),
+                        .background(uniformCanvasColor),
                 ) { index ->
                     val listContentPadding = PaddingValues(bottom = dockClearance + 8.dp)
                     val gridState = gridStates[index]
@@ -459,6 +446,34 @@ fun AggregateHomePage(
     }
 }
 
+/**
+ * Applies staggered depth micro-scale + upward lift fade per pill index purely in `graphicsLayer`
+ * (zero recomposition, 120Hz). Degrades to a clean uniform fade when [reduceMotion] is enabled.
+ */
+private fun Modifier.staggeredPillCollapse(
+    index: Int,
+    collapseFraction: () -> Float,
+    reduceMotion: Boolean,
+): Modifier = graphicsLayer {
+    val p = collapseFraction().coerceIn(0f, 1f)
+    if (reduceMotion) {
+        alpha = (1f - p).coerceIn(0f, 1f)
+        scaleX = 1f
+        scaleY = 1f
+        translationY = 0f
+    } else {
+        // Wave phase across first 9 pills so each pill cascades in/out with subtle depth.
+        val stagger = index.coerceAtMost(8) * 0.045f
+        val localP = ((p - stagger) / (1f - stagger).coerceAtLeast(0.2f)).coerceIn(0f, 1f)
+        val eased = localP * localP * (3f - 2f * localP)
+        val s = lerp(1f, 0.86f, eased)
+        scaleX = s
+        scaleY = s
+        translationY = -eased * 14.dp.toPx()
+        alpha = (1f - eased * 1.18f).coerceIn(0f, 1f)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PinnedPillFlowRow(
@@ -467,6 +482,7 @@ private fun PinnedPillFlowRow(
     recentForums: List<LikedForum>,
     suggestedForums: List<LikedForum>,
     collapseFraction: () -> Float,
+    reduceMotion: Boolean,
     modifier: Modifier = Modifier,
     onForumClick: (LikedForum) -> Unit,
     onGuideClick: () -> Unit,
@@ -474,16 +490,7 @@ private fun PinnedPillFlowRow(
 ) {
     FlowRow(
         modifier = modifier
-            .padding(horizontal = 14.dp, vertical = 8.dp)
-            .graphicsLayer {
-                // Single hardware layer for all pills: subtle depth micro-scale 1.0 -> 0.94 and
-                // soft alpha fade. Reads collapseFraction only in draw layer (zero recomposition).
-                val p = collapseFraction().coerceIn(0f, 1f)
-                val s = lerp(1f, 0.94f, p)
-                scaleX = s
-                scaleY = s
-                alpha = (1f - p * 1.25f).coerceIn(0f, 1f)
-            },
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -495,20 +502,31 @@ private fun PinnedPillFlowRow(
 
         when {
             displayForums.isNotEmpty() -> {
-                displayForums.forEach { forum ->
+                displayForums.forEachIndexed { index, forum ->
                     PinnedForumPill(
                         forum = forum,
+                        modifier = Modifier.staggeredPillCollapse(index, collapseFraction, reduceMotion),
                         onClick = { onForumClick(forum) },
                     )
                 }
             }
 
-            !loggedIn -> GuestLoginPill(onClick = onLoginClick)
+            !loggedIn -> GuestLoginPill(
+                modifier = Modifier.staggeredPillCollapse(0, collapseFraction, reduceMotion),
+                onClick = onLoginClick,
+            )
 
             else -> {
-                PinnedGuidePill(onClick = onGuideClick)
-                suggestedForums.take(5).forEach { forum ->
-                    PinnedForumPill(forum = forum, onClick = { onForumClick(forum) })
+                PinnedGuidePill(
+                    modifier = Modifier.staggeredPillCollapse(0, collapseFraction, reduceMotion),
+                    onClick = onGuideClick,
+                )
+                suggestedForums.take(5).forEachIndexed { index, forum ->
+                    PinnedForumPill(
+                        forum = forum,
+                        modifier = Modifier.staggeredPillCollapse(index + 1, collapseFraction, reduceMotion),
+                        onClick = { onForumClick(forum) },
+                    )
                 }
             }
         }
@@ -516,14 +534,17 @@ private fun PinnedPillFlowRow(
 }
 
 @Composable
-private fun GuestLoginPill(onClick: () -> Unit) {
+private fun GuestLoginPill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        color = MaterialTheme.colorScheme.m3eFloatingContainer,
         shadowElevation = 0.dp,
         border = null,
-        modifier = Modifier.height(44.dp),
+        modifier = modifier.height(42.dp),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp),
@@ -547,14 +568,17 @@ private fun GuestLoginPill(onClick: () -> Unit) {
 }
 
 @Composable
-private fun PinnedGuidePill(onClick: () -> Unit) {
+private fun PinnedGuidePill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         onClick = onClick,
         shape = CircleShape,
         color = MaterialTheme.colorScheme.secondaryContainer,
         shadowElevation = 0.dp,
         border = null,
-        modifier = Modifier.height(44.dp),
+        modifier = modifier.height(42.dp),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp),
@@ -587,6 +611,7 @@ private fun PinnedGuidePill(onClick: () -> Unit) {
 private fun PinnedForumPill(
     forum: LikedForum,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val levelNum = remember(forum.level) { forum.level.filter { it.isDigit() }.toIntOrNull() ?: 1 }
     val isDark = MaterialTheme.colorScheme.isDarkScheme
@@ -603,10 +628,10 @@ private fun PinnedForumPill(
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        color = MaterialTheme.colorScheme.m3eFloatingContainer,
         shadowElevation = 0.dp,
         border = null,
-        modifier = Modifier.height(44.dp),
+        modifier = modifier.height(42.dp),
     ) {
         Row(
             modifier = Modifier.padding(start = 8.dp, end = 10.dp),
@@ -647,12 +672,14 @@ private fun PinnedForumPill(
 }
 
 /**
- * Trackless M3E tab row for Aggregate Home — one sliding soft tonal pill and pure text for unselected.
+ * Trackless M3E tab row for Aggregate Home — elastic jelly capsule indicator tracking
+ * [HorizontalPager] offset strictly in `graphicsLayer` (120Hz zero recomposition).
  */
 @Composable
 private fun AggregateTracklessTabs(
     tabs: List<AggregateTab>,
     pagerState: androidx.compose.foundation.pager.PagerState,
+    reduceMotion: Boolean,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -665,17 +692,23 @@ private fun AggregateTracklessTabs(
 
         Box(
             modifier = Modifier
-                .offset {
-                    val pagePosition = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
-                        .coerceIn(0f, maxPage)
-                    IntOffset(x = (pagePosition * slotWidthPx).roundToInt(), y = 0)
-                }
                 .width(slotWidth)
                 .fillMaxHeight()
+                .graphicsLayer {
+                    val pagePosition = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                        .coerceIn(0f, maxPage)
+                    translationX = pagePosition * slotWidthPx
+                    if (!reduceMotion) {
+                        val frac = pagePosition - floor(pagePosition)
+                        val travel = sin(frac * PI).toFloat()
+                        scaleX = 1f + 0.16f * travel
+                        scaleY = 1f - 0.08f * travel
+                    }
+                }
                 .padding(horizontal = 10.dp, vertical = 5.dp)
                 .clip(CircleShape)
                 .background(
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.86f),
                     shape = CircleShape,
                 ),
         )
@@ -688,9 +721,9 @@ private fun AggregateTracklessTabs(
                 val selected by remember(pagerState, index) {
                     derivedStateOf { pagerState.currentPage == index }
                 }
-                val textColor by androidx.compose.animation.animateColorAsState(
+                val textColor by animateColorAsState(
                     targetValue = if (selected) {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.onSecondaryContainer
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
@@ -716,9 +749,19 @@ private fun AggregateTracklessTabs(
                         text = stringResource(tab.labelRes),
                         style = MaterialTheme.typography.titleSmall,
                         fontSize = 15.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         color = textColor,
                         maxLines = 1,
+                        modifier = Modifier.graphicsLayer {
+                            if (!reduceMotion) {
+                                val pagePos = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                                    .coerceIn(0f, maxPage)
+                                val proximity = (1f - abs(pagePos - index)).coerceIn(0f, 1f)
+                                val s = lerp(0.96f, 1.04f, proximity)
+                                scaleX = s
+                                scaleY = s
+                            }
+                        },
                     )
                 }
             }

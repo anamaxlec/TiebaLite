@@ -1,13 +1,21 @@
 package com.huanchengfly.tieba.post.core.designsystem.component
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -155,7 +164,8 @@ fun M3EContextualCapsuleBar(
 /**
  * Live status pulse chip placed at the start of [M3EContextualCapsuleBar].
  *
- * Displays a slim [progress]-driven micro track (2.5dp) above compact tabular readout text,
+ * Displays a slim [progress]-driven micro track (2.5dp) above compact tabular readout text with
+ * a vertical odometer digit roll animation driven by [rollIndex] (or the leading numeric token),
  * and triggers [onClick] on tap or on an upward swipe gesture (open command sheet / jump).
  */
 @Composable
@@ -166,6 +176,7 @@ fun M3ECapsuleStatusChip(
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
     active: Boolean = false,
+    rollIndex: Int? = null,
 ) = M3ECapsuleStatusChip(
     text = text,
     progress = { progress },
@@ -173,7 +184,24 @@ fun M3ECapsuleStatusChip(
     modifier = modifier,
     leadingIcon = leadingIcon,
     active = active,
+    rollIndex = rollIndex,
 )
+
+private fun extractLeadingNumber(text: String): Int? {
+    var value = 0
+    var found = false
+    for (ch in text) {
+        if (ch in '0'..'9') {
+            value = value * 10 + (ch - '0')
+            found = true
+        } else if (found) {
+            break
+        }
+    }
+    return if (found) value else null
+}
+
+private data class CapsuleRollState(val text: String, val index: Int?)
 
 @Composable
 fun M3ECapsuleStatusChip(
@@ -183,6 +211,7 @@ fun M3ECapsuleStatusChip(
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
     active: Boolean = false,
+    rollIndex: Int? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -222,6 +251,9 @@ fun M3ECapsuleStatusChip(
     } else {
         MaterialTheme.colorScheme.m3eElevatedContainer.copy(alpha = 0.7f)
     }
+
+    val effectiveRollIndex = rollIndex ?: remember(text) { extractLeadingNumber(text) }
+    val rollState = remember(text, effectiveRollIndex) { CapsuleRollState(text, effectiveRollIndex) }
 
     Row(
         modifier = modifier
@@ -270,7 +302,7 @@ fun M3ECapsuleStatusChip(
             val fillColor = MaterialTheme.colorScheme.primary
             Box(
                 modifier = Modifier
-                    .width(34.dp)
+                    .width(36.dp)
                     .height(2.5.dp)
                     .drawBehind {
                         val r = size.height * 0.5f
@@ -295,12 +327,36 @@ fun M3ECapsuleStatusChip(
                     )
                 }
                 AnimatedContent(
-                    targetState = text,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    targetState = rollState,
+                    contentKey = { it.text },
+                    transitionSpec = {
+                        if (reduceMotion) {
+                            fadeIn(tween(110)) togetherWith fadeOut(tween(90))
+                        } else {
+                            val targetIdx = targetState.index
+                            val initialIdx = initialState.index
+                            val dir = if (targetIdx != null && initialIdx != null && targetIdx < initialIdx) -1 else 1
+                            (slideInVertically(
+                                animationSpec = spring(
+                                    dampingRatio = 0.80f,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                                initialOffsetY = { (it * 0.85f * dir).toInt() },
+                            ) + fadeIn(tween(130))) togetherWith (slideOutVertically(
+                                animationSpec = spring(
+                                    dampingRatio = 0.86f,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                                targetOffsetY = { (-it * 0.85f * dir).toInt() },
+                            ) + fadeOut(tween(100))) using SizeTransform(clip = true) { _, _ ->
+                                spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
+                            }
+                        }
+                    },
                     label = "M3ECapsuleStatusText",
                 ) { target ->
                     Text(
-                        text = target,
+                        text = target.text,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFeatureSettings = "tnum",
                         ),
@@ -317,6 +373,10 @@ fun M3ECapsuleStatusChip(
 
 /**
  * Micro icon / compact pill action button for inside [M3EContextualCapsuleBar].
+ *
+ * Supports animated pill label expansion ([label] + [animateLabel]), expressive container/content
+ * color overrides when [selected], and an optional [iconRotationDegrees] driven in `graphicsLayer`
+ * (e.g. 180° spring flip for sort direction toggles).
  */
 @Composable
 fun M3ECapsuleAction(
@@ -328,6 +388,10 @@ fun M3ECapsuleAction(
     enabled: Boolean = true,
     label: String? = null,
     tintOverride: Color? = null,
+    selectedContainerColor: Color? = null,
+    selectedContentColor: Color? = null,
+    iconRotationDegrees: Float = 0f,
+    animateIconSwap: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -335,23 +399,39 @@ fun M3ECapsuleAction(
     val reduceMotion = rememberM3EReduceMotion()
     val actionCorner by animateDpAsState(
         targetValue = if (isPressed) 14.dp else 19.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        animationSpec = if (reduceMotion) {
+            tween(100)
+        } else {
+            spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium,
+            )
+        },
         label = "M3ECapsuleActionCorner",
     )
     val actionScale by animateFloatAsState(
-        targetValue = if (isPressed && !reduceMotion) 0.92f else 1f,
+        targetValue = if (isPressed && !reduceMotion) 0.91f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow,
         ),
         label = "M3ECapsuleActionScale",
     )
+    val animatedIconRotation by animateFloatAsState(
+        targetValue = iconRotationDegrees,
+        animationSpec = if (reduceMotion) {
+            tween(120)
+        } else {
+            spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            )
+        },
+        label = "M3ECapsuleActionRotation",
+    )
     val bgColor by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
+            selectedContainerColor ?: MaterialTheme.colorScheme.secondaryContainer
         } else {
             Color.Transparent
         },
@@ -360,13 +440,33 @@ fun M3ECapsuleAction(
     )
     val fgColor by animateColorAsState(
         targetValue = tintOverride ?: if (selected) {
-            MaterialTheme.colorScheme.onSecondaryContainer
+            selectedContentColor ?: MaterialTheme.colorScheme.onSecondaryContainer
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "M3ECapsuleActionFg",
     )
+    val actionShape: Shape = remember {
+        object : Shape {
+            override fun createOutline(
+                size: androidx.compose.ui.geometry.Size,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                density: androidx.compose.ui.unit.Density,
+            ): androidx.compose.ui.graphics.Outline {
+                val r = with(density) { actionCorner.toPx() }.coerceAtMost(size.minDimension * 0.5f)
+                return androidx.compose.ui.graphics.Outline.Rounded(
+                    androidx.compose.ui.geometry.RoundRect(
+                        left = 0f,
+                        top = 0f,
+                        right = size.width,
+                        bottom = size.height,
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+                    )
+                )
+            }
+        }
+    }
 
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
@@ -376,7 +476,6 @@ fun M3ECapsuleAction(
         tooltip = { PlainTooltip { Text(text = contentDescription) } },
         state = rememberTooltipState(),
     ) {
-        val actionShape = remember(actionCorner) { RoundedCornerShape(actionCorner) }
         Box(
             modifier = modifier
                 .height(38.dp)
@@ -385,9 +484,12 @@ fun M3ECapsuleAction(
                         scaleX = actionScale
                         scaleY = actionScale
                     }
+                    shape = actionShape
+                    clip = true
                 }
-                .clip(actionShape)
-                .background(color = bgColor, shape = actionShape)
+                .drawBehind {
+                    drawRect(color = bgColor)
+                }
                 .clickable(
                     interactionSource = interactionSource,
                     indication = ripple(bounded = true),
@@ -403,21 +505,80 @@ fun M3ECapsuleAction(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.Start,
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = contentDescription,
-                    modifier = Modifier.size(if (label != null) 18.dp else 20.dp),
-                    tint = fgColor,
-                )
-                if (label != null) {
+                if (animateIconSwap) {
+                    AnimatedContent(
+                        targetState = icon,
+                        transitionSpec = {
+                            if (reduceMotion) {
+                                fadeIn(tween(110)) togetherWith fadeOut(tween(90))
+                            } else {
+                                (scaleIn(
+                                    initialScale = 0.65f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessMedium,
+                                    ),
+                                ) + fadeIn(tween(110))) togetherWith fadeOut(tween(90))
+                            }
+                        },
+                        label = "M3ECapsuleActionIconSwap",
+                    ) { targetIcon ->
+                        Icon(
+                            imageVector = targetIcon,
+                            contentDescription = contentDescription,
+                            modifier = Modifier
+                                .size(if (label != null) 18.dp else 20.dp)
+                                .graphicsLayer { rotationZ = animatedIconRotation },
+                            tint = fgColor,
+                        )
+                    }
+                } else {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = contentDescription,
+                        modifier = Modifier
+                            .size(if (label != null) 18.dp else 20.dp)
+                            .graphicsLayer { rotationZ = animatedIconRotation },
+                        tint = fgColor,
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = label != null,
+                    enter = if (reduceMotion) {
+                        fadeIn(tween(110))
+                    } else {
+                        expandHorizontally(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                            expandFrom = Alignment.Start,
+                        ) + fadeIn(tween(120))
+                    },
+                    exit = if (reduceMotion) {
+                        fadeOut(tween(90))
+                    } else {
+                        shrinkHorizontally(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                            shrinkTowards = Alignment.Start,
+                        ) + fadeOut(tween(90))
+                    },
+                ) {
+                    val lastLabel = remember { androidx.compose.runtime.mutableStateOf(label.orEmpty()) }
+                    if (label != null) lastLabel.value = label
                     Text(
-                        text = label,
+                        text = label ?: lastLabel.value,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = fgColor,
                         maxLines = 1,
+                        modifier = Modifier.padding(start = 4.dp),
                     )
                 }
             }

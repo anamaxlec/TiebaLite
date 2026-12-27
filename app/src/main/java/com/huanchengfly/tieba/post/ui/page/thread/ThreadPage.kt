@@ -3,6 +3,17 @@ package com.huanchengfly.tieba.post.ui.page.thread
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -614,6 +625,18 @@ fun ThreadPage(
             }
 
 
+            val showReplyFab = !LocalHabitSettings.current.hideReply
+            val canScrollBack by remember { derivedStateOf { lazyListState.canScrollBackward } }
+            val reduceMotion = rememberM3EReduceMotion()
+            var sortFlipDegrees by remember { mutableIntStateOf(if (isDescending) 180 else 0) }
+            LaunchedEffect(isDescending) {
+                val desiredParity = if (isDescending) 1 else 0
+                val currentParity = ((sortFlipDegrees / 180) % 2 + 2) % 2
+                if (currentParity != desiredParity) {
+                    sortFlipDegrees += 180
+                }
+            }
+
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.BottomCenter,
@@ -628,7 +651,7 @@ fun ThreadPage(
                             )
                         },
                     capsuleModifier = Modifier,
-                    floatingActionButton = if (!LocalHabitSettings.current.hideReply) {
+                    floatingActionButton = if (showReplyFab) {
                         {
                             M3EFloatingToolbarPrimaryFab(
                                 icon = Icons.Rounded.Edit,
@@ -640,29 +663,136 @@ fun ThreadPage(
                         null
                     },
                 ) {
+                    // Left: live floor/page odometer progress chip
                     M3ECapsuleStatusChip(
                         text = "${currentFloor}L · $currentPage/$totalPages",
                         progress = { readingProgress },
+                        rollIndex = currentFloor,
                         onClick = { showBottomSheet = true },
                     )
-                    Spacer(modifier = Modifier.weight(1f))
-                    M3ECapsuleAction(
-                        icon = if (state.seeLz) Icons.Rounded.Face6 else Icons.Rounded.FaceRetouchingOff,
-                        contentDescription = stringResource(R.string.title_see_lz),
-                        selected = state.seeLz,
-                        label = if (state.seeLz) stringResource(R.string.title_see_lz) else null,
-                        onClick = viewModel::onSeeLzChanged,
+
+                    // Subtle tonal hairline divider balancing left status chip and right action group
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .width(1.dp)
+                            .height(18.dp)
+                            .background(
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                CircleShape,
+                            ),
                     )
-                    M3EShapeBurst(
-                        burstKey = collectBurstKey,
-                        color = MaterialTheme.colorScheme.primary,
+
+                    // Center-right: evenly distributed thumb-friendly high-frequency actions
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
+                        // 1. 只看楼主 — expands smoothly into a highlighted primaryContainer capsule when active
                         M3ECapsuleAction(
-                            icon = if (state.thread?.collected == true) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                            contentDescription = stringResource(if (state.thread?.collected == true) R.string.title_collected else R.string.title_uncollected),
-                            selected = state.thread?.collected == true,
-                            onClick = onToggleCollect,
+                            icon = if (state.seeLz) Icons.Rounded.Face6 else Icons.Rounded.FaceRetouchingOff,
+                            contentDescription = stringResource(R.string.title_see_lz),
+                            selected = state.seeLz,
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            label = if (state.seeLz) {
+                                if (showReplyFab) "楼主" else stringResource(R.string.title_see_lz)
+                            } else {
+                                null
+                            },
+                            animateIconSwap = true,
+                            onClick = viewModel::onSeeLzChanged,
                         )
+
+                        // 2. 正序 / 倒序 — one-tap toggle right on the bar with 180° spring flip rotation
+                        M3ECapsuleAction(
+                            icon = Icons.Rounded.SwapVert,
+                            contentDescription = stringResource(if (isDescending) R.string.title_desc else R.string.title_asc),
+                            selected = isDescending,
+                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            selectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            label = if (!showReplyFab) {
+                                stringResource(if (isDescending) R.string.title_desc else R.string.title_asc)
+                            } else {
+                                null
+                            },
+                            iconRotationDegrees = sortFlipDegrees.toFloat(),
+                            onClick = {
+                                val nextSort = if (isDescending) ThreadSortType.DEFAULT else ThreadSortType.BY_DESC
+                                viewModel.onSortChanged(nextSort)
+                            },
+                        )
+
+                        // 3. 收藏 — organic M3E petal burst + elastic icon swap
+                        M3EShapeBurst(
+                            burstKey = collectBurstKey,
+                            color = MaterialTheme.colorScheme.primary,
+                            canvasSize = 48.dp,
+                        ) {
+                            M3ECapsuleAction(
+                                icon = if (state.thread?.collected == true) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                contentDescription = stringResource(
+                                    if (state.thread?.collected == true) R.string.title_collected else R.string.title_uncollected
+                                ),
+                                selected = state.thread?.collected == true,
+                                selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                selectedContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                animateIconSwap = true,
+                                onClick = onToggleCollect,
+                            )
+                        }
+
+                        // 4. 一键回顶 — springs in only after scrolling down, collapses cleanly at top
+                        AnimatedVisibility(
+                            visible = canScrollBack,
+                            enter = if (reduceMotion) {
+                                fadeIn(tween(120))
+                            } else {
+                                expandHorizontally(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
+                                    expandFrom = Alignment.End,
+                                ) + slideInHorizontally(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
+                                    initialOffsetX = { it / 2 },
+                                ) + fadeIn(tween(120))
+                            },
+                            exit = if (reduceMotion) {
+                                fadeOut(tween(90))
+                            } else {
+                                shrinkHorizontally(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMedium,
+                                    ),
+                                    shrinkTowards = Alignment.End,
+                                ) + slideOutHorizontally(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMedium,
+                                    ),
+                                    targetOffsetX = { it / 2 },
+                                ) + fadeOut(tween(90))
+                            },
+                        ) {
+                            M3ECapsuleAction(
+                                icon = Icons.Rounded.VerticalAlignTop,
+                                contentDescription = stringResource(R.string.btn_back_to_top),
+                                onClick = {
+                                    coroutineScope.launch {
+                                        if (reduceMotion) lazyListState.scrollToItem(0)
+                                        else lazyListState.animateScrollToItem(0)
+                                    }
+                                    topAppBarScrollBehavior.state.contentOffset = 0f
+                                },
+                            )
+                        }
                     }
                 }
             }

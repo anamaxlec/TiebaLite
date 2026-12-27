@@ -81,6 +81,8 @@ import com.huanchengfly.tieba.post.core.ui.component.ActionItem
 import com.huanchengfly.tieba.post.core.ui.component.FavoriteButton
 import com.huanchengfly.tieba.post.core.ui.component.PlainTooltipBox
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
+import com.huanchengfly.tieba.post.core.ui.context.LocalUISettings
+import com.huanchengfly.tieba.post.ui.page.thread.PostIndentWidth
 import com.huanchengfly.tieba.post.core.ui.layout.AdaptiveThreadContainer
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.core.ui.modifier.withNonNull
@@ -572,11 +574,15 @@ private fun SubPostItem(
                         }
                     }
 
+                    val indentContent = !LocalUISettings.current.fullWidthContent
                     Column(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 46.dp),
+                            .then(
+                                if (indentContent) Modifier.padding(start = PostIndentWidth)
+                                else Modifier
+                            ),
                     ) {
                         CompositionLocalProvider(
                             com.huanchengfly.tieba.post.ui.common.LocalThreadReadingLineHeight provides 22.sp,

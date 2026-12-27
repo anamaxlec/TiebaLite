@@ -47,6 +47,7 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
+import com.huanchengfly.tieba.post.core.designsystem.util.isDarkScheme
 import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.core.ui.modifier.withNonNull
@@ -357,10 +358,15 @@ private fun SubPostContent(
 ) {
     if (post.subPosts.isNullOrEmpty() || clickListeners.onOpenSubPosts == null) return
 
+    val subPostContainerColor = if (MaterialTheme.colorScheme.isDarkScheme) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = subPostContainerColor,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {

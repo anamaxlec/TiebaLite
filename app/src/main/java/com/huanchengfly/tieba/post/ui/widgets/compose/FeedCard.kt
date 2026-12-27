@@ -264,35 +264,40 @@ fun buildThreadContent(
 fun FeedCardPlaceholder() {
     val indentContent = !com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.fullWidthContent
     val contentIndent = if (indentContent) {
-        com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.contentStartIndent(false, avatarWidth = 32.dp, avatarGap = 10.dp)
+        com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.contentStartIndent(false, avatarWidth = Sizes.Small, avatarGap = 10.dp)
     } else 0.dp
 
     Card(
         header = { UserHeaderPlaceholder(avatarSize = Sizes.Small) },
         content = {
-            Text(
-                text = "TitlePlaceholder",
-                style = MaterialTheme.typography.titleMedium,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.placeholder(highlight = PlaceholderHighlight.fade())
-            )
+            Column(
+                modifier = Modifier.padding(start = contentIndent),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = "TitlePlaceholder",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.placeholder(highlight = PlaceholderHighlight.fade())
+                )
 
-            Text(
-                text = "Text",
-                style = MaterialTheme.typography.bodyLarge,
-                fontSize = 15.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .placeholder(highlight = PlaceholderHighlight.fade())
-            )
+                Text(
+                    text = "Text",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .placeholder(highlight = PlaceholderHighlight.fade())
+                )
+            }
         },
         action = {
-            Row(modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.padding(start = contentIndent).fillMaxWidth()) {
                 repeat(3) {
                     ActionBtnPlaceholder(
                         modifier = Modifier.weight(1f)

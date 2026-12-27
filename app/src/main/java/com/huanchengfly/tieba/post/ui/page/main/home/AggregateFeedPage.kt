@@ -77,15 +77,8 @@ fun AggregateFeedPage(
     val plan = uiState.sourcePlan
     val outerH = m3eFeedOuterHorizontalPadding
     val cardGap = m3eFeedCardVerticalGap
-    val topInset = with(androidx.compose.ui.platform.LocalDensity.current) {
-        WindowInsets.statusBars.getTop(this).toDp()
-    }
-    val gridContentPadding = PaddingValues(
-        start = contentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
-        end = contentPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
-        top = contentPadding.calculateTopPadding() + topInset,
-        bottom = contentPadding.calculateBottomPadding(),
-    )
+    // HomePage already positions the pager sheet below statusBars; match ConcernPage/HotPage top padding.
+    val gridContentPadding = contentPadding
 
     if (plan is AggregateFeedMerger.SourcePlan.GuestEmpty) {
         AggregateGuestEmptyGuide(
