@@ -404,13 +404,14 @@ fun M3EFloatingNavDock(
                     val isFabPressed by fabInteractionSource.collectIsPressedAsState()
                     val reduceMotion = rememberM3EReduceMotion()
 
+                    val fabSize = if (showLabels) dockHeight else M3EMetrics.FloatingDockCompactFabSize
                     val isCircleFab = fabShape == CircleShape
                     val restingCorner by animateDpAsState(
-                        targetValue = if (isCircleFab) dockHeight / 2f else 16.dp,
+                        targetValue = if (isCircleFab) fabSize / 2f else 16.dp,
                         label = "M3EFabRestingCorner",
                     )
                     val pressedCorner by animateDpAsState(
-                        targetValue = if (isCircleFab) 17.dp else 22.dp,
+                        targetValue = if (isCircleFab) fabSize * (17f / 56f) else 22.dp,
                         animationSpec = if (reduceMotion) {
                             tween(durationMillis = 120)
                         } else {
@@ -440,7 +441,7 @@ fun M3EFloatingNavDock(
 
                     Box(
                         modifier = Modifier
-                            .size(dockHeight)
+                            .size(fabSize)
                             .graphicsLayer {
                                 if (!reduceMotion) {
                                     scaleX = fabScale

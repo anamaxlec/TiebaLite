@@ -643,14 +643,16 @@ fun ThreadPage(
                             )
                         },
                     capsuleModifier = Modifier,
-                    floatingActionButton = {
-                        if (!LocalHabitSettings.current.hideReply) {
+                    floatingActionButton = if (!LocalHabitSettings.current.hideReply) {
+                        {
                             M3EFloatingToolbarPrimaryFab(
                                 icon = Icons.Rounded.Edit,
                                 contentDescription = stringResource(R.string.tip_reply_thread),
                                 onClick = { viewModel.onReplyThread() },
                             )
                         }
+                    } else {
+                        null
                     },
                 ) {
                     M3ECapsuleStatusChip(

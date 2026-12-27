@@ -33,6 +33,7 @@ object M3EMetrics {
 
     /** Default icon-only floating dock height: sleek 56dp capsule with a 48dp concentric inner pill. */
     val FloatingDockCompactHeight: Dp = 56.dp
+    val FloatingDockCompactFabSize: Dp = 52.dp
     val FloatingDockIndicatorHeight: Dp = 48.dp
     val FloatingFabSize: Dp = 56.dp
     val FloatingDockToFabGap: Dp = 10.dp
