@@ -158,43 +158,45 @@ private fun HotTopicList(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val coroutineScope = rememberCoroutineScope()
 
-    StateScreen(
-        isEmpty = uiState.topicList.isEmpty(),
-        isLoading = uiState.isRefreshing && uiState.topicList.isEmpty(),
-        error = uiState.error,
-        onReload = onRefresh
-    ) {
-        val lazyListState = rememberLazyListState()
-        val scrollOrientationConnection = rememberScrollOrientationConnection()
+    val lazyListState = rememberLazyListState()
+    val scrollOrientationConnection = rememberScrollOrientationConnection()
 
-        BlurScaffold(
-            backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
-            topHazeBlock = {
-                blurEnabled = scrollBehavior.isOverlapping
-            },
-            topBar = {
-                M3ETopAppBar(
-                    title = stringResource(id = R.string.title_hot_message_list),
-                    onBack = navigateUp,
-                    scrollBehavior = scrollBehavior,
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.m3ePageCanvas,
-                        scrolledContainerColor = MaterialTheme.colorScheme.m3ePageCanvas,
-                    ),
-                )
-            },
-            floatingActionButton = {
-                val fabVisible by remember {
-                    computedStateOf { lazyListState.canScrollBackward && scrollOrientationConnection.isScrollingForward }
+    BlurScaffold(
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
+        topHazeBlock = {
+            blurEnabled = scrollBehavior.isOverlapping
+        },
+        topBar = {
+            M3ETopAppBar(
+                title = stringResource(id = R.string.title_hot_message_list),
+                onBack = navigateUp,
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.m3ePageCanvas,
+                    scrolledContainerColor = MaterialTheme.colorScheme.m3ePageCanvas,
+                ),
+            )
+        },
+        floatingActionButton = {
+            val fabVisible by remember {
+                computedStateOf { lazyListState.canScrollBackward && scrollOrientationConnection.isScrollingForward }
+            }
+            DefaultBackToTopFAB(visible = fabVisible) {
+                coroutineScope.launch {
+                    lazyListState.m3eSmoothScrollToTop()
+                    scrollBehavior.state.contentOffset = 0f
                 }
-                DefaultBackToTopFAB(visible = fabVisible) {
-                    coroutineScope.launch {
-                        lazyListState.m3eSmoothScrollToTop()
-                        scrollBehavior.state.contentOffset = 0f
-                    }
-                }
-            },
-        ) { contentPaddings ->
+            }
+        },
+    ) { contentPaddings ->
+        StateScreen(
+            modifier = Modifier.fillMaxSize(),
+            isEmpty = uiState.topicList.isEmpty(),
+            isLoading = uiState.isRefreshing && uiState.topicList.isEmpty(),
+            error = uiState.error,
+            onReload = onRefresh,
+            screenPadding = contentPaddings,
+        ) {
             Container {
                 PullToRefreshBox(
                     modifier = Modifier.fillMaxSize(),

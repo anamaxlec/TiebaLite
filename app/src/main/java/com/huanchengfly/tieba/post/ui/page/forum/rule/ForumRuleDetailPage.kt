@@ -3,6 +3,7 @@ package com.huanchengfly.tieba.post.ui.page.forum.rule
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,21 +37,23 @@ fun ForumRuleDetailPage(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    StateScreen(
-        isLoading = uiState.isLoading,
-        error = uiState.error,
-        onReload = viewModel::reload,
-    ) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.m3ePageCanvas,
-            topBar = {
-                com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar(
-                    title = stringResource(id = R.string.title_forum_rule),
-                    onBack = onBack,
-                )
-            }
-        ) { contentPadding ->
-            val forumRule = uiState.data ?: return@Scaffold
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.m3ePageCanvas,
+        topBar = {
+            com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar(
+                title = stringResource(id = R.string.title_forum_rule),
+                onBack = onBack,
+            )
+        }
+    ) { contentPadding ->
+        StateScreen(
+            modifier = Modifier.fillMaxSize(),
+            isLoading = uiState.isLoading,
+            error = uiState.error,
+            onReload = viewModel::reload,
+            screenPadding = contentPadding,
+        ) {
+            val forumRule = uiState.data ?: return@StateScreen
 
             val ruleTitleStyle = MaterialTheme.typography.titleMedium
             val ruleContentStyle = MaterialTheme.typography.bodyLarge

@@ -3,6 +3,9 @@ package com.huanchengfly.tieba.post.ui.page.main.home
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.huanchengfly.tieba.post.core.common.Dispatcher
+import com.huanchengfly.tieba.post.core.common.TbDispatchers.Default
+import com.huanchengfly.tieba.post.core.common.TbDispatchers.IO
 import com.huanchengfly.tieba.post.core.data.model.settings.ForumSortType
 import com.huanchengfly.tieba.post.core.data.model.settings.Settings
 import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
@@ -21,15 +24,13 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -177,10 +178,9 @@ class AggregateFeedViewModel @Inject constructor(
     homeRepo: HomeRepository,
     historyRepo: HistoryRepository,
     settingsRepo: SettingsRepository,
+    @Dispatcher(IO) private val ioDispatcher: CoroutineDispatcher,
+    @Dispatcher(Default) private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
-
-    internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
-    internal var defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 
     private val _uiState = MutableStateFlow(AggregateFeedUiState())
     val uiState: StateFlow<AggregateFeedUiState> = _uiState
@@ -189,76 +189,76 @@ class AggregateFeedViewModel @Inject constructor(
     private var refreshJob: Job? = null
     private var loadMoreJob: Job? = null
     private var refreshGeneration: Long = 0L
+    private var lastAutoRefreshedPlanKey: String? = null
 
-    private val loggedInFlow: StateFlow<Boolean> = settingsRepo.accountUid
-        .map { it > 0L }
-        .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    private val pinnedFlow: StateFlow<List<AggregateFeedMerger.SourceForum>> = homeRepo.observePinnedForumsList()
-        .map { list ->
-            list.map {
-                AggregateFeedMerger.SourceForum(it.id, it.name, it.avatar, AggregateFeedMerger.parseLevel(it.level))
+    /**
+     * Cold source-plan pipeline with eager default values via `onStart`.
+     * A single cold `combine` avoids multi-coroutine rendezvous races caused by intermediate
+     * `SharingStarted.Eagerly` StateFlows publishing initial values on separate coroutines.
+     */
+    private val planFlow: Flow<AggregateFeedMerger.SourcePlan> = run {
+        val loggedIn = settingsRepo.accountUid
+            .map { it > 0L }
+            .distinctUntilChanged()
+        val pinned = homeRepo.observePinnedForumsList()
+            .map { list ->
+                list.map {
+                    AggregateFeedMerger.SourceForum(it.id, it.name, it.avatar, AggregateFeedMerger.parseLevel(it.level))
+                }
             }
-        }
-        .catch { emit(emptyList()) }
-        .onStart { emit(emptyList()) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    private val likedFlow: StateFlow<List<AggregateFeedMerger.SourceForum>> = homeRepo.getLikedForums()
-        .map { list ->
-            list.map {
-                AggregateFeedMerger.SourceForum(it.id, it.name, it.avatar, AggregateFeedMerger.parseLevel(it.level))
+            .catch { emit(emptyList()) }
+            .onStart { emit(emptyList()) }
+        val liked = homeRepo.getLikedForums()
+            .map { list ->
+                list.map {
+                    AggregateFeedMerger.SourceForum(it.id, it.name, it.avatar, AggregateFeedMerger.parseLevel(it.level))
+                }
             }
-        }
-        .catch { emit(emptyList()) }
-        .onStart { emit(emptyList()) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+            .catch { emit(emptyList()) }
+            .onStart { emit(emptyList()) }
+        val recent = historyRepo.getForumHistoryTop10()
+            .map { list -> list.map { AggregateFeedMerger.SourceForum(it.id, it.name, it.avatar, 0) } }
+            .catch { emit(emptyList()) }
+            .onStart { emit(emptyList()) }
 
-    private val recentFlow: StateFlow<List<AggregateFeedMerger.SourceForum>> = historyRepo.getForumHistoryTop10()
-        .map { list -> list.map { AggregateFeedMerger.SourceForum(it.id, it.name, it.avatar, 0) } }
-        .catch { emit(emptyList()) }
-        .onStart { emit(emptyList()) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        combine(loggedIn, pinned, liked, recent) { isLoggedIn, p, l, r ->
+            AggregateFeedMerger.selectSourcePlan(
+                isLoggedIn = isLoggedIn,
+                pinned = p,
+                liked = l,
+                recent = r,
+            )
+        }.distinctUntilChanged { old, new -> old.sourceKey() == new.sourceKey() }
+    }
 
     init {
-        // Start immediately (Eagerly stateIn above) so programmatic/user refresh is never delayed by UI subscription.
-        combine(loggedInFlow, pinnedFlow, likedFlow, recentFlow) { loggedIn, pinned, liked, recent ->
-            AggregateFeedMerger.selectSourcePlan(
-                isLoggedIn = loggedIn,
-                pinned = pinned,
-                liked = liked,
-                recent = recent,
-            )
-        }
-            .distinctUntilChanged { old, new -> old.sourceKey() == new.sourceKey() }
-            .also { flow: Flow<AggregateFeedMerger.SourcePlan> ->
-                viewModelScope.launch {
-                    flow.collect { plan ->
-                        val previousKey = _uiState.value.sourcePlan.sourceKey()
-                        val changed = previousKey != plan.sourceKey()
-                        _uiState.update { it.copy(sourcePlan = plan) }
-                        when {
-                            plan.forums.isEmpty() -> {
-                                refreshJob?.cancel()
-                                cursors = emptyMap()
-                                _uiState.update {
-                                    it.copy(
-                                        data = emptyList(),
-                                        isRefreshing = false,
-                                        hasMore = false,
-                                        error = null,
-                                    )
-                                }
-                            }
-
-                            changed || _uiState.value.data.isEmpty() -> {
-                                refresh(forceReload = true, silent = previousKey.isNotEmpty() && previousKey != AggregateFeedMerger.SourcePlan.GuestEmpty.sourceKey())
-                            }
-                        }
+        viewModelScope.launch {
+            planFlow.collect { plan ->
+                _uiState.update { it.copy(sourcePlan = plan) }
+                if (plan.forums.isEmpty()) {
+                    lastAutoRefreshedPlanKey = null
+                    // Only cancel auto-refresh jobs when plan becomes empty.
+                    refreshJob?.cancel()
+                    cursors = emptyMap()
+                    _uiState.update {
+                        it.copy(
+                            data = emptyList(),
+                            isRefreshing = false,
+                            hasMore = false,
+                            error = null,
+                        )
+                    }
+                } else {
+                    val key = plan.sourceKey()
+                    val alreadyLoadingSamePlan = refreshJob?.isActive == true && _uiState.value.isRefreshing
+                    if (key != lastAutoRefreshedPlanKey && !alreadyLoadingSamePlan) {
+                        lastAutoRefreshedPlanKey = key
+                        val silent = _uiState.value.data.isNotEmpty()
+                        refresh(forceReload = true, silent = silent)
                     }
                 }
             }
+        }
     }
 
     /**
@@ -266,22 +266,25 @@ class AggregateFeedViewModel @Inject constructor(
      * Never skips because `isRefreshing == true`: cancels the old job and starts a new page-1 fetch.
      */
     fun refresh(forceReload: Boolean = true, silent: Boolean = false) {
-        val plan = _uiState.value.sourcePlan
-        if (plan.forums.isEmpty()) {
-            refreshJob?.cancel()
-            cursors = emptyMap()
-            _uiState.update {
-                it.copy(data = emptyList(), isRefreshing = false, hasMore = false, error = null)
-            }
-            return
-        }
-
         refreshJob?.cancel()
         loadMoreJob?.cancel()
         val gen = ++refreshGeneration
-        val planKey = plan.sourceKey()
 
         val job = viewModelScope.launch {
+            // If the plan collector has not published a non-empty plan yet, await the first
+            // deterministic emission from planFlow instead of dropping the refresh request.
+            val plan = _uiState.value.sourcePlan.takeIf { it.forums.isNotEmpty() } ?: planFlow.first()
+            if (refreshGeneration != gen) return@launch
+            lastAutoRefreshedPlanKey = plan.sourceKey()
+            if (plan.forums.isEmpty()) {
+                cursors = emptyMap()
+                _uiState.update {
+                    it.copy(data = emptyList(), isRefreshing = false, hasMore = false, error = null)
+                }
+                return@launch
+            }
+
+            val planKey = plan.sourceKey()
             try {
                 if (!silent) {
                     _uiState.update { it.copy(isRefreshing = true, error = null) }

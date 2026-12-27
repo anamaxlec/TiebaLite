@@ -65,21 +65,23 @@ fun ForumDetailPage(
 ) {
     val uiState by viewModel.state.collectAsStateWithLifecycle()
 
-    StateScreen(
-        error = uiState.error,
-        isLoading = uiState.isLoading,
-        onReload = viewModel::reload,
-    ) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.m3ePageCanvas,
-            topBar = {
-                com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar(
-                    title = stringResource(id = R.string.title_forum_info),
-                    onBack = onBack,
-                )
-            }
-        ) { paddingValues ->
-            val forumDetail = uiState.detail ?: return@Scaffold
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.m3ePageCanvas,
+        topBar = {
+            com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar(
+                title = stringResource(id = R.string.title_forum_info),
+                onBack = onBack,
+            )
+        }
+    ) { paddingValues ->
+        StateScreen(
+            modifier = Modifier.fillMaxSize(),
+            error = uiState.error,
+            isLoading = uiState.isLoading,
+            onReload = viewModel::reload,
+            screenPadding = paddingValues,
+        ) {
+            val forumDetail = uiState.detail ?: return@StateScreen
             Column(
                 modifier = Modifier
                     .fillMaxSize()

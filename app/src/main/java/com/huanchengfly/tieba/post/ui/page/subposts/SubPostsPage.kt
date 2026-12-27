@@ -212,19 +212,44 @@ fun SubPostsPage(
 //        )
 //    }
 
-    StateScreen(
+    val topAppBarScrollBehavior = if (useStickyHeader) {
+        TopAppBarDefaults.pinnedScrollBehavior()
+    } else {
+        TopAppBarDefaults.enterAlwaysScrollBehavior()
+    }
+
+    BlurScaffold(
         modifier = Modifier.background(MaterialTheme.colorScheme.m3ePageCanvas),
-        isEmpty = uiState.subPosts.isEmpty(),
-        isLoading = uiState.isRefreshing,
-        error = uiState.error,
-        onReload = viewModel::onRefresh,
-    ) {
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
+        topHazeBlock = {
+            blurEnabled = !topAppBarScrollBehavior.isFullyCollapsed &&
+                    !animatedContentScope.isPostExitAniRunning &&
+                    (lazyListState.canScrollBackward || topAppBarScrollBehavior.isOverlapping)
+        },
+        topBar = {
+            TitleBar(
+                post = uiState.post,
+                postNum = uiState.page.postCount,
+                onBack = navigator::navigateUp,
+                onOpenThread = {
+                    navigator.navigate(key = Destination.Thread(threadId, forumId, postId = postId))
+                }.takeIf { !isSheet },
+                onScrollToTop = null,
+                scrollBehavior = topAppBarScrollBehavior,
+            )
+        },
+        bottomBar = {},
+        bottomHazeBlock = { blurEnabled = false },
+    ) { padding ->
+        StateScreen(
+            modifier = Modifier.fillMaxSize(),
+            isEmpty = uiState.subPosts.isEmpty(),
+            isLoading = uiState.isRefreshing,
+            error = uiState.error,
+            onReload = viewModel::onRefresh,
+            screenPadding = padding,
+        ) {
         val coroutineScope = rememberCoroutineScope()
-        val topAppBarScrollBehavior = if (useStickyHeader) {
-            TopAppBarDefaults.pinnedScrollBehavior()
-        } else {
-            TopAppBarDefaults.enterAlwaysScrollBehavior()
-        }
         val scrollOrientationConnection = rememberScrollOrientationConnection()
 
         val reduceMotion = rememberM3EReduceMotion()
@@ -273,26 +298,6 @@ fun SubPostsPage(
         // non-nullable, initialize here for convenience
         val onCopyClickedListener: (String) -> Unit = { navigator.navigate(CopyText(it)) }
 
-        BlurScaffold(
-            backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
-            topHazeBlock = {
-                blurEnabled = !topAppBarScrollBehavior.isFullyCollapsed &&
-                        !animatedContentScope.isPostExitAniRunning &&
-                        (lazyListState.canScrollBackward || topAppBarScrollBehavior.isOverlapping)
-            },
-            topBar = {
-                TitleBar(
-                    post = uiState.post,
-                    postNum = uiState.page.postCount,
-                    onBack = navigator::navigateUp,
-                    onOpenThread = onOpenThreadClickedListener.takeIf { !isSheet },
-                    onScrollToTop = null,
-                    scrollBehavior = topAppBarScrollBehavior
-                )
-            },
-            bottomBar = {},
-            bottomHazeBlock = { blurEnabled = false },
-        ) { padding ->
             val contentPadding = padding.fixedTopBarPadding() + PaddingValues(
                 bottom = M3EMetrics.ContextualCapsuleHeight +
                     com.huanchengfly.tieba.post.core.designsystem.component.rememberFloatingDockExtraAboveNavBar() + 40.dp,

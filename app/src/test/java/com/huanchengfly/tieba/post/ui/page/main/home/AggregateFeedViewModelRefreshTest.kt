@@ -16,9 +16,11 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -48,9 +50,14 @@ class AggregateFeedViewModelRefreshTest {
     private lateinit var settingsRepo: SettingsRepository
     private val createdVms = mutableListOf<AggregateFeedViewModel>()
 
+    private lateinit var mainDispatcher: TestDispatcher
+
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        // Use UnconfinedTestDispatcher for Main so viewModelScope coroutines launch eagerly and
+        // deterministically without depending on test body dispatcher, while still controlled by scheduler.
+        mainDispatcher = UnconfinedTestDispatcher()
+        Dispatchers.setMain(mainDispatcher)
         accountUidSetting = FakeSettingsLong(-1L)
         homeRepo = mockk(relaxed = true)
         historyRepo = mockk(relaxed = true)
@@ -79,15 +86,24 @@ class AggregateFeedViewModelRefreshTest {
     )
 
     private fun createVm(forumRepo: ForumRepository): AggregateFeedViewModel {
-        val vm = AggregateFeedViewModel(forumRepo, homeRepo, historyRepo, settingsRepo)
-        vm.ioDispatcher = Dispatchers.Unconfined
-        vm.defaultDispatcher = Dispatchers.Unconfined
+        val dispatcher = StandardTestDispatcher(mainDispatcher.scheduler)
+        // UnconfinedTestDispatcher backed by the same TestCoroutineScheduler ensures child async(ioDispatcher)
+        // and withContext(defaultDispatcher) execute deterministically under advanceUntilIdle without
+        // racing the Android/IO thread pool.
+        val vm = AggregateFeedViewModel(
+            forumRepo = forumRepo,
+            homeRepo = homeRepo,
+            historyRepo = historyRepo,
+            settingsRepo = settingsRepo,
+            ioDispatcher = UnconfinedTestDispatcher(mainDispatcher.scheduler),
+            defaultDispatcher = dispatcher,
+        )
         createdVms.add(vm)
         return vm
     }
 
     @Test
-    fun refreshFetchesFreshNetworkDataTwiceAndReplacesListAndResetsRefreshing() = runTest {
+    fun refreshFetchesFreshNetworkDataTwiceAndReplacesListAndResetsRefreshing() = runTest(mainDispatcher) {
         val forumRepo = mockk<ForumRepository>()
         val callCount = AtomicInteger(0)
         coEvery { forumRepo.loadPage("测试吧A", 1, any(), true) } answers {
@@ -97,27 +113,37 @@ class AggregateFeedViewModelRefreshTest {
         }
 
         val vm = createVm(forumRepo)
-        // Allow init + eager combine to settle initial load
+        // Settle init auto-load deterministically on the test scheduler
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.isRefreshing)
+        assertTrue(vm.uiState.value.data.isNotEmpty())
+
+        // First explicit refresh: resets callCount baseline deterministically via a fresh fetch
+        val callsBeforeFirst = callCount.get()
         vm.refresh(forceReload = true)
+        advanceUntilIdle()
         val afterFirst = vm.uiState.value
         assertFalse(afterFirst.isRefreshing)
         assertTrue(afterFirst.data.isNotEmpty())
-        assertEquals(listOf(1L), afterFirst.data.map { it.id })
+        assertTrue(callCount.get() > callsBeforeFirst)
+        // Exactly one latest fetch replaces the list (id = callCount after first refresh)
         val callsAfterFirst = callCount.get()
+        assertEquals(listOf(callsAfterFirst.toLong()), afterFirst.data.map { it.id })
 
         // Second refresh: MUST hit network again with forceNew=true and replace items
         vm.refresh(forceReload = true)
+        advanceUntilIdle()
         val afterSecond = vm.uiState.value
         assertFalse("isRefreshing must be false after refresh completes", afterSecond.isRefreshing)
         assertTrue(callCount.get() > callsAfterFirst)
-        assertEquals(2L, afterSecond.data.single().id)
+        assertEquals(callCount.get().toLong(), afterSecond.data.single().id)
         assertNull(afterSecond.error)
 
         coVerify(atLeast = 2) { forumRepo.loadPage("测试吧A", 1, any(), true) }
     }
 
     @Test
-    fun refreshResetsIsRefreshingEvenWhenAllSourcesFail() = runTest {
+    fun refreshResetsIsRefreshingEvenWhenAllSourcesFail() = runTest(mainDispatcher) {
         val forumRepo = mockk<ForumRepository>()
         var shouldFail = false
         coEvery { forumRepo.loadPage(any(), any(), any(), any()) } answers {
@@ -126,13 +152,19 @@ class AggregateFeedViewModelRefreshTest {
         }
 
         val vm = createVm(forumRepo)
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.isRefreshing)
+        assertTrue(vm.uiState.value.data.isNotEmpty())
+
         vm.refresh(forceReload = true)
+        advanceUntilIdle()
         assertFalse(vm.uiState.value.isRefreshing)
         assertTrue(vm.uiState.value.data.isNotEmpty())
 
         // Now fail every forum request -> must still finish refreshing and never spin forever
         shouldFail = true
         vm.refresh(forceReload = true)
+        advanceUntilIdle()
         assertFalse("isRefreshing stuck after all sources failed", vm.uiState.value.isRefreshing)
         assertNotNull(vm.uiState.value.error)
         // Existing data must not be wiped by partial/total refresh failure when non-empty
@@ -140,7 +172,7 @@ class AggregateFeedViewModelRefreshTest {
     }
 
     @Test
-    fun rapidRepeatedRefreshesCancelPreviousJobAndNeverDropLatestRequest() = runTest {
+    fun rapidRepeatedRefreshesCancelPreviousJobAndNeverDropLatestRequest() = runTest(mainDispatcher) {
         val forumRepo = mockk<ForumRepository>()
         val invocation = AtomicInteger(0)
         coEvery { forumRepo.loadPage(any(), any(), any(), any()) } answers {
@@ -151,6 +183,7 @@ class AggregateFeedViewModelRefreshTest {
         vm.refresh(forceReload = true)
         vm.refresh(forceReload = true)
         vm.refresh(forceReload = true)
+        advanceUntilIdle()
         assertFalse(vm.uiState.value.isRefreshing)
         assertEquals(1, vm.uiState.value.data.size)
     }

@@ -455,721 +455,723 @@ fun ThreadPage(
     // so Android 14-16 Predictive Back finger-tracking pop remains active on every Thread visit.
     BackHandler(enabled = bottomSheetState.isVisible, onBack = onBackPressedCallback)
 
-    StateScreen(
+    MyScaffold(
         modifier = Modifier.background(MaterialTheme.colorScheme.m3ePageCanvas) then modifier,
-        isEmpty =  isEmpty,
-        isLoading = state.isRefreshing,
-        error = state.error,
-        onReload = onRefreshClicked,
-    ) {
-        MyScaffold(
-            useMD2Layout = MaterialTheme.colorScheme.isTranslucent,
-            topBar = {
-                CenterAlignedTopAppBar(
-                    modifier = Modifier,
-                    title = {
-                        state.forum?.let { forum ->
-                            ForumTitleChip(forum = forum) {
-                                navigator.navigate(Destination.Forum(forumName = forum.second))
-                            }
+        useMD2Layout = MaterialTheme.colorScheme.isTranslucent,
+        topBar = {
+            CenterAlignedTopAppBar(
+                modifier = Modifier,
+                title = {
+                    state.forum?.let { forum ->
+                        ForumTitleChip(forum = forum) {
+                            navigator.navigate(Destination.Forum(forumName = forum.second))
                         }
-                    },
-                    navigationIcon = {
-                        if (LocalBackButtonState.current) {
-                            com.huanchengfly.tieba.post.core.ui.component.M3EBackButton(
-                                onClick = onBackPressedCallback,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
-                    },
-                    actions = {
-                        // Top bar keeps minimal controls; back-to-top lives solely in the bottom capsule dock.
-                        if (!LocalHabitSettings.current.hideLike) {
-                            IconButton(onClick = { viewModel.onThreadLikeClicked() }) {
-                                Icon(
-                                    imageVector = if (state.thread?.like?.liked == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                    contentDescription = stringResource(CoreUiR.string.core_ui_btn_like),
-                                    tint = if (state.thread?.like?.liked == true) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                                )
-                            }
-                        }
-                        IconButton(onClick = { showBottomSheet = true }) {
-                            Icon(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = stringResource(R.string.btn_more),
-                            )
-                        }
-                    },
-                    colors = TiebaLiteTheme.topAppBarColors.copy(
-                        containerColor = MaterialTheme.colorScheme.m3ePageCanvas,
-                        scrolledContainerColor = MaterialTheme.colorScheme.m3ePageCanvas,
-                    ),
-                    scrollBehavior = topAppBarScrollBehavior
-                ) {
-                    if (useStickyHeaderWorkaround && state.thread?.replyNum != null) {
-                        AdaptiveThreadContainer {
-                            StickyHeaderOverlay(state = lazyListState) {
-                                ThreadHeader(
-                                    modifier = Modifier,
-                                    uiState = state,
-                                    viewModel = viewModel,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            bottomBar = {},
-            bottomBarAtop = true,
-            snackbarHostState = snackbarHostState,
-            snackbarHost = {
-                SwipeToDismissSnackbarHost(
-                    hostState = snackbarHostState,
-                    modifier = Modifier.padding(
-                        bottom = com.huanchengfly.tieba.post.core.designsystem.component.rememberFloatingSnackbarBottomOffset(
-                            barHeight = M3EMetrics.ContextualCapsuleHeight,
-                        ),
-                    ),
-                )
-            },
-            backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
-        ) { padding ->
-            // Draw list first so floating toolbar & FAB layer above content
-            val contentPadding = padding.fixedTopBarPadding()
-            var highlightedPostId by remember { mutableStateOf<Long?>(null) }
-            var pendingHighlightPostId by remember { mutableStateOf<Long?>(null) }
-            var resumePromptFloor by remember { mutableStateOf<Int?>(null) }
-            var resumePromptPostId by remember { mutableStateOf<Long?>(null) }
-            val reduceMotion = rememberM3EReduceMotion()
-            val haptic = LocalHapticFeedback.current
-
-            // Absorb readingProgressHistory into the left capsule chip (no black Snackbar toast).
-            LaunchedEffect(viewModel.readingProgressHistory) {
-                viewModel.readingProgressHistory?.takeIf { it.floor > 0 }?.let { history ->
-                    resumePromptFloor = history.floor
-                    resumePromptPostId = history.pid
-                    viewModel.readingProgressHistory = null
-                }
-            }
-
-            // Smoothly fade away the tonal highlight after 600ms.
-            LaunchedEffect(highlightedPostId) {
-                if (highlightedPostId != null) {
-                    kotlinx.coroutines.delay(600L)
-                    highlightedPostId = null
-                }
-            }
-
-            // After cross-page load brings target post into view, smoothly scroll & highlight it.
-            LaunchedEffect(state.data, pendingHighlightPostId) {
-                val targetId = pendingHighlightPostId ?: return@LaunchedEffect
-                val index = withContext(Dispatchers.Default) { state.data.fastIndexOf { it.id == targetId } }
-                if (index != -1) {
-                    val headerOffset = if (state.pageData.hasPrevious) 3 else 2
-                    if (reduceMotion) lazyListState.scrollToItem(index + headerOffset)
-                    else lazyListState.animateScrollToItem(index + headerOffset)
-                    highlightedPostId = targetId
-                    pendingHighlightPostId = null
-                }
-            }
-
-            val pullRefreshState = rememberPullToRefreshState()
-            PullToRefreshBox(
-                isRefreshing = state.isRefreshing || (state.pageData.hasPrevious && state.isLoadingMore),
-                onRefresh = {
-                    if (state.pageData.hasPrevious) {
-                        val firstPostOffset = lazyListState.layoutInfo.visibleItemsInfo
-                            .firstOrNull { it.contentType === Type.Post }?.offset ?: 0
-                        viewModel.requestLoadPrevious(offset = firstPostOffset)
-                    } else {
-                        viewModel.requestLoad(0, postId)
                     }
                 },
-                state = pullRefreshState,
-                contentPadding = PaddingValues(top = contentPadding.calculateTopPadding()),
-            ) {
-            AdaptiveThreadContainer {
-                val baseDensity = LocalDensity.current
-                CompositionLocalProvider(
-                    LocalDensity provides Density(
-                        density = baseDensity.density,
-                        fontScale = baseDensity.fontScale * viewModel.readerFontScale,
-                    )
-                ) {
-                ThreadContent(
-                    modifier = Modifier
-                        .hazeSource(hazeState?.state)
-                        .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
-                    viewModel = viewModel,
-                    lazyListState = lazyListState,
-                    contentPadding = contentPadding + PaddingValues(
-                        bottom = M3EMetrics.ContextualCapsuleHeight +
-                            com.huanchengfly.tieba.post.core.designsystem.component.rememberFloatingDockExtraAboveNavBar() + 20.dp,
-                    ),
-                    topAppBarScrollBehavior = topAppBarScrollBehavior,
-                    useStickyHeader = useStickyHeader && !useStickyHeaderWorkaround,
-                    highlightedPostId = highlightedPostId,
-                )
-                }
-            }
-
-            }
-
-            // Accurate viewport snapshot for floor number & progress rail (fixes bottom 19L / 100% bug).
-            val totalPages = state.pageData.total.coerceAtLeast(1)
-            val isDescending = state.sortType == ThreadSortType.BY_DESC
-            val currentPage by remember {
-                derivedStateOf {
-                    val cp = state.pageData.current
-                    if (cp > 0) cp else 1
-                }
-            }
-            val viewportSnapshot by remember {
-                derivedStateOf {
-                    val info = lazyListState.layoutInfo
-                    val visible = info.visibleItemsInfo
-                    val firstItem = visible.firstOrNull()
-                    val visibleFloors = visible.mapNotNull { item ->
-                        when (item.contentType) {
-                            Type.FirstPost -> 1
-                            Type.Post -> {
-                                val pid = item.key as? Long
-                                state.data.fastFirstOrNull { p -> p.id == pid }?.floor
-                            }
-                            else -> null
+                navigationIcon = {
+                    if (LocalBackButtonState.current) {
+                        com.huanchengfly.tieba.post.core.ui.component.M3EBackButton(
+                            onClick = onBackPressedCallback,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                },
+                actions = {
+                    // Top bar keeps minimal controls; back-to-top lives solely in the bottom capsule dock.
+                    if (!LocalHabitSettings.current.hideLike) {
+                        IconButton(onClick = { viewModel.onThreadLikeClicked() }) {
+                            Icon(
+                                imageVector = if (state.thread?.like?.liked == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                contentDescription = stringResource(CoreUiR.string.core_ui_btn_like),
+                                tint = if (state.thread?.like?.liked == true) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                            )
                         }
                     }
-                    ThreadViewportSnapshot(
-                        totalItemsCount = info.totalItemsCount,
-                        firstVisibleIndex = lazyListState.firstVisibleItemIndex,
-                        firstVisibleScrollOffset = lazyListState.firstVisibleItemScrollOffset,
-                        firstVisibleItemSize = firstItem?.size ?: 0,
-                        visibleItemsCount = visible.size,
-                        canScrollBackward = lazyListState.canScrollBackward,
-                        canScrollForward = lazyListState.canScrollForward,
-                        firstVisibleFloor = visibleFloors.firstOrNull(),
-                        lastVisibleFloor = visibleFloors.lastOrNull(),
-                        visibleFloors = visibleFloors,
-                        isFirstPostVisibleAtTop = firstItem?.contentType === Type.FirstPost,
-                    )
+                    IconButton(onClick = { showBottomSheet = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = stringResource(R.string.btn_more),
+                        )
+                    }
+                },
+                colors = TiebaLiteTheme.topAppBarColors.copy(
+                    containerColor = MaterialTheme.colorScheme.m3ePageCanvas,
+                    scrolledContainerColor = MaterialTheme.colorScheme.m3ePageCanvas,
+                ),
+                scrollBehavior = topAppBarScrollBehavior
+            ) {
+                if (useStickyHeaderWorkaround && state.thread?.replyNum != null) {
+                    AdaptiveThreadContainer {
+                        StickyHeaderOverlay(state = lazyListState) {
+                            ThreadHeader(
+                                modifier = Modifier,
+                                uiState = state,
+                                viewModel = viewModel,
+                            )
+                        }
+                    }
                 }
             }
-            val currentFloor by remember {
-                derivedStateOf {
-                    ThreadReadingProgress.resolveCurrentFloor(
-                        viewportSnapshot,
-                        fallbackFloor = state.data.firstOrNull()?.floor ?: 1,
-                    )
-                }
-            }
-            val readingProgress by remember {
-                derivedStateOf { ThreadReadingProgress.calculateProgress(viewportSnapshot) }
-            }
+        },
+        bottomBar = {},
+        bottomBarAtop = true,
+        snackbarHostState = snackbarHostState,
+        snackbarHost = {
+            SwipeToDismissSnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(
+                    bottom = com.huanchengfly.tieba.post.core.designsystem.component.rememberFloatingSnackbarBottomOffset(
+                        barHeight = M3EMetrics.ContextualCapsuleHeight,
+                    ),
+                ),
+            )
+        },
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
+    ) { padding ->
+        StateScreen(
+            modifier = Modifier.fillMaxSize(),
+            isEmpty = isEmpty,
+            isLoading = state.isRefreshing,
+            error = state.error,
+            onReload = onRefreshClicked,
+            screenPadding = padding,
+        ) {
+                // Draw list first so floating toolbar & FAB layer above content
+                val contentPadding = padding.fixedTopBarPadding()
+                var highlightedPostId by remember { mutableStateOf<Long?>(null) }
+                var pendingHighlightPostId by remember { mutableStateOf<Long?>(null) }
+                var resumePromptFloor by remember { mutableStateOf<Int?>(null) }
+                var resumePromptPostId by remember { mutableStateOf<Long?>(null) }
+                val reduceMotion = rememberM3EReduceMotion()
+                val haptic = LocalHapticFeedback.current
 
-            // Auto-dismiss the integrated "继续 xL" capsule if the user manually scrolls down near/past it.
-            LaunchedEffect(currentFloor, resumePromptFloor) {
-                val targetFloor = resumePromptFloor ?: return@LaunchedEffect
-                if (lazyListState.canScrollBackward && currentFloor >= (targetFloor - 1).coerceAtLeast(2)) {
+                // Absorb readingProgressHistory into the left capsule chip (no black Snackbar toast).
+                LaunchedEffect(viewModel.readingProgressHistory) {
+                    viewModel.readingProgressHistory?.takeIf { it.floor > 0 }?.let { history ->
+                        resumePromptFloor = history.floor
+                        resumePromptPostId = history.pid
+                        viewModel.readingProgressHistory = null
+                    }
+                }
+
+                // Smoothly fade away the tonal highlight after 600ms.
+                LaunchedEffect(highlightedPostId) {
+                    if (highlightedPostId != null) {
+                        kotlinx.coroutines.delay(600L)
+                        highlightedPostId = null
+                    }
+                }
+
+                // After cross-page load brings target post into view, smoothly scroll & highlight it.
+                LaunchedEffect(state.data, pendingHighlightPostId) {
+                    val targetId = pendingHighlightPostId ?: return@LaunchedEffect
+                    val index = withContext(Dispatchers.Default) { state.data.fastIndexOf { it.id == targetId } }
+                    if (index != -1) {
+                        val headerOffset = if (state.pageData.hasPrevious) 3 else 2
+                        if (reduceMotion) lazyListState.scrollToItem(index + headerOffset)
+                        else lazyListState.animateScrollToItem(index + headerOffset)
+                        highlightedPostId = targetId
+                        pendingHighlightPostId = null
+                    }
+                }
+
+                val pullRefreshState = rememberPullToRefreshState()
+                PullToRefreshBox(
+                    isRefreshing = state.isRefreshing || (state.pageData.hasPrevious && state.isLoadingMore),
+                    onRefresh = {
+                        if (state.pageData.hasPrevious) {
+                            val firstPostOffset = lazyListState.layoutInfo.visibleItemsInfo
+                                .firstOrNull { it.contentType === Type.Post }?.offset ?: 0
+                            viewModel.requestLoadPrevious(offset = firstPostOffset)
+                        } else {
+                            viewModel.requestLoad(0, postId)
+                        }
+                    },
+                    state = pullRefreshState,
+                    contentPadding = PaddingValues(top = contentPadding.calculateTopPadding()),
+                ) {
+                AdaptiveThreadContainer {
+                    val baseDensity = LocalDensity.current
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(
+                            density = baseDensity.density,
+                            fontScale = baseDensity.fontScale * viewModel.readerFontScale,
+                        )
+                    ) {
+                    ThreadContent(
+                        modifier = Modifier
+                            .hazeSource(hazeState?.state)
+                            .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
+                        viewModel = viewModel,
+                        lazyListState = lazyListState,
+                        contentPadding = contentPadding + PaddingValues(
+                            bottom = M3EMetrics.ContextualCapsuleHeight +
+                                com.huanchengfly.tieba.post.core.designsystem.component.rememberFloatingDockExtraAboveNavBar() + 20.dp,
+                        ),
+                        topAppBarScrollBehavior = topAppBarScrollBehavior,
+                        useStickyHeader = useStickyHeader && !useStickyHeaderWorkaround,
+                        highlightedPostId = highlightedPostId,
+                    )
+                    }
+                }
+
+                }
+
+                // Accurate viewport snapshot for floor number & progress rail (fixes bottom 19L / 100% bug).
+                val totalPages = state.pageData.total.coerceAtLeast(1)
+                val isDescending = state.sortType == ThreadSortType.BY_DESC
+                val currentPage by remember {
+                    derivedStateOf {
+                        val cp = state.pageData.current
+                        if (cp > 0) cp else 1
+                    }
+                }
+                val viewportSnapshot by remember {
+                    derivedStateOf {
+                        val info = lazyListState.layoutInfo
+                        val visible = info.visibleItemsInfo
+                        val firstItem = visible.firstOrNull()
+                        val visibleFloors = visible.mapNotNull { item ->
+                            when (item.contentType) {
+                                Type.FirstPost -> 1
+                                Type.Post -> {
+                                    val pid = item.key as? Long
+                                    state.data.fastFirstOrNull { p -> p.id == pid }?.floor
+                                }
+                                else -> null
+                            }
+                        }
+                        ThreadViewportSnapshot(
+                            totalItemsCount = info.totalItemsCount,
+                            firstVisibleIndex = lazyListState.firstVisibleItemIndex,
+                            firstVisibleScrollOffset = lazyListState.firstVisibleItemScrollOffset,
+                            firstVisibleItemSize = firstItem?.size ?: 0,
+                            visibleItemsCount = visible.size,
+                            canScrollBackward = lazyListState.canScrollBackward,
+                            canScrollForward = lazyListState.canScrollForward,
+                            firstVisibleFloor = visibleFloors.firstOrNull(),
+                            lastVisibleFloor = visibleFloors.lastOrNull(),
+                            visibleFloors = visibleFloors,
+                            isFirstPostVisibleAtTop = firstItem?.contentType === Type.FirstPost,
+                        )
+                    }
+                }
+                val currentFloor by remember {
+                    derivedStateOf {
+                        ThreadReadingProgress.resolveCurrentFloor(
+                            viewportSnapshot,
+                            fallbackFloor = state.data.firstOrNull()?.floor ?: 1,
+                        )
+                    }
+                }
+                val readingProgress by remember {
+                    derivedStateOf { ThreadReadingProgress.calculateProgress(viewportSnapshot) }
+                }
+
+                // Auto-dismiss the integrated "继续 xL" capsule if the user manually scrolls down near/past it.
+                LaunchedEffect(currentFloor, resumePromptFloor) {
+                    val targetFloor = resumePromptFloor ?: return@LaunchedEffect
+                    if (lazyListState.canScrollBackward && currentFloor >= (targetFloor - 1).coerceAtLeast(2)) {
+                        resumePromptFloor = null
+                        resumePromptPostId = null
+                    }
+                }
+
+                val onResumeClick: () -> Unit = {
+                    val targetPid = resumePromptPostId
                     resumePromptFloor = null
                     resumePromptPostId = null
-                }
-            }
-
-            val onResumeClick: () -> Unit = {
-                val targetPid = resumePromptPostId
-                resumePromptFloor = null
-                resumePromptPostId = null
-                if (targetPid != null) {
-                    haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                    coroutineScope.launch {
-                        val index = withContext(Dispatchers.Default) { state.data.fastIndexOf { it.id == targetPid } }
-                        if (index != -1) {
-                            val headerOffset = if (state.pageData.hasPrevious) 3 else 2
-                            if (reduceMotion) lazyListState.scrollToItem(index + headerOffset)
-                            else lazyListState.animateScrollToItem(index + headerOffset)
-                            highlightedPostId = targetPid
-                        } else {
-                            pendingHighlightPostId = targetPid
-                            viewModel.requestLoad(0, targetPid)
-                        }
-                    }
-                }
-            }
-            var pendingCollectBurst by remember { mutableStateOf(false) }
-            var collectBurstKey by remember { mutableIntStateOf(0) }
-            LaunchedEffect(state.thread?.collected) {
-                if (state.thread?.collected == true && pendingCollectBurst) {
-                    collectBurstKey += 1
-                    pendingCollectBurst = false
-                }
-            }
-            val onToggleCollect: () -> Unit = {
-                if (state.user == null) {
-                    context.toastShort(R.string.title_not_logged_in)
-                } else if (state.thread?.collected == true) {
-                    pendingCollectBurst = false
-                    viewModel.removeFromCollections()
-                } else {
-                    pendingCollectBurst = true
-                    lazyListState.middleVisiblePost(state)?.let { post ->
-                        viewModel.updateCollections(markedPost = post)
-                    }
-                }
-            }
-
-
-            val showReplyFab = !LocalHabitSettings.current.hideReply
-            val canScrollBack by remember { derivedStateOf { lazyListState.canScrollBackward } }
-            var sortFlipDegrees by remember { mutableIntStateOf(if (isDescending) 180 else 0) }
-            LaunchedEffect(isDescending) {
-                val desiredParity = if (isDescending) 1 else 0
-                val currentParity = ((sortFlipDegrees / 180) % 2 + 2) % 2
-                if (currentParity != desiredParity) {
-                    sortFlipDegrees += 180
-                }
-            }
-            val smoothScrollToTopAction: () -> Unit = {
-                coroutineScope.launch {
-                    lazyListState.m3eSmoothScrollToTop(reduceMotion = reduceMotion)
-                }
-                topAppBarScrollBehavior.state.contentOffset = 0f
-            }
-
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                // Re:Source x M3E dual-island dock: 54dp main capsule + detached 48dp family circle FAB (6dp smaller for optical balance).
-                val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
-                M3EContextualCapsuleBar(
-                    floatingActionButton = {
-                        if (showReplyFab) {
-                            M3EDualIslandActionFab(
-                                icon = Icons.Rounded.Edit,
-                                contentDescription = stringResource(R.string.tip_reply_thread),
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                contentKey = "reply",
-                                onClick = { viewModel.onReplyThread() },
-                            )
-                        } else {
-                            // Geometric 90° rotation morph: <- (0°) rotates smoothly into ^ (90°) on scroll.
-                            M3EDualIslandActionFab(
-                                icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(if (canScrollBack) R.string.btn_back_to_top else R.string.button_back),
-                                containerColor = if (canScrollBack) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = if (canScrollBack) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-                                iconRotationDegrees = if (canScrollBack) (if (isRtl) -90f else 90f) else 0f,
-                                contentKey = "thread_smart_back_top",
-                                onClick = if (canScrollBack) smoothScrollToTopAction else onBackPressedCallback,
-                            )
-                        }
-                    },
-                ) {
-                    // Left slot: seamlessly morphs between "继续 xL" tertiaryContainer pill and live odometer chip.
-                    AnimatedContent(
-                        targetState = resumePromptFloor,
-                        transitionSpec = {
-                            if (reduceMotion) {
-                                fadeIn(tween(120)) togetherWith fadeOut(tween(100))
+                    if (targetPid != null) {
+                        haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                        coroutineScope.launch {
+                            val index = withContext(Dispatchers.Default) { state.data.fastIndexOf { it.id == targetPid } }
+                            if (index != -1) {
+                                val headerOffset = if (state.pageData.hasPrevious) 3 else 2
+                                if (reduceMotion) lazyListState.scrollToItem(index + headerOffset)
+                                else lazyListState.animateScrollToItem(index + headerOffset)
+                                highlightedPostId = targetPid
                             } else {
-                                (scaleIn(
-                                    initialScale = 0.88f,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessMediumLow,
-                                    ),
-                                ) + fadeIn(tween(140))) togetherWith fadeOut(tween(100))
+                                pendingHighlightPostId = targetPid
+                                viewModel.requestLoad(0, targetPid)
+                            }
+                        }
+                    }
+                }
+                var pendingCollectBurst by remember { mutableStateOf(false) }
+                var collectBurstKey by remember { mutableIntStateOf(0) }
+                LaunchedEffect(state.thread?.collected) {
+                    if (state.thread?.collected == true && pendingCollectBurst) {
+                        collectBurstKey += 1
+                        pendingCollectBurst = false
+                    }
+                }
+                val onToggleCollect: () -> Unit = {
+                    if (state.user == null) {
+                        context.toastShort(R.string.title_not_logged_in)
+                    } else if (state.thread?.collected == true) {
+                        pendingCollectBurst = false
+                        viewModel.removeFromCollections()
+                    } else {
+                        pendingCollectBurst = true
+                        lazyListState.middleVisiblePost(state)?.let { post ->
+                            viewModel.updateCollections(markedPost = post)
+                        }
+                    }
+                }
+
+
+                val showReplyFab = !LocalHabitSettings.current.hideReply
+                val canScrollBack by remember { derivedStateOf { lazyListState.canScrollBackward } }
+                var sortFlipDegrees by remember { mutableIntStateOf(if (isDescending) 180 else 0) }
+                LaunchedEffect(isDescending) {
+                    val desiredParity = if (isDescending) 1 else 0
+                    val currentParity = ((sortFlipDegrees / 180) % 2 + 2) % 2
+                    if (currentParity != desiredParity) {
+                        sortFlipDegrees += 180
+                    }
+                }
+                val smoothScrollToTopAction: () -> Unit = {
+                    coroutineScope.launch {
+                        lazyListState.m3eSmoothScrollToTop(reduceMotion = reduceMotion)
+                    }
+                    topAppBarScrollBehavior.state.contentOffset = 0f
+                }
+
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    // Re:Source x M3E dual-island dock: 54dp main capsule + detached 48dp family circle FAB (6dp smaller for optical balance).
+                    val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+                    M3EContextualCapsuleBar(
+                        floatingActionButton = {
+                            if (showReplyFab) {
+                                M3EDualIslandActionFab(
+                                    icon = Icons.Rounded.Edit,
+                                    contentDescription = stringResource(R.string.tip_reply_thread),
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    contentKey = "reply",
+                                    onClick = { viewModel.onReplyThread() },
+                                )
+                            } else {
+                                // Geometric 90° rotation morph: <- (0°) rotates smoothly into ^ (90°) on scroll.
+                                M3EDualIslandActionFab(
+                                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = stringResource(if (canScrollBack) R.string.btn_back_to_top else R.string.button_back),
+                                    containerColor = if (canScrollBack) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = if (canScrollBack) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                                    iconRotationDegrees = if (canScrollBack) (if (isRtl) -90f else 90f) else 0f,
+                                    contentKey = "thread_smart_back_top",
+                                    onClick = if (canScrollBack) smoothScrollToTopAction else onBackPressedCallback,
+                                )
                             }
                         },
-                        label = "ThreadLeftCapsuleResume",
-                    ) { resumeFloor ->
-                        if (resumeFloor != null) {
-                            Surface(
-                                onClick = onResumeClick,
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                shadowElevation = 0.dp,
-                                tonalElevation = 0.dp,
-                                modifier = Modifier.height(42.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 13.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                ) {
-                                    Text(
-                                        text = "继续 ${resumeFloor}L",
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontFeatureSettings = "tnum",
-                                        ),
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Rounded.ArrowDownward,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(15.dp),
-                                    )
-                                }
-                            }
-                        } else {
-                            M3ECapsuleStatusChip(
-                                text = "${currentFloor}L · $currentPage/$totalPages",
-                                progress = { readingProgress },
-                                rollIndex = currentFloor,
-                                onClick = { showBottomSheet = true },
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    // Balanced action cluster (concentric rounded pills, no clunky hairline dividers)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        // 1. 只看楼主 — expands smoothly into a highlighted primaryContainer capsule when active
-                        M3ECapsuleAction(
-                            icon = if (state.seeLz) Icons.Rounded.Face6 else Icons.Rounded.FaceRetouchingOff,
-                            contentDescription = stringResource(R.string.title_see_lz),
-                            selected = state.seeLz,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            label = if (state.seeLz) "楼主" else null,
-                            animateIconSwap = true,
-                            onClick = viewModel::onSeeLzChanged,
-                        )
-
-                        // 2. 正序 / 倒序 — one-tap toggle with 180° spring flip rotation
-                        M3ECapsuleAction(
-                            icon = Icons.Rounded.SwapVert,
-                            contentDescription = stringResource(if (isDescending) R.string.title_desc else R.string.title_asc),
-                            selected = isDescending,
-                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            selectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            label = if (resumePromptFloor == null && !showReplyFab) {
-                                stringResource(if (isDescending) R.string.title_desc else R.string.title_asc)
+                        // Left slot: seamlessly morphs between "继续 xL" tertiaryContainer pill and live odometer chip.
+                        AnimatedContent(
+                            targetState = resumePromptFloor,
+                            transitionSpec = {
+                                if (reduceMotion) {
+                                    fadeIn(tween(120)) togetherWith fadeOut(tween(100))
+                                } else {
+                                    (scaleIn(
+                                        initialScale = 0.88f,
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                                            stiffness = Spring.StiffnessMediumLow,
+                                        ),
+                                    ) + fadeIn(tween(140))) togetherWith fadeOut(tween(100))
+                                }
+                            },
+                            label = "ThreadLeftCapsuleResume",
+                        ) { resumeFloor ->
+                            if (resumeFloor != null) {
+                                Surface(
+                                    onClick = onResumeClick,
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    shadowElevation = 0.dp,
+                                    tonalElevation = 0.dp,
+                                    modifier = Modifier.height(42.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 13.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Text(
+                                            text = "继续 ${resumeFloor}L",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFeatureSettings = "tnum",
+                                            ),
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.ArrowDownward,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                    }
+                                }
                             } else {
-                                null
-                            },
-                            iconRotationDegrees = sortFlipDegrees.toFloat(),
-                            onClick = {
-                                val nextSort = if (isDescending) ThreadSortType.DEFAULT else ThreadSortType.BY_DESC
-                                viewModel.onSortChanged(nextSort)
-                            },
-                        )
-
-                        // 3. 收藏 — organic M3E petal burst + elastic icon swap
-                        M3EShapeBurst(
-                            burstKey = collectBurstKey,
-                            color = MaterialTheme.colorScheme.primary,
-                            canvasSize = 48.dp,
-                        ) {
-                            M3ECapsuleAction(
-                                icon = if (state.thread?.collected == true) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                                contentDescription = stringResource(
-                                    if (state.thread?.collected == true) R.string.title_collected else R.string.title_uncollected
-                                ),
-                                selected = state.thread?.collected == true,
-                                selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                selectedContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                animateIconSwap = true,
-                                onClick = onToggleCollect,
-                            )
+                                M3ECapsuleStatusChip(
+                                    text = "${currentFloor}L · $currentPage/$totalPages",
+                                    progress = { readingProgress },
+                                    rollIndex = currentFloor,
+                                    onClick = { showBottomSheet = true },
+                                )
+                            }
                         }
 
-                        // 4. When reply FAB occupies the detached circle, keep smooth back-to-top in capsule
-                        if (showReplyFab) {
-                            AnimatedVisibility(
-                                visible = canScrollBack,
-                                enter = if (reduceMotion) fadeIn(tween(120)) else expandHorizontally(
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessMediumLow,
-                                    ),
-                                    expandFrom = Alignment.End,
-                                ) + fadeIn(tween(120)),
-                                exit = if (reduceMotion) fadeOut(tween(90)) else shrinkHorizontally(
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = Spring.StiffnessMedium,
-                                    ),
-                                    shrinkTowards = Alignment.End,
-                                ) + fadeOut(tween(90)),
+                        Spacer(modifier = Modifier.weight(1f))
+
+                        // Balanced action cluster (concentric rounded pills, no clunky hairline dividers)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            // 1. 只看楼主 — expands smoothly into a highlighted primaryContainer capsule when active
+                            M3ECapsuleAction(
+                                icon = if (state.seeLz) Icons.Rounded.Face6 else Icons.Rounded.FaceRetouchingOff,
+                                contentDescription = stringResource(R.string.title_see_lz),
+                                selected = state.seeLz,
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                label = if (state.seeLz) "楼主" else null,
+                                animateIconSwap = true,
+                                onClick = viewModel::onSeeLzChanged,
+                            )
+
+                            // 2. 正序 / 倒序 — one-tap toggle with 180° spring flip rotation
+                            M3ECapsuleAction(
+                                icon = Icons.Rounded.SwapVert,
+                                contentDescription = stringResource(if (isDescending) R.string.title_desc else R.string.title_asc),
+                                selected = isDescending,
+                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                selectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                label = if (resumePromptFloor == null && !showReplyFab) {
+                                    stringResource(if (isDescending) R.string.title_desc else R.string.title_asc)
+                                } else {
+                                    null
+                                },
+                                iconRotationDegrees = sortFlipDegrees.toFloat(),
+                                onClick = {
+                                    val nextSort = if (isDescending) ThreadSortType.DEFAULT else ThreadSortType.BY_DESC
+                                    viewModel.onSortChanged(nextSort)
+                                },
+                            )
+
+                            // 3. 收藏 — organic M3E petal burst + elastic icon swap
+                            M3EShapeBurst(
+                                burstKey = collectBurstKey,
+                                color = MaterialTheme.colorScheme.primary,
+                                canvasSize = 48.dp,
                             ) {
                                 M3ECapsuleAction(
-                                    icon = Icons.Rounded.ArrowUpward,
-                                    contentDescription = stringResource(R.string.btn_back_to_top),
-                                    onClick = smoothScrollToTopAction,
+                                    icon = if (state.thread?.collected == true) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                    contentDescription = stringResource(
+                                        if (state.thread?.collected == true) R.string.title_collected else R.string.title_uncollected
+                                    ),
+                                    selected = state.thread?.collected == true,
+                                    selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                    selectedContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    animateIconSwap = true,
+                                    onClick = onToggleCollect,
                                 )
+                            }
+
+                            // 4. When reply FAB occupies the detached circle, keep smooth back-to-top in capsule
+                            if (showReplyFab) {
+                                AnimatedVisibility(
+                                    visible = canScrollBack,
+                                    enter = if (reduceMotion) fadeIn(tween(120)) else expandHorizontally(
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                                            stiffness = Spring.StiffnessMediumLow,
+                                        ),
+                                        expandFrom = Alignment.End,
+                                    ) + fadeIn(tween(120)),
+                                    exit = if (reduceMotion) fadeOut(tween(90)) else shrinkHorizontally(
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = Spring.StiffnessMedium,
+                                        ),
+                                        shrinkTowards = Alignment.End,
+                                    ) + fadeOut(tween(90)),
+                                ) {
+                                    M3ECapsuleAction(
+                                        icon = Icons.Rounded.ArrowUpward,
+                                        contentDescription = stringResource(R.string.btn_back_to_top),
+                                        onClick = smoothScrollToTopAction,
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            if (showBottomSheet) {
-                M3EModalBottomSheet(
-                    onDismissRequest = { showBottomSheet = false },
-                    sheetState = bottomSheetState,
-                    title = stringResource(R.string.title_thread_command),
-                    subtitle = "${currentFloor}L · " + stringResource(R.string.tip_thread_page_progress, currentPage, totalPages),
-                    headerAction = {
-                        IconButton(onClick = { showBottomSheet = false }) {
-                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.btn_close))
-                        }
-                    },
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                ) {
-                    val isMyThread by remember(state.lz) {
-                        derivedStateOf { state.user != null && state.lz?.id == state.user?.id }
-                    }
-                    val isDesc by remember { derivedStateOf { state.sortType == ThreadSortType.BY_DESC } }
-
-                    // 1. Jump & navigation card (grouped M3E surface)
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(M3ERadius.GroupOuter),
-                        color = MaterialTheme.colorScheme.m3eCardContainer,
-                        shadowElevation = 0.dp,
-                        tonalElevation = 0.dp,
+                if (showBottomSheet) {
+                    M3EModalBottomSheet(
+                        onDismissRequest = { showBottomSheet = false },
+                        sheetState = bottomSheetState,
+                        title = stringResource(R.string.title_thread_command),
+                        subtitle = "${currentFloor}L · " + stringResource(R.string.tip_thread_page_progress, currentPage, totalPages),
+                        headerAction = {
+                            IconButton(onClick = { showBottomSheet = false }) {
+                                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.btn_close))
+                            }
+                        },
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        val isMyThread by remember(state.lz) {
+                            derivedStateOf { state.user != null && state.lz?.id == state.user?.id }
+                        }
+                        val isDesc by remember { derivedStateOf { state.sortType == ThreadSortType.BY_DESC } }
+
+                        // 1. Jump & navigation card (grouped M3E surface)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(M3ERadius.GroupOuter),
+                            color = MaterialTheme.colorScheme.m3eCardContainer,
+                            shadowElevation = 0.dp,
+                            tonalElevation = 0.dp,
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                            Column(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Text(
-                                    text = stringResource(R.string.title_jump_page) + " · ${currentPage} / $totalPages",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    text = stringResource(R.string.tip_thread_read_progress, (readingProgress * 100).toInt()),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-
-                            if (totalPages > 1) {
-                                var sliderPage by remember(currentPage) { mutableStateOf(currentPage.toFloat()) }
-                                Slider(
-                                    value = sliderPage,
-                                    onValueChange = { sliderPage = it },
-                                    onValueChangeFinished = {
-                                        val target = sliderPage.toInt().coerceIn(1, totalPages)
-                                        if (target != currentPage) viewModel.requestLoad(target)
-                                    },
-                                    valueRange = 1f..totalPages.toFloat().coerceAtLeast(2f),
-                                    steps = (totalPages - 1).coerceIn(0, 49).takeIf { totalPages in 2..50 } ?: 0,
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Button(
-                                    onClick = { viewModel.requestLoad(1); showBottomSheet = false },
-                                    enabled = totalPages > 1,
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
-                                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("首页", style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                                }
-                                Button(
-                                    onClick = {
-                                        val prev = (currentPage - 1).coerceAtLeast(1)
-                                        viewModel.requestLoad(prev)
-                                        showBottomSheet = false
-                                    },
-                                    enabled = currentPage > 1,
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
-                                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("上一页", style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                                }
-                                Button(
-                                    onClick = {
-                                        val next = (currentPage + 1).coerceAtMost(totalPages)
-                                        viewModel.requestLoad(next)
-                                        showBottomSheet = false
-                                    },
-                                    enabled = currentPage < totalPages,
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
-                                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("下一页", style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                                }
-                                Button(
-                                    onClick = { viewModel.requestLoad(totalPages); showBottomSheet = false },
-                                    enabled = totalPages > 1,
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
-                                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("末页", style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                                }
-                            }
-
-                            // Quick page chips when page count is reasonable
-                            if (totalPages in 2..12) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    for (p in 1..totalPages) {
-                                        val selected = p == currentPage
+                                    Text(
+                                        text = stringResource(R.string.title_jump_page) + " · ${currentPage} / $totalPages",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.tip_thread_read_progress, (readingProgress * 100).toInt()),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+
+                                if (totalPages > 1) {
+                                    var sliderPage by remember(currentPage) { mutableStateOf(currentPage.toFloat()) }
+                                    Slider(
+                                        value = sliderPage,
+                                        onValueChange = { sliderPage = it },
+                                        onValueChangeFinished = {
+                                            val target = sliderPage.toInt().coerceIn(1, totalPages)
+                                            if (target != currentPage) viewModel.requestLoad(target)
+                                        },
+                                        valueRange = 1f..totalPages.toFloat().coerceAtLeast(2f),
+                                        steps = (totalPages - 1).coerceIn(0, 49).takeIf { totalPages in 2..50 } ?: 0,
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Button(
+                                        onClick = { viewModel.requestLoad(1); showBottomSheet = false },
+                                        enabled = totalPages > 1,
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
+                                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text("首页", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                    }
+                                    Button(
+                                        onClick = {
+                                            val prev = (currentPage - 1).coerceAtLeast(1)
+                                            viewModel.requestLoad(prev)
+                                            showBottomSheet = false
+                                        },
+                                        enabled = currentPage > 1,
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
+                                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text("上一页", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                    }
+                                    Button(
+                                        onClick = {
+                                            val next = (currentPage + 1).coerceAtMost(totalPages)
+                                            viewModel.requestLoad(next)
+                                            showBottomSheet = false
+                                        },
+                                        enabled = currentPage < totalPages,
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
+                                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text("下一页", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                    }
+                                    Button(
+                                        onClick = { viewModel.requestLoad(totalPages); showBottomSheet = false },
+                                        enabled = totalPages > 1,
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
+                                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text("末页", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                    }
+                                }
+
+                                // Quick page chips when page count is reasonable
+                                if (totalPages in 2..12) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        for (p in 1..totalPages) {
+                                            val selected = p == currentPage
+                                            com.huanchengfly.tieba.post.core.ui.component.M3EPillTag(
+                                                text = p.toString(),
+                                                onClick = {
+                                                    if (p != currentPage) viewModel.requestLoad(p)
+                                                    showBottomSheet = false
+                                                },
+                                                containerColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Reading font size adjustment row
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.title_thread_font_size),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        modifier = Modifier.padding(end = 6.dp),
+                                    )
+                                    listOf(0.9f to "A−", 1.0f to "标准", 1.12f to "A+").forEach { (scale, label) ->
+                                        val active = kotlin.math.abs(viewModel.readerFontScale - scale) < 0.03f
                                         com.huanchengfly.tieba.post.core.ui.component.M3EPillTag(
-                                            text = p.toString(),
-                                            onClick = {
-                                                if (p != currentPage) viewModel.requestLoad(p)
-                                                showBottomSheet = false
-                                            },
-                                            containerColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
-                                            contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            text = label,
+                                            onClick = { viewModel.onReaderFontScaleChanged(scale) },
+                                            containerColor = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                            contentColor = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
                             }
+                        }
 
-                            // Reading font size adjustment row
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // 2. Sort toggle card
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(M3ERadius.GroupOuter),
+                            color = MaterialTheme.colorScheme.m3eCardContainer,
+                            shadowElevation = 0.dp,
+                            tonalElevation = 0.dp,
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        val sortType = if (!isDesc) ThreadSortType.BY_DESC else ThreadSortType.DEFAULT
+                                        viewModel.onSortChanged(sortType)
+                                        showBottomSheet = false
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Text(
-                                    text = stringResource(R.string.title_thread_font_size),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    modifier = Modifier.padding(end = 6.dp),
-                                )
-                                listOf(0.9f to "A−", 1.0f to "标准", 1.12f to "A+").forEach { (scale, label) ->
-                                    val active = kotlin.math.abs(viewModel.readerFontScale - scale) < 0.03f
-                                    com.huanchengfly.tieba.post.core.ui.component.M3EPillTag(
-                                        text = label,
-                                        onClick = { viewModel.onReaderFontScaleChanged(scale) },
-                                        containerColor = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-                                        contentColor = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.title_sort), style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        text = if (isDesc) "倒序查看（最新回复在前）" else "正序查看（从一楼开始）",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // 2. Sort toggle card
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(M3ERadius.GroupOuter),
-                        color = MaterialTheme.colorScheme.m3eCardContainer,
-                        shadowElevation = 0.dp,
-                        tonalElevation = 0.dp,
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    val sortType = if (!isDesc) ThreadSortType.BY_DESC else ThreadSortType.DEFAULT
-                                    viewModel.onSortChanged(sortType)
-                                    showBottomSheet = false
-                                }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(stringResource(R.string.title_sort), style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    text = if (isDesc) "倒序查看（最新回复在前）" else "正序查看（从一楼开始）",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                com.huanchengfly.tieba.post.core.ui.component.M3EPillTag(
+                                    text = if (isDesc) "倒序" else "正序",
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 )
                             }
-                            com.huanchengfly.tieba.post.core.ui.component.M3EPillTag(
-                                text = if (isDesc) "倒序" else "正序",
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
                         }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // 3. Existing complete ThreadMenu (see-LZ, collect, immersive, share, copy, report, delete)
+                        ThreadMenu(
+                            isSeeLz = state.seeLz,
+                            isCollected = state.thread?.collected == true,
+                            isImmersiveMode = viewModel.isImmersiveMode,
+                            isDesc = isDesc,
+                            onSeeLzClick = viewModel::onSeeLzChanged,
+                            onCollectClick = onToggleCollect,
+                            onImmersiveModeClick = {
+                                if (!viewModel.isImmersiveMode && !state.seeLz) {
+                                    viewModel.onSeeLzChanged()
+                                }
+                                viewModel.onImmersiveModeChanged()
+                            },
+                            onDescClick = {
+                                val notDesc = state.sortType != ThreadSortType.BY_DESC
+                                val sortType = if (notDesc) ThreadSortType.BY_DESC else ThreadSortType.DEFAULT
+                                viewModel.onSortChanged(sortType)
+                            },
+                            onShareClick = {
+                                viewModel.onShareThread(context)
+                            },
+                            onCopyLinkClick = viewModel::onCopyThreadLink,
+                            onReportClick = {
+                                val pid = state.firstPost!!.id
+                                navigator.navigate(Destination.Report(pid))
+                            },
+                            onDeleteClick = viewModel::onDeleteThread.takeIf { isMyThread },
+                            requestCloseMenu = { showBottomSheet = false },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
                     }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // 3. Existing complete ThreadMenu (see-LZ, collect, immersive, share, copy, report, delete)
-                    ThreadMenu(
-                        isSeeLz = state.seeLz,
-                        isCollected = state.thread?.collected == true,
-                        isImmersiveMode = viewModel.isImmersiveMode,
-                        isDesc = isDesc,
-                        onSeeLzClick = viewModel::onSeeLzChanged,
-                        onCollectClick = onToggleCollect,
-                        onImmersiveModeClick = {
-                            if (!viewModel.isImmersiveMode && !state.seeLz) {
-                                viewModel.onSeeLzChanged()
-                            }
-                            viewModel.onImmersiveModeChanged()
-                        },
-                        onDescClick = {
-                            val notDesc = state.sortType != ThreadSortType.BY_DESC
-                            val sortType = if (notDesc) ThreadSortType.BY_DESC else ThreadSortType.DEFAULT
-                            viewModel.onSortChanged(sortType)
-                        },
-                        onShareClick = {
-                            viewModel.onShareThread(context)
-                        },
-                        onCopyLinkClick = viewModel::onCopyThreadLink,
-                        onReportClick = {
-                            val pid = state.firstPost!!.id
-                            navigator.navigate(Destination.Report(pid))
-                        },
-                        onDeleteClick = viewModel::onDeleteThread.takeIf { isMyThread },
-                        requestCloseMenu = { showBottomSheet = false },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
                 }
-            }
 
-            // Reading progress resume is now integrated directly into the left capsule ("继续 xL").
+                // Reading progress resume is now integrated directly into the left capsule ("继续 xL").
         }
     }
 }
