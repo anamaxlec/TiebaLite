@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.designsystem.util.isTranslucent
 import kotlinx.coroutines.launch
 
@@ -96,7 +97,7 @@ fun MyScaffold(
     snackbarHost: @Composable () -> Unit = { SwipeToDismissSnackbarHost(LocalSnackbarHostState.current) },
     floatingActionButton: @Composable () -> Unit = {},
     floatingActionButtonPosition: FabPosition = FabPosition.End,
-    backgroundColor: Color = MaterialTheme.colorScheme.run { if (isTranslucent) Color.Transparent else background },
+    backgroundColor: Color = MaterialTheme.colorScheme.run { if (isTranslucent) Color.Transparent else m3ePageCanvas },
     contentColor: Color = MaterialTheme.colorScheme.onBackground,
     contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
     content: @Composable (PaddingValues) -> Unit

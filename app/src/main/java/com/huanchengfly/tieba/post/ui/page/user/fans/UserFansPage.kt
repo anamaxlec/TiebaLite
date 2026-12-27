@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ComposeUiFlags
@@ -50,7 +51,9 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContain
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.ui.component.M3EMediumTopAppBar
+import com.huanchengfly.tieba.post.core.ui.component.m3eTopAppBarColors
 import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
+import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
 import com.huanchengfly.tieba.post.ui.models.user.ConcernType
 import com.huanchengfly.tieba.post.ui.models.user.FanUser
 import com.huanchengfly.tieba.post.ui.page.user.fans.UserFansViewModel.Companion.UserFansVmFactory
@@ -71,6 +74,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.stickyHeaderBackground
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.LocalAccount
+import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 private const val TipsContentType = Int.MIN_VALUE
@@ -88,6 +92,7 @@ fun UserFansPage(
 ) {
     val showActions = (uid == 0L || uid == LocalAccount.current?.uid)
     val lazyListState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val snackbarHostState = rememberSnackbarHostState()
 
@@ -126,8 +131,10 @@ fun UserFansPage(
                                 text = stringResource(R.string.btn_refresh),
                                 icon = Icons.Rounded.Refresh
                             ) {
-                                lazyListState.requestScrollToItem(0)
-                                scrollBehavior.state.contentOffset = 0f
+                                coroutineScope.launch {
+                                    lazyListState.m3eSmoothScrollToTop()
+                                    scrollBehavior.state.contentOffset = 0f
+                                }
                                 viewModel.onRefresh()
                             }
 
@@ -135,8 +142,10 @@ fun UserFansPage(
                                 text = stringResource(R.string.btn_back_to_top),
                                 icon = Icons.Rounded.VerticalAlignTop,
                                 onClick = {
-                                    lazyListState.requestScrollToItem(0)
-                                    scrollBehavior.state.contentOffset = 0f
+                                    coroutineScope.launch {
+                                        lazyListState.m3eSmoothScrollToTop()
+                                        scrollBehavior.state.contentOffset = 0f
+                                    }
                                 }
                             )
                         },
@@ -235,7 +244,7 @@ private fun FanList(
         }
 
         stickyHeader(key = HeaderContentType, contentType = HeaderContentType) {
-            val colors = TopAppBarDefaults.topAppBarColors()
+            val colors = m3eTopAppBarColors()
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

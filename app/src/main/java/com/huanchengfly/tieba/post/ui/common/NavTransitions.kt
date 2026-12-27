@@ -130,7 +130,7 @@ class NavTransitions(
             return ContentTransform(
                 targetContentEnter = slideInHorizontally(
                     animationSpec = predictiveOffsetSpec,
-                    initialOffsetX = { offsetDirection * it * 6 / 100 },
+                    initialOffsetX = { -offsetDirection * it * 6 / 100 },
                 ) + fadeIn(animationSpec = predictiveEffectsSpec, initialAlpha = 0.7f),
                 initialContentExit = scaleOut(
                     animationSpec = spring(
@@ -194,7 +194,7 @@ class NavTransitions(
             return ContentTransform(
                 targetContentEnter = slideInHorizontally(
                     animationSpec = offsetSpec,
-                    initialOffsetX = { offsetDirection * it * 4 / 100 },
+                    initialOffsetX = { -offsetDirection * it * 4 / 100 },
                 ) + fadeIn(animationSpec = predictiveEffectsSpec, initialAlpha = 0.65f),
                 initialContentExit = fadeOut(animationSpec = predictiveEffectsSpec, targetAlpha = 0f),
                 targetContentZIndex = -1f,

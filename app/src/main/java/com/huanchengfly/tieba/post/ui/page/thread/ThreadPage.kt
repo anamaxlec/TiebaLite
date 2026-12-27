@@ -1233,31 +1233,26 @@ private fun ThreadMenu(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
     ) {
-        com.huanchengfly.tieba.post.core.ui.component.M3EConnectedButtonGroup(
-            options = listOf(
-                com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption(
-                    value = "lz",
-                    label = stringResource(id = R.string.title_see_lz),
-                    icon = if (isSeeLz) Icons.Rounded.Face6 else Icons.Rounded.FaceRetouchingOff,
-                ),
-                com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption(
-                    value = "collect",
-                    label = stringResource(id = if (isCollected) R.string.title_collected else R.string.title_uncollected),
-                    icon = if (isCollected) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                ),
-            ),
-            selectedValue = when {
-                isSeeLz -> "lz"
-                isCollected -> "collect"
-                else -> ""
-            },
-            onSelect = { key ->
-                requestCloseMenu()
-                if (key == "lz") onSeeLzClick() else if (key == "collect") onCollectClick()
-            },
+        // Two independent toggle buttons so both see-LZ and collect can be toggled on/off independently.
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            fillWidth = true,
-        )
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ToggleButton(
+                text = stringResource(id = R.string.title_see_lz),
+                checked = isSeeLz,
+                icon = if (isSeeLz) Icons.Rounded.Face6 else Icons.Rounded.FaceRetouchingOff,
+                onClick = { requestCloseMenu(); onSeeLzClick() },
+                modifier = Modifier.weight(1f).height(46.dp),
+            )
+            ToggleButton(
+                text = stringResource(id = if (isCollected) R.string.title_collected else R.string.title_uncollected),
+                checked = isCollected,
+                icon = if (isCollected) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                onClick = { requestCloseMenu(); onCollectClick() },
+                modifier = Modifier.weight(1f).height(46.dp),
+            )
+        }
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             M3ESegmentedItem(

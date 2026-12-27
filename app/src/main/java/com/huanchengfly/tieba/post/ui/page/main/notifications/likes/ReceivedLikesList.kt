@@ -16,10 +16,12 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eElevatedContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -96,6 +98,7 @@ private fun ReceivedLikesList(
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val refreshing = list.refresh == LoadStatus.Loading
+    val isAppending = list.append == LoadStatus.Loading
     val error = (list.refresh as? LoadStatus.Error)?.error
 
     StateScreen(
@@ -104,6 +107,7 @@ private fun ReceivedLikesList(
         isLoading = refreshing,
         error = error,
         onReload = onRefresh,
+        screenPadding = contentPadding,
     ) {
         Container {
             PullToRefreshBox(
@@ -114,16 +118,17 @@ private fun ReceivedLikesList(
                 SwipeUpLazyLoadColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = contentPadding + PaddingValues(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Sm),
-                    verticalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+                    verticalArrangement = Arrangement.spacedBy(M3ESpacing.GroupItemGap),
                     state = listState,
-                    isLoading = refreshing,
-                    onLazyLoad = onLoadMore.takeIf { list.hasMore && list.append == LoadStatus.Idle },
+                    isLoading = isAppending,
+                    onLazyLoad = onLoadMore.takeIf { list.hasMore && !isAppending },
                     bottomIndicator = defaultBottomIndicator,
                 ) {
                     itemsIndexed(items = list.items, key = { _, group -> group.key }) { index, group ->
                         LikeRow(
                             modifier = Modifier.fillMaxWidth(),
                             group = group,
+                            position = M3EGroupPosition.of(index, list.items.size),
                             onOpen = onOpen,
                             onOpenUser = onOpenUser
                         )
@@ -138,6 +143,7 @@ private fun ReceivedLikesList(
 private fun LikeRow(
     modifier: Modifier = Modifier,
     group: LikeGroup,
+    position: M3EGroupPosition = M3EGroupPosition.Single,
     onOpen: (Like) -> Unit,
     onOpenUser: (Long) -> Unit,
 ) {
@@ -150,7 +156,7 @@ private fun LikeRow(
     androidx.compose.material3.Surface(
         onClick = { onOpen(like) },
         enabled = !like.deleted,
-        shape = RoundedCornerShape(M3ERadius.Card),
+        shape = m3eGroupedShape(position = position),
         color = if (isFresh) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.m3eCardContainer,
         modifier = modifier.alpha(if (like.deleted) 0.55f else 1f),
     ) {

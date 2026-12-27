@@ -56,6 +56,7 @@ import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.L
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType.Companion.isFloatingNavigationBar
 import com.huanchengfly.tieba.post.core.designsystem.theme.BebasFamily
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
@@ -79,6 +80,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
+import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeToDismissSnackbarHost
 import com.huanchengfly.tieba.post.ui.widgets.compose.containerWidthFraction
 import com.huanchengfly.tieba.post.ui.widgets.compose.hazeSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.placeholder
@@ -240,6 +242,12 @@ fun UserPage(viewModel: UserViewModel = hiltViewModel(), navigator: Navigator) {
             .onNotNull(hazeState) { hazeSource(state = it.state) },
         useMD2Layout = true,
         backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
+        snackbarHost = {
+            SwipeToDismissSnackbarHost(
+                hostState = LocalSnackbarHostState.current,
+                modifier = Modifier.padding(bottom = M3EMetrics.FloatingSnackbarBottomOffset),
+            )
+        },
         bottomBar = bottomNavigationPlaceholder,
         bottomBarAtop = isFloatingNav,
     ) { contentPaddings ->
@@ -252,9 +260,7 @@ fun UserPage(viewModel: UserViewModel = hiltViewModel(), navigator: Navigator) {
             contentPadding = contentPaddings,
         ) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(contentPaddings),
+                modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Column(
@@ -262,6 +268,7 @@ fun UserPage(viewModel: UserViewModel = hiltViewModel(), navigator: Navigator) {
                         .fillMaxWidth(containerWidthFraction().value)
                         .fillMaxHeight()
                         .onCase(!isWindowWidthExpanded) { verticalScroll(state = rememberScrollState()) }
+                        .padding(contentPaddings)
                         .padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Md),
                     verticalArrangement = Arrangement.spacedBy(M3ESpacing.SectionGap),
                 ) {

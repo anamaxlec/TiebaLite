@@ -2,9 +2,11 @@ package com.huanchengfly.tieba.post.ui.page.user.thread
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -27,9 +29,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
-import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
+import com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShape
+import com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap
+import com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.ui.models.Author
 import com.huanchengfly.tieba.post.ui.models.SimpleForum
@@ -74,31 +80,30 @@ fun UserThreadPage(
     ) {
         Container(fluid = fluid) {
             val data = uiState.data
-            val fullWidth = com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.fullWidthCard
-            val cardShape = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShape(com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single)
             val hasMore = uiState.hasMore
+            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
             SwipeUpLazyLoadColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = lazyListState,
                 contentPadding = PaddingValues(
-                    start = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding,
-                    end = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding,
+                    start = m3eFeedOuterHorizontalPadding,
+                    end = m3eFeedOuterHorizontalPadding,
                     top = 4.dp,
-                    bottom = M3ESpacing.Xxl,
+                    bottom = M3ESpacing.Xxl + navBarBottom,
                 ),
-                verticalArrangement = Arrangement.spacedBy(com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap),
+                verticalArrangement = Arrangement.spacedBy(m3eFeedCardVerticalGap),
                 isLoading = uiState.isLoadingMore,
                 onLazyLoad = viewModel::onLoadMore.takeIf { hasMore },
                 bottomIndicator = defaultBottomIndicator,
             ) {
-                itemsIndexed(data, key = { _, it -> it.id }, ThreadContentType) { _, thread ->
+                itemsIndexed(data, key = { _, it -> it.id }, ThreadContentType) { index, thread ->
+                    val position = M3EGroupPosition.of(index = index, count = data.size)
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding)
                             .animateItem(),
-                        shape = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShape(com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single),
+                        shape = m3eFeedCardShape(position),
                         color = MaterialTheme.colorScheme.m3eCardContainer,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ) {
@@ -132,27 +137,18 @@ private fun UserThread(
                 avatar = thread.author.avatarUrl,
                 desc = remember { DateTimeUtils.getRelativeTimeString(context, thread.lastTimeMill) },
             ) {
-                Surface(
+                M3EPillTag(
+                    text = stringResource(id = R.string.title_forum_name, forumName),
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     onClick = { onClickForum(thread) },
-                    shape = MaterialTheme.shapes.extraSmall,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                ) {
-                    Text(
-                        text = stringResource(id = R.string.title_forum_name, forumName),
-                        modifier = Modifier.padding(4.dp),
-                        maxLines = 1,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
+                )
             }
         },
         content = {
             if (!thread.content.isNullOrEmpty()) {
                 PbContentText(
                     text = thread.content,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(modifier),
+                    modifier = Modifier.fillMaxWidth(),
                     fontSize = 15.sp,
                     lineSpacing = 0.8.sp,
                     overflow = TextOverflow.Ellipsis,

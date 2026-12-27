@@ -103,6 +103,7 @@ import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption
 import com.huanchengfly.tieba.post.core.ui.component.M3EMediumTopAppBar
 import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
+import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
 import com.huanchengfly.tieba.post.ui.SearchToolbarSharedBoundsKey
 import com.huanchengfly.tieba.post.ui.models.search.SearchForum
 import com.huanchengfly.tieba.post.ui.models.search.SearchSuggestion
@@ -167,7 +168,7 @@ fun SearchPage(
 
     fun resetCurrentListState() {
         coroutineScope.launch {
-            listStates[pagerState.currentPage].scrollToItem(0)
+            listStates[pagerState.currentPage].m3eSmoothScrollToTop()
             scrollBehaviors.fastForEach { b -> b.state.contentOffset = 0f } // reset all scroll behavior
         }
     }
@@ -421,7 +422,7 @@ private fun SearchTabRow(
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+        horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm, Alignment.CenterHorizontally),
     ) {
         M3EConnectedButtonGroup(
             options = pages.mapIndexed { index, page ->

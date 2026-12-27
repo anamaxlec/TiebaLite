@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -65,6 +68,8 @@ fun UserLikeForumPage(
     ) {
         Container(fluid = fluid) {
             val items = state.items
+            val isLoadingMore = state.append == LoadStatus.Loading
+            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             SwipeUpLazyLoadColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = lazyListState,
@@ -72,10 +77,10 @@ fun UserLikeForumPage(
                     start = M3ESpacing.ScreenHorizontal,
                     end = M3ESpacing.ScreenHorizontal,
                     top = M3ESpacing.Sm,
-                    bottom = M3ESpacing.Xxl,
+                    bottom = M3ESpacing.Xxl + navBarBottom,
                 ),
-                isLoading = isRefreshing,
-                onLazyLoad = viewModel::loadMore.takeIf { state.hasMore },
+                isLoading = isLoadingMore,
+                onLazyLoad = viewModel::loadMore.takeIf { state.hasMore && !isLoadingMore },
                 bottomIndicator = defaultBottomIndicator,
             ) {
                 itemsIndexed(items = items, key = { _, it -> it.id }) { index, forum ->

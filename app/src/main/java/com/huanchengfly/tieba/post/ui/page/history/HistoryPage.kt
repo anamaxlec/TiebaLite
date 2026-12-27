@@ -93,6 +93,7 @@ import com.huanchengfly.tieba.post.core.ui.ProvideContentColorTextStyle
 import com.huanchengfly.tieba.post.core.ui.animation.FadedVisibility
 import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
 import com.huanchengfly.tieba.post.core.ui.animation.animateEnterExit
+import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
 import com.huanchengfly.tieba.post.core.ui.animation.localSharedBounds
 import com.huanchengfly.tieba.post.core.ui.component.ActionItem
 import com.huanchengfly.tieba.post.core.ui.component.M3EConnectedButtonGroup
@@ -282,7 +283,7 @@ fun HistoryPage(
             }
             DefaultBackToTopFAB(visible = visible) {
                 coroutineScope.launch {
-                    listStates[pagerState.currentPage].scrollToItem(0)
+                    listStates[pagerState.currentPage].m3eSmoothScrollToTop()
                     scrollBehavior.state.contentOffset = 0f
                     scrollBehavior.state.heightOffset = 0f
                 }

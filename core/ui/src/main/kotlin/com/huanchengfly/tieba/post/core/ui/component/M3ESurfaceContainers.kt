@@ -51,6 +51,7 @@ import com.huanchengfly.tieba.post.core.designsystem.component.m3eFloatingToolba
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3EElevation
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 
 /**
  * Unified Material 3 Expressive [ModalBottomSheet] with 28dp top corners, `surfaceContainerLow` tone,
@@ -250,8 +251,8 @@ fun M3EBackButton(
  */
 @Composable
 fun m3eTopAppBarColors(
-    containerColor: Color = MaterialTheme.colorScheme.surface,
-    scrolledContainerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    containerColor: Color = MaterialTheme.colorScheme.m3ePageCanvas,
+    scrolledContainerColor: Color = MaterialTheme.colorScheme.m3ePageCanvas,
 ): TopAppBarColors = TopAppBarDefaults.topAppBarColors(
     containerColor = containerColor,
     scrolledContainerColor = scrolledContainerColor,

@@ -114,10 +114,11 @@ private fun NotificationsListContent(
     onLoadMore: () -> Unit,
 ) {
     val context = LocalContext.current
-    val isLoadingMore = uiState.refresh == LoadStatus.Loading
+    val isRefreshing = uiState.refresh == LoadStatus.Loading
+    val isAppending = uiState.append == LoadStatus.Loading
 
     PullToRefreshBox(
-        isRefreshing = isLoadingMore,
+        isRefreshing = isRefreshing,
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
@@ -132,8 +133,8 @@ private fun NotificationsListContent(
             state = listState,
             contentPadding = contentPadding + PaddingValues(horizontal = M3ESpacing.ScreenHorizontal, vertical = M3ESpacing.Sm),
             verticalArrangement = Arrangement.spacedBy(M3ESpacing.GroupItemGap),
-            isLoading = isLoadingMore,
-            onLazyLoad = onLoadMore.takeIf { uiState.hasMore },
+            isLoading = isAppending,
+            onLazyLoad = onLoadMore.takeIf { uiState.hasMore && !isAppending },
             bottomIndicator = defaultBottomIndicator,
         ) {
             itemsIndexed(items = groupedItems, key = { _, it -> it.lazyListItemKey }) { index, info ->

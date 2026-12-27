@@ -72,6 +72,16 @@ class NavTransitionsPredictiveTest {
         assertEquals(-1f, collapse.targetContentZIndex)
         assertNull(collapse.sizeTransform)
 
+        // Incoming underlying page must slide from the OPPOSITE side of the outgoing page.
+        assertEquals(
+            -PredictiveBackGeometry.outgoingDirection(NavigationEvent.EDGE_LEFT) * 0.06f,
+            PredictiveBackGeometry.incomingInitialOffsetFraction(NavigationEvent.EDGE_LEFT),
+        )
+        assertEquals(
+            -PredictiveBackGeometry.outgoingDirection(NavigationEvent.EDGE_RIGHT) * 0.06f,
+            PredictiveBackGeometry.incomingInitialOffsetFraction(NavigationEvent.EDGE_RIGHT),
+        )
+
         val predSearchLeft = NavTransitions.predictiveSearchPopContentTransform(NavigationEvent.EDGE_LEFT)
         val predSearchRight = NavTransitions.predictiveSearchPopContentTransform(NavigationEvent.EDGE_RIGHT)
         assertEquals(-1f, predSearchLeft.targetContentZIndex)

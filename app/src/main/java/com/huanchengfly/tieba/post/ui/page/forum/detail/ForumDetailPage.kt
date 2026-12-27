@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.designsystem.theme.BebasFamily
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.ui.component.Chip
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.ui.models.forum.ForumManager
@@ -70,6 +71,7 @@ fun ForumDetailPage(
         onReload = viewModel::reload,
     ) {
         Scaffold(
+            containerColor = MaterialTheme.colorScheme.m3ePageCanvas,
             topBar = {
                 com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar(
                     title = stringResource(id = R.string.title_forum_info),

@@ -611,7 +611,7 @@ fun ForumPage(
                     )
 
                     AnimatedVisibility(
-                        visible = isScrolledDown,
+                        visible = isScrolledDown && canSortCurrentTab,
                         enter = if (reduceMotion) fadeIn(tween(120)) else expandHorizontally(
                             animationSpec = spring(
                                 dampingRatio = Spring.DampingRatioMediumBouncy,

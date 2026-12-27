@@ -164,7 +164,7 @@ private fun AboutHeroCard(
                     .graphicsLayer {
                         clip = true
                         shape = SquircleShape.Classic
-                        shadowElevation = 1.dp.toPx()
+                        shadowElevation = 0f
                     }
                     .background(color = backgroundColor)
                     .clickable {

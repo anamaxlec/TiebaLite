@@ -26,6 +26,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -46,6 +47,7 @@ import com.huanchengfly.tieba.post.ui.models.user.PostListItem
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.user.post.UserPostViewModel.Companion.UserPostVmFactory
 import com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar
+import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
 import com.huanchengfly.tieba.post.ui.widgets.compose.Card
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultBackToTopFAB
@@ -55,6 +57,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.defaultBottomIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import kotlinx.coroutines.launch
 
 @Composable
 fun UserPostList(
@@ -131,13 +134,16 @@ fun UserPostPage(
     viewModel: UserPostViewModel = hiltViewModel<UserPostViewModel, UserPostVmFactory> { it.create(uid) },
 ) {
     val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val scaffoldContentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp + ExtendedFabHeight)
+    val scaffoldContentPadding = PaddingValues(top = 4.dp, bottom = 32.dp + ExtendedFabHeight)
 
-    val onBackToTopClicked: () -> Unit = remember { {
-        listState.requestScrollToItem(0)
-        scrollBehavior.state.contentOffset = 0f
-        scrollBehavior.state.heightOffset = 0f
+    val onBackToTopClicked: () -> Unit = remember(listState, coroutineScope, scrollBehavior) { {
+        coroutineScope.launch {
+            listState.m3eSmoothScrollToTop()
+            scrollBehavior.state.contentOffset = 0f
+            scrollBehavior.state.heightOffset = 0f
+        }
     } }
 
     MyScaffold(

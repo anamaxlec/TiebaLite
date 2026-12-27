@@ -37,6 +37,7 @@ import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ComposeUiFlags
@@ -65,7 +66,9 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingPillContainer
 import com.huanchengfly.tieba.post.core.ui.component.M3EMediumTopAppBar
 import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
+import com.huanchengfly.tieba.post.core.ui.component.m3eTopAppBarColors
 import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
+import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
 import com.huanchengfly.tieba.post.ui.models.user.ConcernType
 import com.huanchengfly.tieba.post.ui.models.user.FollowUser
 import com.huanchengfly.tieba.post.ui.page.user.followlist.FollowListViewModel.Companion.FollowListFilter
@@ -83,6 +86,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.stickyHeaderBackground
 import com.huanchengfly.tieba.post.utils.LocalAccount
+import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 private val FollowListFilter.contentDescription: Int
@@ -106,6 +110,7 @@ fun FollowListPage(
 ) {
     val showActions = (uid == 0L || uid == LocalAccount.current?.uid)
     val lazyListState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val snackbarHostState = rememberSnackbarHostState()
 
@@ -144,8 +149,10 @@ fun FollowListPage(
                                 text = stringResource(R.string.btn_refresh),
                                 icon = Icons.Rounded.Refresh
                             ) {
-                                lazyListState.requestScrollToItem(0)
-                                scrollBehavior.state.contentOffset = 0f
+                                coroutineScope.launch {
+                                    lazyListState.m3eSmoothScrollToTop()
+                                    scrollBehavior.state.contentOffset = 0f
+                                }
                                 viewModel.onRefresh()
                             }
 
@@ -153,8 +160,10 @@ fun FollowListPage(
                                 text = stringResource(R.string.btn_back_to_top),
                                 icon = Icons.Rounded.VerticalAlignTop,
                                 onClick = {
-                                    lazyListState.requestScrollToItem(0)
-                                    scrollBehavior.state.contentOffset = 0f
+                                    coroutineScope.launch {
+                                        lazyListState.m3eSmoothScrollToTop()
+                                        scrollBehavior.state.contentOffset = 0f
+                                    }
                                 }
                             )
                         },
@@ -321,7 +330,7 @@ private fun FollowList(
         }
 
         stickyHeader(key = HeaderContentType, contentType = HeaderContentType) {
-            val colors = TopAppBarDefaults.topAppBarColors()
+            val colors = m3eTopAppBarColors()
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

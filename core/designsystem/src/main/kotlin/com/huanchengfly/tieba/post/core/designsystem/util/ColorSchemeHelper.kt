@@ -5,6 +5,7 @@ import androidx.compose.material3.TopAppBarColors
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils.calculateLuminance
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 
 val ColorScheme.isTranslucent: Boolean
     get() = surface == Color.Transparent
@@ -13,8 +14,8 @@ val ColorScheme.isDarkScheme: Boolean
     get() = isColorLight(onSurface)
 
 fun ColorScheme.createTopAppBarColors(
-    containerColor: Color = surface,
-    scrolledContainerColor: Color = surfaceContainer,
+    containerColor: Color = m3ePageCanvas,
+    scrolledContainerColor: Color = m3ePageCanvas,
     navigationIconContentColor: Color = onSurface,
     titleContentColor: Color = onSurface,
     actionIconContentColor: Color = onSurfaceVariant,

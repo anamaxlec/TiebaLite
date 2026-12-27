@@ -15,9 +15,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +42,9 @@ import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.ui.component.M3ELargeTopAppBar
 import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
+import com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShape
+import com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap
+import com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding
 import com.huanchengfly.tieba.post.ui.models.Author
 import com.huanchengfly.tieba.post.ui.models.ThreadStore
 import com.huanchengfly.tieba.post.ui.page.Destination.Thread
@@ -60,11 +65,13 @@ fun ThreadStorePage(
     navigator: Navigator,
     viewModel: ThreadStoreViewModel = hiltViewModel()
 ) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     MyScaffold(
         topBar = {
             M3ELargeTopAppBar(
                 title = stringResource(id = R.string.title_my_collect),
                 onBack = navigator::navigateUp,
+                scrollBehavior = scrollBehavior,
             )
         },
         backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
@@ -115,11 +122,12 @@ fun ThreadStorePage(
                 )
             }
 
+            val outerH = m3eFeedOuterHorizontalPadding
             val listContentPadding = PaddingValues(
-                start = contentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 8.dp,
-                end = contentPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 8.dp,
+                start = contentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + outerH,
+                end = contentPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + outerH,
                 top = M3ESpacing.Sm,
-                bottom = M3ESpacing.Xxl,
+                bottom = contentPadding.calculateBottomPadding() + M3ESpacing.Xxl,
             )
 
             PullToRefreshBox(
@@ -130,9 +138,11 @@ fun ThreadStorePage(
             ) {
                 val data = uiState.data
                 SwipeUpLazyLoadColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = listContentPadding,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(m3eFeedCardVerticalGap),
                     isLoading = uiState.isLoadingMore,
                     onLoad = viewModel::onLoadMore,
                     onLazyLoad = viewModel::onLoadMore.takeIf { uiState.hasMore },
@@ -176,7 +186,7 @@ private fun StoreItem(
         val colorScheme = MaterialTheme.colorScheme
         Surface(
             modifier = modifier.fillMaxWidth(),
-            shape = com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape(position, outerRadius = 16.dp, innerRadius = 4.dp),
+            shape = m3eFeedCardShape(position),
             color = colorScheme.m3eCardContainer,
             contentColor = colorScheme.onSurface,
         ) {

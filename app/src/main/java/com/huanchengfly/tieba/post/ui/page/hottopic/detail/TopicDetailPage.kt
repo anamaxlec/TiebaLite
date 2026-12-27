@@ -41,7 +41,11 @@ import com.huanchengfly.tieba.post.arch.isOverlapping
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.designsystem.util.isTranslucent
 import com.huanchengfly.tieba.post.core.network.model.TopicInfoBean
+import com.huanchengfly.tieba.post.core.ui.component.M3EBackButton
+import com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar
+import com.huanchengfly.tieba.post.core.ui.component.m3eTopAppBarColors
 import com.huanchengfly.tieba.post.core.ui.util.isListDetail
+import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.ui.page.hottopic.detail.TopicDetailViewModel.Companion.TopicDetailVmFactory
 import com.huanchengfly.tieba.post.ui.page.hottopic.detail.TopicDetailViewModel.Companion.feedId
@@ -49,7 +53,6 @@ import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
 import com.huanchengfly.tieba.post.ui.page.main.explore.personalized.ThreadBlockedTip
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadLikeUiEvent
 import com.huanchengfly.tieba.post.ui.utils.rememberScrollOrientationConnection
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlurScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopAppBar
@@ -92,7 +95,7 @@ fun TopicDetailPage(
     viewModel.uiEvent.collectUiEventWithLifecycle {
         when (it) {
             is TopicDetailUiEvent.RefreshSuccess -> coroutineScope.launch {
-                lazyListState.scrollToItem(0, 0)
+                lazyListState.m3eSmoothScrollToTop()
             }
 
             is ThreadLikeUiEvent -> toastShort(it.toMessage(context = this))
@@ -104,12 +107,20 @@ fun TopicDetailPage(
     val scrollOrientationConnection = rememberScrollOrientationConnection()
 
     BlurScaffold(
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
         topHazeBlock = {
             blurEnabled = scrollBehavior.isOverlapping && !animatedContentScope.transition.isRunning
         },
         topBar = {
-            uiState.topicInfo?.let {
-                TopicToolbar(topicInfo = it, onBack = onBack, scrollBehavior = scrollBehavior)
+            val info = uiState.topicInfo
+            if (info != null) {
+                TopicToolbar(topicInfo = info, onBack = onBack, scrollBehavior = scrollBehavior)
+            } else {
+                M3ETopAppBar(
+                    title = stringResource(id = R.string.title_topic, topicName),
+                    onBack = onBack,
+                    scrollBehavior = scrollBehavior,
+                )
             }
         },
         floatingActionButton = {
@@ -118,7 +129,7 @@ fun TopicDetailPage(
             }
             DefaultBackToTopFAB(visible = fabVisible) {
                 coroutineScope.launch {
-                    lazyListState.animateScrollToItem(0)
+                    lazyListState.m3eSmoothScrollToTop()
                     scrollBehavior.state.contentOffset = 0f
                 }
             }
@@ -146,7 +157,7 @@ fun TopicDetailPage(
                     SwipeUpLazyLoadColumn(
                         modifier = Modifier.fillMaxSize(),
                         state = lazyListState,
-                        contentPadding = contentPadding + PaddingValues(top = 4.dp),
+                        contentPadding = contentPadding + PaddingValues(top = 4.dp, bottom = 88.dp),
                         verticalArrangement = Arrangement.spacedBy(com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap),
                         isLoading = uiState.isLoadingMore,
                         onLazyLoad = viewModel::onLoadMore.takeIf { uiState.hasMore },
@@ -193,7 +204,7 @@ private fun TopicToolbar(
     scrollBehavior: TopAppBarScrollBehavior? = null,
     onBack: () -> Unit = {},
 ) {
-    val topAppBarColors = TiebaLiteTheme.topAppBarColors
+    val topAppBarColors = m3eTopAppBarColors()
 
     Box(
         modifier = modifier,
@@ -244,7 +255,10 @@ private fun TopicToolbar(
                 }
             },
             navigationIcon = {
-                BackNavigationIcon(onBackPressed = onBack)
+                M3EBackButton(
+                    onClick = onBack,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
             },
             expandedHeight = TopicToolbarExpandedHeight,
             colors = topAppBarColors.copy(

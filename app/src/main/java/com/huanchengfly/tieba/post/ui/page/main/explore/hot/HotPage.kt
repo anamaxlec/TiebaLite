@@ -252,16 +252,10 @@ fun HotPage(
                         val pos = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, threadList.size)
                         FeedCard(
                             modifier = Modifier
-                                .then(
-                                    if (useCardLayout) Modifier.padding(horizontal = 8.dp)
-                                        .clip(RoundedCornerShape(M3ERadius.Medium))
-                                        .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow)
-                                    else Modifier.exploreFeedItemModifier(cardLayout = false, position = pos)
-                                )
+                                .exploreFeedItemModifier(cardLayout = useCardLayout, position = pos)
                                 .onNotNull(itemPlacementSpec) {
                                     animateItem(fadeInSpec = null, placementSpec = it, fadeOutSpec = null)
-                                }
-                                .then(itemModifier),
+                                },
                             thread = thread,
                             onClick = threadClickListeners.onClicked,
                             onLike = viewModel::onThreadLikeClicked,

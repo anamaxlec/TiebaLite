@@ -1,22 +1,13 @@
 package com.huanchengfly.tieba.post.ui.common.theme.compose
 
 import android.os.Build
-import androidx.compose.animation.core.AnimationConstants.DefaultDurationMillis
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -24,9 +15,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.core.designsystem.theme.Blue200
@@ -56,61 +45,40 @@ fun genPaletteColors(): List<Color> {
 
 @Composable
 fun rememberAnimatedGradientBrush(colors: List<Color> = genPaletteColors()): State<Brush> {
-    val brushSize = 600.0f
-    val transition = rememberInfiniteTransition(label = "BrushOffsetTransition")
-    val targetOffset = with(LocalDensity.current) { 1200.dp.toPx() }
-    val offset by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = targetOffset,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = DefaultDurationMillis * 100, easing = LinearEasing),
-        ),
-        label = "OffsetTransition"
-    )
-
-    return rememberUpdatedState(
+    val brush = remember(colors) {
         Brush.linearGradient(
             colors = colors,
-            start = Offset(offset, offset),
-            end = Offset(offset + brushSize, offset + brushSize),
-            tileMode = TileMode.Mirror
+            start = Offset.Zero,
+            end = Offset(1000f, 1000f),
         )
-    )
+    }
+    return rememberUpdatedState(brush)
 }
 
 /**
- * Draw the given palette colors as a background with animated gradient effect.
- *
- * @see genPaletteColors
- * @see Modifier.blur
- *
- * @param colors Palette colors
- * @param shape Shape of this background
- * @param blurRadius Blur Radius of the gradient background, only works on Android 12 and above
- * */
+ * Draw the given palette colors as a calm static tonal gradient background without
+ * GPU-heavy infinite animations or RenderEffect blur passes.
+ */
 @Composable
 fun PaletteBackground(
     modifier: Modifier = Modifier,
     colors: List<Color> = genPaletteColors(),
     shape: Shape = RectangleShape,
-    blurRadius: Dp = 48.dp,
+    @Suppress("UNUSED_PARAMETER") blurRadius: Dp = 0.dp,
     content: (@Composable BoxScope.() -> Unit)? = null
 ) {
-    val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurRadius > Dp.Hairline) {
-        Modifier.blur(radius = blurRadius, edgeTreatment = BlurredEdgeTreatment.Rectangle)
-    } else {
-        Modifier
-    }
-
     StrongBox(
         modifier = modifier.onCase(shape != RectangleShape) { clip(shape) }
     ) {
-        val brush by rememberAnimatedGradientBrush(colors)
-        // Avoid blurring the content
         Box(
-            modifier = blurModifier
+            modifier = Modifier
                 .matchParentSize()
                 .drawWithCache {
+                    val brush = Brush.linearGradient(
+                        colors = colors,
+                        start = Offset.Zero,
+                        end = Offset(size.width.coerceAtLeast(1f), size.height.coerceAtLeast(1f)),
+                    )
                     onDrawWithContent { drawRect(brush) }
                 }
         )

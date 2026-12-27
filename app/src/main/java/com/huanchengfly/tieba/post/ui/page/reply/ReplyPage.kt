@@ -187,7 +187,7 @@ fun ReplyPageBottomSheet(
         Surface(
             shape = RoundedCornerShape(topStart = M3ERadius.Sheet, topEnd = M3ERadius.Sheet),
             color = MaterialTheme.colorScheme.m3eFloatingContainer,
-            shadowElevation = 8.dp,
+            shadowElevation = 0.dp,
         ) {
             ReplyPageContent(
                 viewModel = viewModel,

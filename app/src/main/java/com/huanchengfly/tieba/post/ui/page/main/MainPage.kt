@@ -914,7 +914,7 @@ private fun predictiveTransition(
                     ),
                     initialOffsetX = {
                         val dir = com.huanchengfly.tieba.post.ui.common.PredictiveBackGeometry.outgoingDirection(swipeEdge)
-                        dir * it * 6 / 100
+                        -dir * it * 6 / 100
                     },
                 ) + fadeIn(androidx.compose.animation.core.tween(200), initialAlpha = 0.6f),
                 initialContentExit = slideOutHorizontally(
@@ -949,7 +949,7 @@ private val SlideRtl: ContentTransform by unsafeLazy {
         slideInHorizontally(MAIN_TAB_SPATIAL_SPEC, initialOffsetX = { -it / 24 }) + MAIN_TAB_FADE_IN,
         slideOutHorizontally(MAIN_TAB_SPATIAL_SPEC, targetOffsetX = { it / 32 }) + fadeOut(
             androidx.compose.material3.MotionScheme.expressive().fastEffectsSpec(),
-            targetAlpha = 0.85f,
+            targetAlpha = 0f,
         ),
         targetContentZIndex = 1f,
         sizeTransform = null,
@@ -961,7 +961,7 @@ private val SlideLtr: ContentTransform by unsafeLazy {
         slideInHorizontally(MAIN_TAB_SPATIAL_SPEC, initialOffsetX = { it / 24 }) + MAIN_TAB_FADE_IN,
         slideOutHorizontally(MAIN_TAB_SPATIAL_SPEC, targetOffsetX = { -it / 32 }) + fadeOut(
             androidx.compose.material3.MotionScheme.expressive().fastEffectsSpec(),
-            targetAlpha = 0.85f,
+            targetAlpha = 0f,
         ),
         targetContentZIndex = 1f,
         sizeTransform = null,
@@ -973,7 +973,7 @@ private val SlideTtb: ContentTransform by unsafeLazy {
         slideInHorizontally(MAIN_TAB_SPATIAL_SPEC, initialOffsetX = { it / 32 }) + MAIN_TAB_FADE_IN,
         slideOutHorizontally(MAIN_TAB_SPATIAL_SPEC, targetOffsetX = { -it / 48 }) + fadeOut(
             androidx.compose.material3.MotionScheme.expressive().fastEffectsSpec(),
-            targetAlpha = 0.85f,
+            targetAlpha = 0f,
         ),
         targetContentZIndex = 1f,
         sizeTransform = null,
@@ -985,7 +985,7 @@ private val SlideBtt: ContentTransform by unsafeLazy {
         slideInHorizontally(MAIN_TAB_SPATIAL_SPEC, initialOffsetX = { -it / 32 }) + MAIN_TAB_FADE_IN,
         slideOutHorizontally(MAIN_TAB_SPATIAL_SPEC, targetOffsetX = { it / 48 }) + fadeOut(
             androidx.compose.material3.MotionScheme.expressive().fastEffectsSpec(),
-            targetAlpha = 0.85f,
+            targetAlpha = 0f,
         ),
         targetContentZIndex = 1f,
         sizeTransform = null,

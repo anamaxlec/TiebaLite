@@ -246,7 +246,7 @@ private fun ThreadColumnWithStickyHeader(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.m3eCardContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 1.dp,
+        shadowElevation = 0.dp,
     ) {
         LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {
             item(contentType = Type.FirstPost) {

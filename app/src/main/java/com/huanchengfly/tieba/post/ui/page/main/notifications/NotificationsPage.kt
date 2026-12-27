@@ -127,14 +127,14 @@ fun NotificationsPage(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     type = NotificationsType.entries[it],
                     onNavigate = onNavigate,
-                    listState = listStates[pagerState.currentPage],
+                    listState = listStates[it],
                     contentPadding = contentPadding
                 )
 
                 Type.LikeMe -> ReceivedLikesListPage(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     onNavigate = onNavigate,
-                    listState = listStates[pagerState.currentPage],
+                    listState = listStates[it],
                     contentPadding = contentPadding
                 )
             }

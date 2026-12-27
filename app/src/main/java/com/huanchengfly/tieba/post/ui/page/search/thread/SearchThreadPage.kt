@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -98,13 +99,15 @@ fun SearchThreadPage(
             ) {
                 itemsIndexed(data, key = { _, it -> it.lazyListKey }) { index, item ->
                     val position = M3EGroupPosition.of(index = index, count = data.size)
+                    val cardShape = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShape(position)
                     Box(
                         modifier = Modifier
                             .animateItem()
                             .fillMaxWidth()
+                            .clip(cardShape)
                             .background(
                                 color = MaterialTheme.colorScheme.m3eCardContainer,
-                                shape = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShape(position),
+                                shape = cardShape,
                             )
                     ) {
                         SearchThreadItem(

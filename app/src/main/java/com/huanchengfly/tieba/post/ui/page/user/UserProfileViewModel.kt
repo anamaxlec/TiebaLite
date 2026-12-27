@@ -1,7 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.user
 
 import android.content.Context
-import android.os.Build
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.viewModelScope
 import com.huanchengfly.tieba.post.arch.BaseStateViewModel
@@ -10,9 +9,6 @@ import com.huanchengfly.tieba.post.arch.TbLiteExceptionHandler
 import com.huanchengfly.tieba.post.arch.UiEvent
 import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.arch.stateInViewModel
-import com.huanchengfly.tieba.post.components.imageProcessor.ImageProcessor
-import com.huanchengfly.tieba.post.components.imageProcessor.RenderEffectImageProcessor
-import com.huanchengfly.tieba.post.components.imageProcessor.RenderScriptImageProcessor
 import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.core.database.model.BlockUser
 import com.huanchengfly.tieba.post.core.database.model.UserProfile
@@ -120,16 +116,6 @@ class UserProfileViewModel @AssistedInject constructor(
             _uiState.update { it.copy(isRefreshing = false, isLoadingPermList = false, error = e) }
         }
     }
-
-    private val _imageProcessor: Lazy<ImageProcessor> = lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            RenderEffectImageProcessor()
-        } else {
-            RenderScriptImageProcessor(context)
-        }
-    }
-    val imageProcessor: ImageProcessor
-        get() = _imageProcessor.value
 
     init {
         refreshInternal(forceRefresh = false)
@@ -241,12 +227,6 @@ class UserProfileViewModel @AssistedInject constructor(
         }
         .onSuccess {
             _uiState.update { it.copy(isLoadingPermList = false, permList = permList) }
-        }
-    }
-
-    override fun onCleared() {
-        if (_imageProcessor.isInitialized()) {
-            imageProcessor.cleanup()
         }
     }
 

@@ -27,7 +27,6 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarExitDirection
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -89,7 +88,7 @@ fun CopyTextDialogPage(
             contentAlignment = Alignment.Center
         ) {
             val colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
-            val fabElevation = FloatingActionButtonDefaults.loweredElevation()
+            val fabElevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
 
             Row(
                 modifier = Modifier
@@ -110,7 +109,7 @@ fun CopyTextDialogPage(
                         onBack()
                     },
                     containerColor = colors.toolbarContainerColor,
-                    contentColor = LocalContentColor.current,
+                    contentColor = colors.toolbarContentColor,
                     elevation = fabElevation
                 )
 
@@ -155,7 +154,12 @@ fun CopyTextDialogPage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(16.dp)
+                        .padding(
+                            start = 16.dp,
+                            top = 16.dp,
+                            end = 16.dp,
+                            bottom = 16.dp + ExtendedFabHeight + FloatingToolbarDefaults.ScreenOffset,
+                        )
                 ) {
                     Text(
                         text = text,

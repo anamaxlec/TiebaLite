@@ -52,6 +52,7 @@ import com.huanchengfly.tieba.post.ui.utils.rememberScrollOrientationConnection
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlurScaffold
 import com.huanchengfly.tieba.post.core.ui.component.M3ETopAppBar
 import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
+import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eElevatedContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
@@ -92,7 +93,7 @@ private fun TopicImage(
             text = "${index + 1}",
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = if (index < 3) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
             fontFamily = BebasFamily,
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -178,7 +179,7 @@ private fun HotTopicList(
                     scrollBehavior = scrollBehavior,
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.m3ePageCanvas,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        scrolledContainerColor = MaterialTheme.colorScheme.m3ePageCanvas,
                     ),
                 )
             },
@@ -188,7 +189,7 @@ private fun HotTopicList(
                 }
                 DefaultBackToTopFAB(visible = fabVisible) {
                     coroutineScope.launch {
-                        lazyListState.animateScrollToItem(0)
+                        lazyListState.m3eSmoothScrollToTop()
                         scrollBehavior.state.contentOffset = 0f
                     }
                 }
@@ -202,6 +203,7 @@ private fun HotTopicList(
                     contentPadding = contentPaddings,
                 ) {
                     MyLazyColumn(
+                        state = lazyListState,
                         modifier = Modifier
                             .nestedScroll(connection = scrollOrientationConnection)
                             .nestedScroll(scrollBehavior.nestedScrollConnection),

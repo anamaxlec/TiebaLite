@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -116,14 +117,16 @@ fun SearchUserPage(
                     }
 
                     item(key = exactMatchUser.id) {
+                        val shape = m3eGroupedShape(M3EGroupPosition.Single)
                         SearchUserItem(
                             user = exactMatchUser,
                             onClick = onUserClickedListener,
                             modifier = Modifier
                                 .animateItem()
+                                .clip(shape)
                                 .background(
                                     color = MaterialTheme.colorScheme.m3eGroupedItemContainer,
-                                    shape = m3eGroupedShape(M3EGroupPosition.Single),
+                                    shape = shape,
                                 ),
                         )
                     }
@@ -138,15 +141,17 @@ fun SearchUserPage(
                         )
                     }
                     itemsIndexed(fuzzyMatchUsers, key = { _, it -> it.id }) { index, user ->
+                        val shape = m3eGroupedShape(M3EGroupPosition.of(index, fuzzyMatchUsers.size))
                         SearchUserItem(
                             user = user,
                             onClick = onUserClickedListener,
                             modifier = Modifier
                                 .animateItem()
                                 .padding(bottom = if (index < fuzzyMatchUsers.lastIndex) M3ESpacing.GroupItemGap else 0.dp)
+                                .clip(shape)
                                 .background(
                                     color = MaterialTheme.colorScheme.m3eGroupedItemContainer,
-                                    shape = m3eGroupedShape(M3EGroupPosition.of(index, fuzzyMatchUsers.size)),
+                                    shape = shape,
                                 ),
                         )
                     }

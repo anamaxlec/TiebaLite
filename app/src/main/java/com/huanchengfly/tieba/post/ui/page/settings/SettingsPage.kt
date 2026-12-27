@@ -33,6 +33,7 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.data.model.settings.Settings
 import com.huanchengfly.tieba.post.core.database.model.Account
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.navigation.popUpNavigate
 import com.huanchengfly.tieba.post.core.ui.component.M3ELargeTopAppBar
@@ -227,6 +228,7 @@ fun <T> SettingsScaffold(
 
     MyScaffold(
         modifier = modifier,
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
         topBar = {
             if (isListDetail) return@MyScaffold
             SettingsTopAppBar(
@@ -265,6 +267,7 @@ fun SettingsScaffold(
 
     MyScaffold(
         modifier = modifier,
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
         topBar = {
             if (isListDetail) return@MyScaffold
             SettingsTopAppBar(

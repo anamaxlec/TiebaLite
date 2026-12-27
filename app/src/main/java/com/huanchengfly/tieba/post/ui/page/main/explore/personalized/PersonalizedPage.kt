@@ -51,6 +51,7 @@ import com.huanchengfly.tieba.post.core.ui.component.FeedLazyVerticalStaggeredGr
 import com.huanchengfly.tieba.post.core.ui.component.defaultGridCells
 import com.huanchengfly.tieba.post.core.ui.component.isList
 import com.huanchengfly.tieba.post.core.ui.modifier.onCase
+import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.ui.models.explore.Dislike
 import com.huanchengfly.tieba.post.ui.page.main.explore.LaunchedFabStateEffect
@@ -90,7 +91,7 @@ fun PersonalizedPage(
     viewModel.uiEvent.collectUiEventWithLifecycle {
         when (it) {
             is PersonalizedUiEvent.RefreshSuccess -> coroutineScope.launch {
-                gridState.scrollToItem(0)
+                gridState.m3eSmoothScrollToTop()
                 refreshCount = it.count // Show refresh tip
                 delay(2000)
                 refreshCount = 0        // Hide refresh tip
@@ -222,7 +223,11 @@ private fun RefreshTip(modifier: Modifier = Modifier, refreshCount: Int) {
         modifier = modifier,
         shape = CircleShape,
         color = MaterialTheme.colorScheme.primary,
-        shadowElevation = 4.dp
+        shadowElevation = 0.dp,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+        ),
     ) {
         Text(
             text = stringResource(id = R.string.toast_feed_refresh, refreshCount),
