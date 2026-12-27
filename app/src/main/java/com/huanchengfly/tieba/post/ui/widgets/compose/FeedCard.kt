@@ -95,7 +95,9 @@ import com.huanchengfly.tieba.post.core.network.model.protos.Media
 import com.huanchengfly.tieba.post.core.network.model.protos.OriginThreadInfo
 import com.huanchengfly.tieba.post.core.network.model.protos.VideoInfo
 import com.huanchengfly.tieba.post.core.ui.ProvideContentColorTextStyle
+import com.huanchengfly.tieba.post.core.ui.animation.localSharedAvatarElement
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
+import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowWidthCompact
 import com.huanchengfly.tieba.post.core.ui.modifier.block
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
@@ -313,6 +315,7 @@ fun ForumInfoChip(
     modifier: Modifier = Modifier,
     forumName: String,
     avatarUrl: String? = null,
+    transitionKey: String? = null,
     onClick: () -> Unit
 ) {
     Row(
@@ -328,7 +331,10 @@ fun ForumInfoChip(
         avatarUrl?.let {
             Avatar(
                 data = avatarUrl,
-                modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .aspectRatio(1f)
+                    .localSharedAvatarElement(ForumAvatarSharedBoundsKey(forumName, transitionKey)),
                 shape = CircleShape
             )
         }
@@ -638,6 +644,7 @@ fun FeedCard(
                         ForumInfoChip(
                             forumName = forumName,
                             avatarUrl = forumAvatar,
+                            transitionKey = thread.id.toString(),
                             onClick = { onClickForum(thread) }
                         )
                     }

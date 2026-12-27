@@ -183,8 +183,14 @@ private fun DislikeMenu(
                 },
                 modifier = modifier,
                 offset = DpOffset.Zero,
-                shape = menuShape,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                ),
             ) {
                 MenuScope(menuState, onDismiss = onDismiss).menuContent()
             }

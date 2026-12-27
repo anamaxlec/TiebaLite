@@ -1,12 +1,15 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose.preference
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.Interaction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -128,7 +131,10 @@ fun <T> SegmentedListPreference(
             expanded = expanded,
             onDismissRequest = onDismissRequest,
         ) {
-            val itemShapes = MenuDefaults.itemShapes() // Single group
+            val itemShapes = MenuDefaults.itemShapes(
+                shape = RoundedCornerShape(14.dp),
+                selectedShape = RoundedCornerShape(14.dp),
+            )
             val itemContentPadding = if (optionsIconSupplier == null) {
                 MenuDefaults.DropdownMenuSelectableItemContentPadding
             } else {
@@ -137,8 +143,15 @@ fun <T> SegmentedListPreference(
             val itemColors = MenuDefaults.selectableItemColors()
 
             DropdownMenuGroup(
-                shapes = MenuDefaults.groupShapes(),
-                containerColor = MaterialTheme.colorScheme.m3eFloatingContainer,
+                shapes = MenuDefaults.groupShapes(
+                    shape = RoundedCornerShape(20.dp),
+                    inactiveShape = RoundedCornerShape(20.dp),
+                ),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
             ) {
                 options.forEach { (option: T, optionLabel: String) ->
                     val checked = option == value

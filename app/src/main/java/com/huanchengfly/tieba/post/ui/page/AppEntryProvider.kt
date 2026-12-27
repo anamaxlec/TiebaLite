@@ -113,7 +113,13 @@ fun EntryProviderScope<NavKey>.appEntry(
         )
     }
 
-    entry<Destination.ForumSearchPost> { navKey ->
+    entry<Destination.ForumSearchPost>(
+        metadata = NavDisplay.transitionSpec { NavTransitions.searchEnterContentTransform() } +
+            NavDisplay.popTransitionSpec { NavTransitions.searchPopContentTransform() } +
+            NavDisplay.predictivePopTransitionSpec { swipeEdge ->
+                NavTransitions.predictiveSearchPopContentTransform(swipeEdge)
+            },
+    ) { navKey ->
         ForumSearchPostPage(
             forumName = navKey.forumName,
             forumId = navKey.forumId,

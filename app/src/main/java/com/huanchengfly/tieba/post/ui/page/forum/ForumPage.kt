@@ -9,10 +9,19 @@ import androidx.compose.animation.core.AnimationConstants
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.runtime.mutableStateMapOf
+import com.huanchengfly.tieba.post.core.data.model.settings.ForumSortType
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EDualIslandActionFab
+import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
+import com.huanchengfly.tieba.post.core.ui.animation.localSharedAvatarElement
+import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -194,7 +203,7 @@ private fun ForumAvatar(
                     PhotoViewActivity.launchSinglePhoto(context, url = avatar)
                 }
                 .onCase(!isListDetail()) {
-                    localSharedBounds(ForumAvatarSharedBoundsKey(forum, transitionKey))
+                    localSharedAvatarElement(ForumAvatarSharedBoundsKey(forum, transitionKey))
                 },
         )
     }
@@ -229,7 +238,12 @@ fun ForumPage(
     }
     val forumSortTypes = viewModel.forumSortTypes
     val defaultSortType = LocalHabitSettings.current.forumSortType
+    // Reactive SnapshotStateMap mirrors viewModel.forumSortTypes so the bottom sort capsule updates instantly.
+    val reactiveSortTypes = remember { mutableStateMapOf<Int, Int>() }
+    val reduceMotion = rememberM3EReduceMotion()
     var signBurstKey by remember { mutableIntStateOf(0) }
+    var refreshSpinDegrees by remember { mutableIntStateOf(0) }
+    var sortFlipDegrees by remember { mutableIntStateOf(0) }
 
     val pagerState = rememberPagerState { forumTabs.size }
     val listStates by rememberUpdatedState(rememberPagerListStates(pagerState.pageCount))
@@ -268,8 +282,10 @@ fun ForumPage(
             is ForumUiEvent.PinShortcut.Failure -> getString(R.string.toast_send_to_desktop_failed, it.errorMsg)
 
             is ForumUiEvent.ScrollToTop -> {
-                val index = forumTabs.indexOfFirst { tab -> tab.tabId == it.tabId}
-                listStates.getOrNull(index)?.scrollToTop(scrollBehavior)
+                val index = forumTabs.indexOfFirst { tab -> tab.tabId == it.tabId }
+                scrollBehavior.state.contentOffset = 0f
+                scrollBehavior.state.heightOffset = 0f
+                listStates.getOrNull(index)?.m3eSmoothScrollToTop(reduceMotion = reduceMotion)
             }
 
             else -> it.toString()
@@ -354,7 +370,6 @@ fun ForumPage(
                     Text(
                         text = stringResource(id = R.string.title_forum, forumName),
                         modifier = Modifier
-                            .localSharedBounds(ForumTitleSharedBoundsKey(forumName, transitionKey))
                             .clickableNoIndication(enabled = forumData != null, onClick = onTitleClicked),
                         maxLines = 1,
                         overflow = TextOverflow.MiddleEllipsis,
@@ -428,6 +443,7 @@ fun ForumPage(
                         val currentTabId = forumTabs[pagerState.currentPage].tabId
                         viewModel.onSortTypeChanged(currentTabId, newSortType)
                         forumSortTypes[currentTabId] = newSortType
+                        reactiveSortTypes[currentTabId] = newSortType
                     },
                 )
 
@@ -462,7 +478,7 @@ fun ForumPage(
             screenPadding = contentPadding
         ) {
             if (forumData != null) {
-                val listContentPadding = contentPadding + PaddingValues(bottom = M3EMetrics.FloatingToolbarBottomClearance)
+                val listContentPadding = contentPadding + PaddingValues(bottom = M3EMetrics.FloatingToolbarBottomClearance + 4.dp)
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier
@@ -508,74 +524,118 @@ fun ForumPage(
             val currentListState = listStates.getOrNull(currentTabIndex)
             val isScrolledDown = currentListState?.canScrollBackward == true
             val canSortCurrentTab = currentTabId != TAB_FORUM_GOOD
-            val sortType = forumSortTypes.getOrDefault(currentTabId, defaultSortType)
+            val sortType = reactiveSortTypes[currentTabId] ?: forumSortTypes.getOrDefault(currentTabId, defaultSortType)
+            val isSendSort = sortType == ForumSortType.BY_SEND
             val shortSortLabel = stringResource(
-                if (sortType == com.huanchengfly.tieba.post.core.data.model.settings.ForumSortType.BY_SEND) {
-                    R.string.sort_label_send
-                } else {
-                    R.string.sort_label_reply
-                }
+                if (isSendSort) R.string.sort_label_send else R.string.sort_label_reply
             )
             val chipTitle = currentTab?.tabName.orEmpty()
-            val statusText = if (isScrolledDown) {
-                stringResource(R.string.btn_back_to_top)
-            } else if (canSortCurrentTab) {
+            val statusText = if (canSortCurrentTab) {
                 "$chipTitle · $shortSortLabel"
             } else {
                 chipTitle
             }
-            val capsuleProgress = remember(currentTabIndex) {
-                derivedStateOf {
-                    val info = currentListState?.layoutInfo ?: return@derivedStateOf 0.08f
-                    val total = info.totalItemsCount
-                    if (total <= 1) 0.08f else (info.visibleItemsInfo.firstOrNull()?.index ?: 0).toFloat() / total.toFloat()
+            val onToggleSortOrTop: () -> Unit = {
+                if (canSortCurrentTab) {
+                    val nextSort = if (isSendSort) ForumSortType.BY_REPLY else ForumSortType.BY_SEND
+                    forumSortTypes[currentTabId] = nextSort
+                    reactiveSortTypes[currentTabId] = nextSort
+                    sortFlipDegrees += 180
+                    viewModel.onSortTypeChanged(currentTabId, nextSort)
+                } else if (isScrolledDown) {
+                    coroutineScope.launch {
+                        scrollBehavior.state.contentOffset = 0f
+                        scrollBehavior.state.heightOffset = 0f
+                        currentListState?.m3eSmoothScrollToTop(reduceMotion = reduceMotion)
+                    }
+                } else {
+                    // On non-sortable tab already at top, jump straight back to 最新 tab.
+                    coroutineScope.launch { pagerState.animateScrollToPage(TAB_FORUM_LATEST) }
                 }
             }
+            val showPostAction = !LocalHabitSettings.current.hideReply
 
+            // Re:Source x M3E dual-island dock: interactive sort capsule + detached 52dp Search FAB
+            // (exact visual parity with the Home dock's trailing search circle!).
             M3EContextualCapsuleBar(
                 modifier = Modifier.align(Alignment.BottomCenter),
                 visible = toolbarVisible,
-                floatingActionButton = if (LocalHabitSettings.current.hideReply) {
-                    null
-                } else {
-                    {
-                        M3EFloatingToolbarPrimaryFab(
-                            icon = Icons.Rounded.PostAdd,
-                            contentDescription = stringResource(R.string.btn_post),
-                            onClick = {
-                                viewModel.onFabClicked(ForumFAB.POST, currentTabId)
-                            },
-                        )
-                    }
+                floatingActionButton = {
+                    M3EDualIslandActionFab(
+                        icon = Icons.Rounded.Search,
+                        contentDescription = stringResource(R.string.btn_search_in_forum),
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        contentKey = "forum_search",
+                        onClick = {
+                            forumData?.let { navigator.navigate(ForumSearchPost(forumName, it.id)) }
+                        },
+                    )
                 },
             ) {
                 M3ECapsuleStatusChip(
                     text = statusText,
-                    progress = { if (isScrolledDown) (0.15f + capsuleProgress.value * 0.85f) else 0.12f },
-                    leadingIcon = if (isScrolledDown) Icons.Rounded.ArrowUpward else null,
-                    onClick = {
-                        if (isScrolledDown) {
-                            viewModel.onFabClicked(ForumFAB.BACK_TO_TOP, currentTabId)
-                        } else {
-                            viewModel.onFabClicked(ForumFAB.REFRESH, currentTabId)
-                        }
-                    },
+                    progress = 0f,
+                    showProgressRail = false,
+                    active = canSortCurrentTab && isSendSort,
+                    leadingIcon = if (canSortCurrentTab) Icons.Rounded.SwapVert else if (isScrolledDown) Icons.Rounded.ArrowUpward else null,
+                    leadingIconRotationDegrees = if (canSortCurrentTab) sortFlipDegrees.toFloat() else 0f,
+                    onClick = onToggleSortOrTop,
                 )
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                M3ECapsuleAction(
-                    icon = Icons.Rounded.Refresh,
-                    contentDescription = stringResource(R.string.btn_refresh),
-                    onClick = {
-                        viewModel.onFabClicked(ForumFAB.REFRESH, currentTabId)
-                    },
-                )
-                M3ECapsuleAction(
-                    icon = Icons.Rounded.Search,
-                    contentDescription = stringResource(R.string.btn_search_in_forum),
-                    onClick = { forumData?.let { navigator.navigate(ForumSearchPost(forumName, it.id)) } },
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    if (showPostAction) {
+                        M3ECapsuleAction(
+                            icon = Icons.Rounded.PostAdd,
+                            contentDescription = stringResource(R.string.btn_post),
+                            selected = true,
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            onClick = { viewModel.onFabClicked(ForumFAB.POST, currentTabId) },
+                        )
+                    }
+
+                    M3ECapsuleAction(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = stringResource(R.string.btn_refresh),
+                        iconRotationDegrees = refreshSpinDegrees.toFloat(),
+                        onClick = {
+                            refreshSpinDegrees += 360
+                            viewModel.onFabClicked(ForumFAB.REFRESH, currentTabId)
+                        },
+                    )
+
+                    AnimatedVisibility(
+                        visible = isScrolledDown,
+                        enter = if (reduceMotion) fadeIn(tween(120)) else expandHorizontally(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                            expandFrom = Alignment.End,
+                        ) + fadeIn(tween(120)),
+                        exit = if (reduceMotion) fadeOut(tween(90)) else shrinkHorizontally(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                            shrinkTowards = Alignment.End,
+                        ) + fadeOut(tween(90)),
+                    ) {
+                        M3ECapsuleAction(
+                            icon = Icons.Rounded.ArrowUpward,
+                            contentDescription = stringResource(R.string.btn_back_to_top),
+                            onClick = {
+                                viewModel.onFabClicked(ForumFAB.BACK_TO_TOP, currentTabId)
+                            },
+                        )
+                    }
+                }
             }
         }
         }

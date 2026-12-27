@@ -133,26 +133,16 @@ fun ForumTab(
     if (tabs.isEmpty()) return
 
     val coroutineScope = rememberCoroutineScope()
-    val defaultSortType = LocalHabitSettings.current.forumSortType
     val haptic = LocalHapticFeedback.current
-    val sortEnabled by remember(pagerState) { computedStateOf { pagerState.currentPage != TAB_FORUM_GOOD } }
 
+    // Sort button removed from the tab strip to eliminate duplication; sort toggling lives directly
+    // inside the thumb-friendly floating bottom capsule dock.
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 10.dp, end = M3ESpacing.ScreenHorizontal, top = 2.dp, bottom = 4.dp),
+            .padding(horizontal = M3ESpacing.ScreenHorizontal, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        ForumSortButton(
-            currentSortType = {
-                val currentTabId = tabs.getOrNull(pagerState.currentPage)?.tabId ?: TAB_FORUM_LATEST
-                sortTypes.getOrDefault(currentTabId, defaultSortType)
-            },
-            onSortTypeChanged = onSortTypeChanged,
-            enabled = sortEnabled,
-        )
-
         Box(
             modifier = Modifier
                 .weight(1f)

@@ -118,6 +118,7 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.ui.FloatProducer
 import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
@@ -209,49 +210,15 @@ private val ContentLandscapeLayout: Boolean
                 windowWidth >= WindowSizeClass.WidthSizeClasses.Expanded
     }
 
-// Blurry avatar background
+/** Pure Material 3 Expressive surface colors for UserProfilePage (zero upstream avatar blur). */
 @Composable
-private fun AvatarBackground(
-    imgProcessor: ImageProcessor,
-    avatar: String,
-    collapseFraction: FloatProducer
-) {
-    val color = MaterialTheme.colorScheme.background
-    val collapsedAlpha = remember(color) {
-        if (ColorUtils.isColorLight(color.toArgb())) 0.76f else 0.92f
-    }
-
-    AsyncImage(
-        model = ImageRequest.Builder(LocalContext.current)
-            .data(avatar)
-            .transformations(BlurTransformation(imgProcessor, 32f))
-            .build(),
-        contentDescription = null,
-        modifier = Modifier
-            .fillMaxSize()
-            .drawWithCache {
-                onDrawWithContent {
-                    drawContent()
-                    // draw surface mask with alpha, this is better than change alpha directly
-                    drawRect(
-                        color = color.copy(lerp(collapsedAlpha, 1f, collapseFraction()))
-                    )
-                }
-            },
-        contentScale = ContentScale.Crop,
-    )
-}
-
-/**
- * Creates a transparent [TopAppBarColors] for displaying [AvatarBackground].
- * */
-@Composable
-private fun rememberAvatarTopBarColors(): TopAppBarColors {
+private fun rememberProfileTopBarColors(): TopAppBarColors {
     val defaultColors = TopAppBarDefaults.topAppBarColors()
-    return remember(defaultColors) {
+    val canvas = MaterialTheme.colorScheme.m3ePageCanvas
+    return remember(defaultColors, canvas) {
         defaultColors.copy(
-            containerColor = defaultColors.containerColor.copy(0.01f), // Nearly transparent
-            scrolledContainerColor = defaultColors.containerColor.copy(0.01f)
+            containerColor = canvas,
+            scrolledContainerColor = canvas,
         )
     }
 }
@@ -297,25 +264,18 @@ fun UserProfilePage(
         }
     }
 
-    // Compose fullscreen avatar background when possible
-    val avatarUrl = avatar ?: uiState.userProfile?.let { remember { StringUtil.getAvatarUrl(it.portrait) } }
-    var backgroundColor = MaterialTheme.colorScheme.background
-    if (!avatarUrl.isNullOrEmpty()) {
-        AvatarBackground(viewModel.imageProcessor, avatar = avatarUrl, collapseFraction)
-        backgroundColor = Color.Transparent
-    }
+    // Pure M3E page canvas (no upstream Gaussian-blurred avatar backdrop)
+    val pageCanvas = MaterialTheme.colorScheme.m3ePageCanvas
 
     StateScreen(
         modifier = Modifier
+            .background(pageCanvas)
             .onCase(isWindowWidthExpanded()) { padding(horizontal = 48.dp, vertical = 24.dp) },
         isLoading = uiState.isRefreshing || uiState.userProfile == null,
         error = uiState.error,
         onReload = viewModel::onRefresh,
         loadingScreen = {
-            val modifier = Modifier.onCase(avatarUrl.isNullOrEmpty()) {
-                background(MaterialTheme.colorScheme.background)
-            }
-            LoadingScreen(modifier, uid, avatar, nickname, username, transitionKey, onBack)
+            LoadingScreen(Modifier.background(pageCanvas), uid, avatar, nickname, username, transitionKey, onBack)
         }
     ) {
         val userProfile = uiState.userProfile ?: return@StateScreen
@@ -444,7 +404,7 @@ fun UserProfilePage(
                 }
             },
             snackbarHostState = snackbarHostState,
-            backgroundColor = backgroundColor,
+            backgroundColor = pageCanvas,
         ) { paddingValues ->
             Box(
                 modifier = Modifier
@@ -550,9 +510,9 @@ private fun UserProfileTopAppBar(
     }
 
     if (!ContentLandscapeLayout) {
-        val titleModifier = Modifier.padding(start = 0.dp)
+        val nickname = profile.nickname ?: profile.name
         CollapsingAvatarTopAppBar(
-            modifier = modifier,
+            modifier = modifier.clipToBounds(),
             avatar = {
                 UserAvatar(
                     modifier = Modifier.matchParentSize(),
@@ -561,37 +521,23 @@ private fun UserProfileTopAppBar(
                     transitionKey = transitionKey
                 )
             },
+            // Keep collapsed sticky top bar strictly single-line: 32dp avatar + nickname only.
+            // Username & meta badges live inside the collapsible extra content so emojis never peek out.
             title = {
-                val nickname = profile.nickname ?: profile.name
-                Column(
-                    modifier = titleModifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    horizontalAlignment = Alignment.Start,
-                ) {
-                    Nickname(
-                        modifier = titleModifier.fillMaxWidth(),
-                        nickname = nickname,
-                        transitionKey = transitionKey,
-                        block = block,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    )
-                    if (profile.nickname != null && profile.name.isNotEmpty()) {
-                        Username(
-                            modifier = titleModifier.fillMaxWidth(),
-                            username = profile.name,
-                            transitionKey = transitionKey,
-                            block = block,
-                        )
-                    }
-                    UserMetaBadgeFlowRow(profile = profile)
-                }
+                Nickname(
+                    modifier = Modifier.fillMaxWidth(),
+                    nickname = nickname,
+                    transitionKey = transitionKey,
+                    block = block,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                )
             },
             subtitle = null,
             navigationIcon = navIcon,
             actions = actionsMenu,
             expandedHeight = UserAppbarExpandHeight,
             avatarMax = AvatarExpandedSize,
-            colors = rememberAvatarTopBarColors(),
+            colors = rememberProfileTopBarColors(),
             scrollBehavior = scrollBehavior,
             collapsibleExtraContent = true,
             content = {
@@ -601,6 +547,15 @@ private fun UserProfileTopAppBar(
                         .padding(bottom = M3ESpacing.Xs),
                     verticalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
                 ) {
+                    if (profile.nickname != null && profile.name.isNotEmpty()) {
+                        Username(
+                            modifier = Modifier.fillMaxWidth(),
+                            username = profile.name,
+                            transitionKey = transitionKey,
+                            block = block,
+                        )
+                    }
+                    UserMetaBadgeFlowRow(profile = profile)
                     Column(modifier = Modifier.fillMaxWidth()) { content() }
                     detailContent(Modifier.fillMaxWidth(), false /* isLandscape */)
                 }
@@ -612,7 +567,7 @@ private fun UserProfileTopAppBar(
             title = {},
             navigationIcon = navIcon,
             actions = actionsMenu,
-            colors = rememberAvatarTopBarColors(),
+            colors = rememberProfileTopBarColors(),
         )
     }
 }
@@ -705,14 +660,7 @@ private fun UserAvatar(modifier: Modifier = Modifier, avatar: String?, uid: Long
 @Composable
 private fun AnimatedBackButton(modifier: Modifier = Modifier, onBackPressed: () -> Unit) {
     BackNavigationIcon(
-        modifier = modifier.withNonNull(LocalSharedTransitionScope.current) {
-            Modifier.animateEnterExit(
-                animatedVisibilityScope = LocalNavAnimatedContentScope.current,
-                zIndexInOverlay = 0f,
-                enter = fadeIn(),
-                exit = fadeOut(animationSpec = tween(durationMillis = 150)) + slideOutHorizontally { -it }
-            )
-        },
+        modifier = modifier,
         onBackPressed = onBackPressed
     )
 }
@@ -1161,42 +1109,41 @@ private fun StateScreenScope.LoadingScreen(
         if (!landscapeLayout) {
             val titleModifier = Modifier.padding(start = 2.dp)
             CollapsingAvatarTopAppBar(
+                modifier = Modifier.clipToBounds(),
                 avatar = {
                     UserAvatar(Modifier.matchParentSize(), avatar, uid, transitionKey)
                 },
                 title = {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Nickname(
-                            titleModifier.fillMaxWidth(),
-                            nickname,
-                            transitionKey,
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            itemVerticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(modifier = Modifier.size(26.dp, 26.dp).placeholder(shape = CircleShape))
-                            Box(modifier = Modifier.size(130.dp, 26.dp).placeholder(shape = CircleShape))
-                            Box(modifier = Modifier.size(86.dp, 26.dp).placeholder(shape = CircleShape))
-                        }
-                    }
+                    Nickname(
+                        titleModifier.fillMaxWidth(),
+                        nickname,
+                        transitionKey,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    )
                 },
                 subtitle = null,
                 navigationIcon = navIcon,
                 expandedHeight = UserAppbarExpandHeight,
                 avatarMax = AvatarExpandedSize,
-                colors = rememberAvatarTopBarColors(),
+                colors = rememberProfileTopBarColors(),
                 collapsibleExtraContent = true
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(modifier = Modifier.size(26.dp, 26.dp).placeholder(shape = CircleShape))
+                        Box(modifier = Modifier.size(130.dp, 26.dp).placeholder(shape = CircleShape))
+                        Box(modifier = Modifier.size(86.dp, 26.dp).placeholder(shape = CircleShape))
+                    }
                     introPlaceholderContent(Modifier.fillMaxWidth())
                     Box(modifier = Modifier.fillMaxWidth().height(68.dp).placeholder(shape = RoundedCornerShape(22.dp)))
                 }
             }
         } else {
-            TopAppBar(title = {}, navigationIcon = navIcon, colors = rememberAvatarTopBarColors())
+            TopAppBar(title = {}, navigationIcon = navIcon, colors = rememberProfileTopBarColors())
         }
 
         if (landscapeLayout) {

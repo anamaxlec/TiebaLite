@@ -1,6 +1,8 @@
 package com.huanchengfly.tieba.post.ui.page.thread
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.huanchengfly.tieba.post.ui.page.user.sharedUserAvatar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
@@ -132,6 +135,7 @@ internal fun PostCard(
     isCollected: Boolean = false,
     clickListeners: PostClickListeners,
     position: M3EGroupPosition = M3EGroupPosition.Single,
+    isHighlighted: Boolean = false,
 ) {
     val context = LocalContext.current
     val isOp = post.floor == 1
@@ -142,6 +146,15 @@ internal fun PostCard(
     } else {
         m3eGroupedShape(position = position, outerRadius = 14.dp, innerRadius = 4.dp)
     }
+    val cardColor by animateColorAsState(
+        targetValue = if (isHighlighted) {
+            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.m3eCardContainer
+        },
+        animationSpec = tween(durationMillis = if (isHighlighted) 180 else 420),
+        label = "PostHighlightColor",
+    )
 
     BlockableContent(
         blocked = post.blocked,
@@ -165,7 +178,7 @@ internal fun PostCard(
                     .padding(horizontal = 4.dp)
                     .fillMaxWidth(),
                 shape = shape,
-                color = MaterialTheme.colorScheme.m3eCardContainer,
+                color = cardColor,
             ) {
                 var floorHeight by remember { mutableIntStateOf(0) }
                 Column(
@@ -262,6 +275,7 @@ private fun PostAuthorRow(
         Avatar(
             modifier = Modifier
                 .size(ThreadAvatarSize)
+                .sharedUserAvatar(uid = author.id, extraKey = post.id)
                 .clickableNoIndication(onClick = onUserClick),
             data = author.avatarUrl.ifEmpty { StringUtil.getAvatarUrl(author.portrait) },
             contentDescription = author.nameShow.ifEmpty { author.name },

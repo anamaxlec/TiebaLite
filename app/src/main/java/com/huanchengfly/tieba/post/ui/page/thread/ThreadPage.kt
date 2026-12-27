@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.thread
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -9,11 +10,22 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EDualIslandActionFab
 import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
+import com.huanchengfly.tieba.post.core.ui.animation.localSharedAvatarElement
+import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
+import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -471,21 +483,7 @@ fun ThreadPage(
                         }
                     },
                     actions = {
-                        val scrollToTopVisible by remember { // Not on top or Toolbar is collapsed
-                            computedStateOf { lazyListState.canScrollBackward }
-                        }
-                        FadedVisibility(visible = scrollToTopVisible) {
-                            ActionItem(
-                                icon = Icons.Rounded.VerticalAlignTop,
-                                contentDescription = R.string.btn_back_to_top
-                            ) {
-                                if (scrollToTopVisible) {
-                                    coroutineScope.launch { lazyListState.scrollToItem(0) }
-                                    topAppBarScrollBehavior.state.contentOffset = 0f
-                                }
-                            }
-                        }
-
+                        // Top bar keeps minimal controls; back-to-top lives solely in the bottom capsule dock.
                         if (!LocalHabitSettings.current.hideLike) {
                             IconButton(onClick = { viewModel.onThreadLikeClicked() }) {
                                 Icon(
@@ -534,10 +532,55 @@ fun ThreadPage(
         ) { padding ->
             // Draw list first so floating toolbar & FAB layer above content
             val contentPadding = padding.fixedTopBarPadding()
+            var highlightedPostId by remember { mutableStateOf<Long?>(null) }
+            var pendingHighlightPostId by remember { mutableStateOf<Long?>(null) }
+            var resumePromptFloor by remember { mutableStateOf<Int?>(null) }
+            var resumePromptPostId by remember { mutableStateOf<Long?>(null) }
+            val reduceMotion = rememberM3EReduceMotion()
+            val haptic = LocalHapticFeedback.current
+
+            // Absorb readingProgressHistory into the left capsule chip (no black Snackbar toast).
+            LaunchedEffect(viewModel.readingProgressHistory) {
+                viewModel.readingProgressHistory?.takeIf { it.floor > 0 }?.let { history ->
+                    resumePromptFloor = history.floor
+                    resumePromptPostId = history.pid
+                    viewModel.readingProgressHistory = null
+                }
+            }
+
+            // Smoothly fade away the tonal highlight after 600ms.
+            LaunchedEffect(highlightedPostId) {
+                if (highlightedPostId != null) {
+                    kotlinx.coroutines.delay(600L)
+                    highlightedPostId = null
+                }
+            }
+
+            // After cross-page load brings target post into view, smoothly scroll & highlight it.
+            LaunchedEffect(state.data, pendingHighlightPostId) {
+                val targetId = pendingHighlightPostId ?: return@LaunchedEffect
+                val index = withContext(Dispatchers.Default) { state.data.fastIndexOf { it.id == targetId } }
+                if (index != -1) {
+                    val headerOffset = if (state.pageData.hasPrevious) 3 else 2
+                    if (reduceMotion) lazyListState.scrollToItem(index + headerOffset)
+                    else lazyListState.animateScrollToItem(index + headerOffset)
+                    highlightedPostId = targetId
+                    pendingHighlightPostId = null
+                }
+            }
+
             val pullRefreshState = rememberPullToRefreshState()
             PullToRefreshBox(
-                isRefreshing = state.isRefreshing,
-                onRefresh = { viewModel.requestLoad(0, postId) },
+                isRefreshing = state.isRefreshing || (state.pageData.hasPrevious && state.isLoadingMore),
+                onRefresh = {
+                    if (state.pageData.hasPrevious) {
+                        val firstPostOffset = lazyListState.layoutInfo.visibleItemsInfo
+                            .firstOrNull { it.contentType === Type.Post }?.offset ?: 0
+                        viewModel.requestLoadPrevious(offset = firstPostOffset)
+                    } else {
+                        viewModel.requestLoad(0, postId)
+                    }
+                },
                 state = pullRefreshState,
                 contentPadding = PaddingValues(top = contentPadding.calculateTopPadding()),
             ) {
@@ -555,16 +598,17 @@ fun ThreadPage(
                         .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
                     viewModel = viewModel,
                     lazyListState = lazyListState,
-                    contentPadding = contentPadding + PaddingValues(bottom = M3EMetrics.FloatingToolbarBottomClearance),
+                    contentPadding = contentPadding + PaddingValues(bottom = M3EMetrics.FloatingToolbarBottomClearance + 4.dp),
                     topAppBarScrollBehavior = topAppBarScrollBehavior,
                     useStickyHeader = useStickyHeader && !useStickyHeaderWorkaround,
+                    highlightedPostId = highlightedPostId,
                 )
                 }
             }
 
             }
 
-            // Live floor / page pulse derived from LazyListState + thread page data
+            // Accurate viewport snapshot for floor number & progress rail (fixes bottom 19L / 100% bug).
             val totalPages = state.pageData.total.coerceAtLeast(1)
             val isDescending = state.sortType == ThreadSortType.BY_DESC
             val currentPage by remember {
@@ -573,32 +617,74 @@ fun ThreadPage(
                     if (cp > 0) cp else 1
                 }
             }
+            val viewportSnapshot by remember {
+                derivedStateOf {
+                    val info = lazyListState.layoutInfo
+                    val visible = info.visibleItemsInfo
+                    val firstItem = visible.firstOrNull()
+                    val visibleFloors = visible.mapNotNull { item ->
+                        when (item.contentType) {
+                            Type.FirstPost -> 1
+                            Type.Post -> {
+                                val pid = item.key as? Long
+                                state.data.fastFirstOrNull { p -> p.id == pid }?.floor
+                            }
+                            else -> null
+                        }
+                    }
+                    ThreadViewportSnapshot(
+                        totalItemsCount = info.totalItemsCount,
+                        firstVisibleIndex = lazyListState.firstVisibleItemIndex,
+                        firstVisibleScrollOffset = lazyListState.firstVisibleItemScrollOffset,
+                        firstVisibleItemSize = firstItem?.size ?: 0,
+                        visibleItemsCount = visible.size,
+                        canScrollBackward = lazyListState.canScrollBackward,
+                        canScrollForward = lazyListState.canScrollForward,
+                        firstVisibleFloor = visibleFloors.firstOrNull(),
+                        lastVisibleFloor = visibleFloors.lastOrNull(),
+                        visibleFloors = visibleFloors,
+                        isFirstPostVisibleAtTop = firstItem?.contentType === Type.FirstPost,
+                    )
+                }
+            }
             val currentFloor by remember {
                 derivedStateOf {
-                    val visible = lazyListState.layoutInfo.visibleItemsInfo
-                    val firstVisible = visible.firstOrNull()
-                    val postInfo = visible.firstOrNull { it.contentType === Type.Post }
-                    if (firstVisible != null && firstVisible.contentType === Type.FirstPost) {
-                        1
-                    } else if (postInfo != null) {
-                        val pid = postInfo.key as? Long
-                        state.data.fastFirstOrNull { p -> p.id == pid }?.floor
-                            ?: state.data.firstOrNull()?.floor
-                            ?: 1
-                    } else if (state.firstPost != null) {
-                        1
-                    } else {
-                        1
-                    }
+                    ThreadReadingProgress.resolveCurrentFloor(
+                        viewportSnapshot,
+                        fallbackFloor = state.data.firstOrNull()?.floor ?: 1,
+                    )
                 }
             }
             val readingProgress by remember {
-                derivedStateOf {
-                    val info = lazyListState.layoutInfo
-                    val total = info.totalItemsCount
-                    if (total <= 1) 0.05f else {
-                        val firstIdx = info.visibleItemsInfo.firstOrNull()?.index ?: 0
-                        ((firstIdx.toFloat() + 0.5f) / total.toFloat()).coerceIn(0.04f, 1f)
+                derivedStateOf { ThreadReadingProgress.calculateProgress(viewportSnapshot) }
+            }
+
+            // Auto-dismiss the integrated "继续 xL" capsule if the user manually scrolls down near/past it.
+            LaunchedEffect(currentFloor, resumePromptFloor) {
+                val targetFloor = resumePromptFloor ?: return@LaunchedEffect
+                if (lazyListState.canScrollBackward && currentFloor >= (targetFloor - 1).coerceAtLeast(2)) {
+                    resumePromptFloor = null
+                    resumePromptPostId = null
+                }
+            }
+
+            val onResumeClick: () -> Unit = {
+                val targetPid = resumePromptPostId
+                resumePromptFloor = null
+                resumePromptPostId = null
+                if (targetPid != null) {
+                    haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                    coroutineScope.launch {
+                        val index = withContext(Dispatchers.Default) { state.data.fastIndexOf { it.id == targetPid } }
+                        if (index != -1) {
+                            val headerOffset = if (state.pageData.hasPrevious) 3 else 2
+                            if (reduceMotion) lazyListState.scrollToItem(index + headerOffset)
+                            else lazyListState.animateScrollToItem(index + headerOffset)
+                            highlightedPostId = targetPid
+                        } else {
+                            pendingHighlightPostId = targetPid
+                            viewModel.requestLoad(0, targetPid)
+                        }
                     }
                 }
             }
@@ -627,7 +713,6 @@ fun ThreadPage(
 
             val showReplyFab = !LocalHabitSettings.current.hideReply
             val canScrollBack by remember { derivedStateOf { lazyListState.canScrollBackward } }
-            val reduceMotion = rememberM3EReduceMotion()
             var sortFlipDegrees by remember { mutableIntStateOf(if (isDescending) 180 else 0) }
             LaunchedEffect(isDescending) {
                 val desiredParity = if (isDescending) 1 else 0
@@ -636,58 +721,114 @@ fun ThreadPage(
                     sortFlipDegrees += 180
                 }
             }
+            val smoothScrollToTopAction: () -> Unit = {
+                coroutineScope.launch {
+                    lazyListState.m3eSmoothScrollToTop(reduceMotion = reduceMotion)
+                }
+                topAppBarScrollBehavior.state.contentOffset = 0f
+            }
 
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.BottomCenter,
             ) {
+                // Re:Source x M3E dual-island dock: 52dp main capsule + detached 52dp family circle FAB.
                 M3EContextualCapsuleBar(
-                    modifier = Modifier
-                        .withNonNull(LocalSharedTransitionScope.current) {
-                            Modifier.animateEnterExit(
-                                animatedVisibilityScope = animatedContentScope,
-                                enter = defaultVerticalEnterTransition(topToBottom = false),
-                                exit = defaultVerticalExitTransition(topToBottom = false),
-                            )
-                        },
-                    capsuleModifier = Modifier,
-                    floatingActionButton = if (showReplyFab) {
-                        {
-                            M3EFloatingToolbarPrimaryFab(
+                    floatingActionButton = {
+                        if (showReplyFab) {
+                            M3EDualIslandActionFab(
                                 icon = Icons.Rounded.Edit,
                                 contentDescription = stringResource(R.string.tip_reply_thread),
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                contentKey = "reply",
                                 onClick = { viewModel.onReplyThread() },
                             )
+                        } else if (canScrollBack) {
+                            M3EDualIslandActionFab(
+                                icon = Icons.Rounded.ArrowUpward,
+                                contentDescription = stringResource(R.string.btn_back_to_top),
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                contentKey = "top",
+                                onClick = smoothScrollToTopAction,
+                            )
+                        } else {
+                            M3EDualIslandActionFab(
+                                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = stringResource(R.string.button_back),
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                contentKey = "back",
+                                onClick = onBackPressedCallback,
+                            )
                         }
-                    } else {
-                        null
                     },
                 ) {
-                    // Left: live floor/page odometer progress chip
-                    M3ECapsuleStatusChip(
-                        text = "${currentFloor}L · $currentPage/$totalPages",
-                        progress = { readingProgress },
-                        rollIndex = currentFloor,
-                        onClick = { showBottomSheet = true },
-                    )
+                    // Left slot: seamlessly morphs between "继续 xL" tertiaryContainer pill and live odometer chip.
+                    AnimatedContent(
+                        targetState = resumePromptFloor,
+                        transitionSpec = {
+                            if (reduceMotion) {
+                                fadeIn(tween(120)) togetherWith fadeOut(tween(100))
+                            } else {
+                                (scaleIn(
+                                    initialScale = 0.88f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
+                                ) + fadeIn(tween(140))) togetherWith fadeOut(tween(100))
+                            }
+                        },
+                        label = "ThreadLeftCapsuleResume",
+                    ) { resumeFloor ->
+                        if (resumeFloor != null) {
+                            Surface(
+                                onClick = onResumeClick,
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                shadowElevation = 0.dp,
+                                tonalElevation = 0.dp,
+                                modifier = Modifier.height(42.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 13.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Text(
+                                        text = "继续 ${resumeFloor}L",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.ArrowDownward,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                }
+                            }
+                        } else {
+                            M3ECapsuleStatusChip(
+                                text = "${currentFloor}L · $currentPage/$totalPages",
+                                progress = { readingProgress },
+                                rollIndex = currentFloor,
+                                onClick = { showBottomSheet = true },
+                            )
+                        }
+                    }
 
-                    // Subtle tonal hairline divider balancing left status chip and right action group
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 4.dp)
-                            .width(1.dp)
-                            .height(18.dp)
-                            .background(
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                                CircleShape,
-                            ),
-                    )
+                    Spacer(modifier = Modifier.weight(1f))
 
-                    // Center-right: evenly distributed thumb-friendly high-frequency actions
+                    // Balanced action cluster (concentric rounded pills, no clunky hairline dividers)
                     Row(
-                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         // 1. 只看楼主 — expands smoothly into a highlighted primaryContainer capsule when active
                         M3ECapsuleAction(
@@ -696,23 +837,19 @@ fun ThreadPage(
                             selected = state.seeLz,
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                             selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            label = if (state.seeLz) {
-                                if (showReplyFab) "楼主" else stringResource(R.string.title_see_lz)
-                            } else {
-                                null
-                            },
+                            label = if (state.seeLz) "楼主" else null,
                             animateIconSwap = true,
                             onClick = viewModel::onSeeLzChanged,
                         )
 
-                        // 2. 正序 / 倒序 — one-tap toggle right on the bar with 180° spring flip rotation
+                        // 2. 正序 / 倒序 — one-tap toggle with 180° spring flip rotation
                         M3ECapsuleAction(
                             icon = Icons.Rounded.SwapVert,
                             contentDescription = stringResource(if (isDescending) R.string.title_desc else R.string.title_asc),
                             selected = isDescending,
                             selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                             selectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            label = if (!showReplyFab) {
+                            label = if (resumePromptFloor == null && !showReplyFab) {
                                 stringResource(if (isDescending) R.string.title_desc else R.string.title_asc)
                             } else {
                                 null
@@ -743,55 +880,31 @@ fun ThreadPage(
                             )
                         }
 
-                        // 4. 一键回顶 — springs in only after scrolling down, collapses cleanly at top
-                        AnimatedVisibility(
-                            visible = canScrollBack,
-                            enter = if (reduceMotion) {
-                                fadeIn(tween(120))
-                            } else {
-                                expandHorizontally(
+                        // 4. When reply FAB occupies the detached circle, keep smooth back-to-top in capsule
+                        if (showReplyFab) {
+                            AnimatedVisibility(
+                                visible = canScrollBack,
+                                enter = if (reduceMotion) fadeIn(tween(120)) else expandHorizontally(
                                     animationSpec = spring(
                                         dampingRatio = Spring.DampingRatioMediumBouncy,
                                         stiffness = Spring.StiffnessMediumLow,
                                     ),
                                     expandFrom = Alignment.End,
-                                ) + slideInHorizontally(
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessMediumLow,
-                                    ),
-                                    initialOffsetX = { it / 2 },
-                                ) + fadeIn(tween(120))
-                            },
-                            exit = if (reduceMotion) {
-                                fadeOut(tween(90))
-                            } else {
-                                shrinkHorizontally(
+                                ) + fadeIn(tween(120)),
+                                exit = if (reduceMotion) fadeOut(tween(90)) else shrinkHorizontally(
                                     animationSpec = spring(
                                         dampingRatio = Spring.DampingRatioNoBouncy,
                                         stiffness = Spring.StiffnessMedium,
                                     ),
                                     shrinkTowards = Alignment.End,
-                                ) + slideOutHorizontally(
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = Spring.StiffnessMedium,
-                                    ),
-                                    targetOffsetX = { it / 2 },
-                                ) + fadeOut(tween(90))
-                            },
-                        ) {
-                            M3ECapsuleAction(
-                                icon = Icons.Rounded.VerticalAlignTop,
-                                contentDescription = stringResource(R.string.btn_back_to_top),
-                                onClick = {
-                                    coroutineScope.launch {
-                                        if (reduceMotion) lazyListState.scrollToItem(0)
-                                        else lazyListState.animateScrollToItem(0)
-                                    }
-                                    topAppBarScrollBehavior.state.contentOffset = 0f
-                                },
-                            )
+                                ) + fadeOut(tween(90)),
+                            ) {
+                                M3ECapsuleAction(
+                                    icon = Icons.Rounded.ArrowUpward,
+                                    contentDescription = stringResource(R.string.btn_back_to_top),
+                                    onClick = smoothScrollToTopAction,
+                                )
+                            }
                         }
                     }
                 }
@@ -1055,26 +1168,7 @@ fun ThreadPage(
                 }
             }
 
-            viewModel.readingProgressHistory?.takeIf { it.floor > 0 }?.let { (floor, postId) ->
-                LaunchedEffect(Unit) {
-                    val result = snackbarHostState.showSnackbar(
-                        message = context.getString(R.string.toast_thread_read_progress, floor),
-                        actionLabel = context.getString(R.string.btn_continue),
-                        duration = SnackbarDuration.Short,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        coroutineScope.launch {
-                            val index = withContext(Dispatchers.Default) { state.data.fastIndexOf { it.id == postId } }
-                            if (index != -1) {
-                                lazyListState.animateScrollToItem(index + 1/* First Post */)
-                            } else {
-                                viewModel.requestLoad(0, postId)
-                            }
-                        }
-                    }
-                    viewModel.readingProgressHistory = null
-                }
-            }
+            // Reading progress resume is now integrated directly into the left capsule ("继续 xL").
         }
     }
 }
@@ -1102,6 +1196,7 @@ private fun ForumTitleChip(forum: SimpleForum, onForumClick: () -> Unit) {
                 modifier = Modifier
                     .fillMaxHeight()
                     .aspectRatio(1f)
+                    .localSharedAvatarElement(ForumAvatarSharedBoundsKey(forum.second, null))
             )
 
             val forumStyle = MaterialTheme.typography.titleMedium

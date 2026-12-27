@@ -203,14 +203,45 @@ fun ForumThreadList(
                 forumRuleTitle?.let { rule ->
                     if (rule.isNotEmpty()) {
                         item(key = "ForumRule") {
-                            Box(modifier = Modifier.padding(horizontal = feedHorizontal, vertical = 0.dp)) {
-                                TopThreadItem(
-                                    title = rule,
-                                    onClick = onForumRuleClicked,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    type = stringResource(id = R.string.desc_forum_rule),
-                                    isPinnedGroup = false,
-                                )
+                            androidx.compose.material3.Surface(
+                                onClick = onForumRuleClicked,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = feedHorizontal, vertical = 2.dp),
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                shadowElevation = 0.dp,
+                                tonalElevation = 0.dp,
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    androidx.compose.material3.Surface(
+                                        shape = androidx.compose.foundation.shape.CircleShape,
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    ) {
+                                        Text(
+                                            text = stringResource(id = R.string.desc_forum_rule),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        )
+                                    }
+                                    Text(
+                                        text = rule,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
                             }
                         }
                     }

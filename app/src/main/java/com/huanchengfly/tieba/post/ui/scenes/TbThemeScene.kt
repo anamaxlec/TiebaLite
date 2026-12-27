@@ -42,10 +42,10 @@ data class TbThemeScene<T : Any>(
         CompositionLocalProvider(
             LocalBackButtonState provides !isListDetail,
             LocalExtendedColorScheme provides colorSchemeExt,
-            // Legacy per-widget sharedBounds/sharedElement (nicknames, avatars, forum titles, settings
-            // title) is disabled in favor of pure M3E shared-axis scene transitions: no cross-screen
-            // text stretching, bounds resize jitter, or overlay offscreen rendering cost.
-            LocalSharedTransitionScope provides null,
+            // Re-enable SharedTransitionScope strictly for circular Hero avatar & forum badge flights
+            // (ThreadStickyAvatarState ghost-avatar root cause is deleted; text sharedBounds are no-ops;
+            // disabled automatically when reduceMotion is active).
+            LocalSharedTransitionScope provides if (!uiSettings.reduceMotion) sharedTransitionScope else null,
             LocalUISettings provides uiSettings,
             content = scene.content
         )

@@ -1,8 +1,16 @@
 package com.huanchengfly.tieba.post.ui.page.subposts
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,9 +31,21 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.VerticalAlignTop
+import androidx.compose.runtime.derivedStateOf
+import com.huanchengfly.tieba.post.core.designsystem.component.M3ECapsuleAction
+import com.huanchengfly.tieba.post.core.designsystem.component.M3ECapsuleStatusChip
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EContextualCapsuleBar
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EDualIslandActionFab
+import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics
+import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadReadingProgress
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadViewportSnapshot
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -207,9 +227,13 @@ fun SubPostsPage(
         }
         val scrollOrientationConnection = rememberScrollOrientationConnection()
 
+        val reduceMotion = rememberM3EReduceMotion()
         val onScrollToTopClicked: () -> Unit = {
-            coroutineScope.launch { lazyListState.scrollToItem(0) }
+            coroutineScope.launch {
+                lazyListState.m3eSmoothScrollToTop(reduceMotion = reduceMotion)
+            }
             topAppBarScrollBehavior.state.contentOffset = 0f
+            topAppBarScrollBehavior.state.heightOffset = 0f
         }
 
         // Initialize nullable click listeners:
@@ -262,38 +286,45 @@ fun SubPostsPage(
                     postNum = uiState.page.postCount,
                     onBack = navigator::navigateUp,
                     onOpenThread = onOpenThreadClickedListener.takeIf { !isSheet },
-                    onScrollToTop = onScrollToTopClicked.takeIf { lazyListState.canScrollBackward && canReply },
+                    onScrollToTop = null,
                     scrollBehavior = topAppBarScrollBehavior
                 )
             },
-            bottomBar = {
-                Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-            },
+            bottomBar = {},
             bottomHazeBlock = { blurEnabled = false },
-            floatingActionButton = {
-                if (forumName.isNullOrEmpty()) return@BlurScaffold
-                val fabVisible by remember {
-                    computedStateOf {
-                        if (canReply) {
-                            !lazyListState.canScrollBackward || scrollOrientationConnection.isScrollingForward
-                        } else {
-                            lazyListState.canScrollBackward && scrollOrientationConnection.isScrollingForward
-                        }
-                    }
-                }
-                SubpostsFAB(
-                    visible = fabVisible,
-                    onScrollToTop = onScrollToTopClicked,
-                    onReply = {
-                        if (uiState.post != null && onReplyPostClickedListener != null) {
-                            onReplyPostClickedListener(uiState.post!!)
-                        }
-                    }.takeIf { canReply }
-                )
-            },
         ) { padding ->
-            val contentPadding = padding.fixedTopBarPadding() + PaddingValues(bottom = 104.dp)
+            val contentPadding = padding.fixedTopBarPadding() + PaddingValues(bottom = M3EMetrics.FloatingToolbarBottomClearance + 24.dp)
+            var refreshSpinDegrees by remember { mutableIntStateOf(0) }
+            val canScrollBack by remember { derivedStateOf { lazyListState.canScrollBackward } }
+            val readingProgress by remember {
+                derivedStateOf {
+                    val info = lazyListState.layoutInfo
+                    val visible = info.visibleItemsInfo
+                    val first = visible.firstOrNull()
+                    ThreadReadingProgress.calculateProgress(
+                        ThreadViewportSnapshot(
+                            totalItemsCount = info.totalItemsCount,
+                            firstVisibleIndex = lazyListState.firstVisibleItemIndex,
+                            firstVisibleScrollOffset = lazyListState.firstVisibleItemScrollOffset,
+                            firstVisibleItemSize = first?.size ?: 0,
+                            visibleItemsCount = visible.size,
+                            canScrollBackward = lazyListState.canScrollBackward,
+                            canScrollForward = lazyListState.canScrollForward,
+                            firstVisibleFloor = null,
+                            lastVisibleFloor = null,
+                            visibleFloors = emptyList(),
+                            isFirstPostVisibleAtTop = lazyListState.firstVisibleItemIndex == 0,
+                        )
+                    )
+                }
+            }
+            val subStatusText = buildString {
+                uiState.post?.let { append("${it.floor}L · ") }
+                val totalCount = uiState.page.postCount.takeIf { it > 0 } ?: uiState.subPosts.size
+                append("$totalCount 条")
+            }
 
+            Box(modifier = Modifier.fillMaxSize()) {
             AdaptiveThreadContainer {
             SwipeUpLazyLoadColumn(
                 modifier = Modifier
@@ -366,6 +397,101 @@ fun SubPostsPage(
                     )
                 }
             } } // End of Adaptive Container
+
+            // Re:Source x M3E dual-island dock for SubPosts: single-hand Back, status/progress, Refresh & smart 52dp FAB.
+            M3EContextualCapsuleBar(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                floatingActionButton = {
+                    if (canReply && !forumName.isNullOrEmpty()) {
+                        M3EDualIslandActionFab(
+                            icon = Icons.Rounded.Edit,
+                            contentDescription = stringResource(R.string.tip_reply_thread),
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            contentKey = "sub_reply",
+                            onClick = {
+                                if (uiState.post != null && onReplyPostClickedListener != null) {
+                                    onReplyPostClickedListener(uiState.post!!)
+                                }
+                            },
+                        )
+                    } else if (canScrollBack) {
+                        M3EDualIslandActionFab(
+                            icon = Icons.Rounded.ArrowUpward,
+                            contentDescription = stringResource(R.string.btn_back_to_top),
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            contentKey = "sub_top",
+                            onClick = onScrollToTopClicked,
+                        )
+                    } else {
+                        M3EDualIslandActionFab(
+                            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.button_back),
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            contentKey = "sub_back",
+                            onClick = navigator::navigateUp,
+                        )
+                    }
+                },
+            ) {
+                M3ECapsuleAction(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.button_back),
+                    onClick = navigator::navigateUp,
+                )
+
+                M3ECapsuleStatusChip(
+                    text = subStatusText,
+                    progress = { readingProgress },
+                    rollIndex = uiState.post?.floor,
+                    onClick = onScrollToTopClicked,
+                )
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    M3ECapsuleAction(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = stringResource(R.string.btn_refresh),
+                        iconRotationDegrees = refreshSpinDegrees.toFloat(),
+                        onClick = {
+                            refreshSpinDegrees += 360
+                            viewModel.onRefresh()
+                        },
+                    )
+                    if (canReply) {
+                        AnimatedVisibility(
+                            visible = canScrollBack,
+                            enter = if (reduceMotion) fadeIn(tween(120)) else expandHorizontally(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                ),
+                                expandFrom = Alignment.End,
+                            ) + fadeIn(tween(120)),
+                            exit = if (reduceMotion) fadeOut(tween(90)) else shrinkHorizontally(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                                shrinkTowards = Alignment.End,
+                            ) + fadeOut(tween(90)),
+                        ) {
+                            M3ECapsuleAction(
+                                icon = Icons.Rounded.ArrowUpward,
+                                contentDescription = stringResource(R.string.btn_back_to_top),
+                                onClick = onScrollToTopClicked,
+                            )
+                        }
+                    }
+                }
+            }
+            } // End of root Box
         }
     }
 }

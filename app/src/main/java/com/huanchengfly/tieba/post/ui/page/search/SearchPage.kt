@@ -233,59 +233,11 @@ fun SearchPage(
         onKeywordSubmit("")
     }
 
-    val reduceMotion = rememberM3EReduceMotion()
-    val navTransition = LocalNavAnimatedContentScope.current.transition
-    val searchMorphProgress by navTransition.animateFloat(
-        transitionSpec = {
-            if (reduceMotion) {
-                tween(110)
-            } else {
-                when {
-                    EnterExitState.PreEnter isTransitioningTo EnterExitState.Visible ->
-                        spring(dampingRatio = 0.78f, stiffness = 400f)
-                    else ->
-                        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
-                }
-            }
-        },
-        label = "SearchCapsuleMorph",
-    ) { state ->
-        if (reduceMotion || state == EnterExitState.Visible) 1f else 0f
-    }
-
     val searchFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         // Delay slightly so the horizontal capsule expansion finishes before IME animates in.
         delay(240)
         runCatching { searchFocusRequester.requestFocus() }
-    }
-
-    val fabStartColor = MaterialTheme.colorScheme.tertiaryContainer
-    val fabStartContentColor = MaterialTheme.colorScheme.onTertiaryContainer
-    val capsuleEndColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val morphCapsuleShape: Shape = remember {
-        object : Shape {
-            override fun createOutline(
-                size: Size,
-                layoutDirection: LayoutDirection,
-                density: Density,
-            ): Outline {
-                val p = searchMorphProgress.coerceIn(0f, 1f)
-                val collapsedWidth = size.height.coerceAtMost(size.width)
-                val leftEdge = lerp(size.width - collapsedWidth, 0f, p)
-                    .coerceIn(0f, (size.width - collapsedWidth).coerceAtLeast(0f))
-                val r = size.height * 0.5f
-                return Outline.Rounded(
-                    RoundRect(
-                        left = leftEdge,
-                        top = 0f,
-                        right = size.width,
-                        bottom = size.height,
-                        cornerRadius = CornerRadius(r, r),
-                    )
-                )
-            }
-        }
     }
 
     BlurScaffold(
@@ -320,93 +272,21 @@ fun SearchPage(
             }
         },
         bottomBar = {
-            // Reversible horizontal capsule morph anchored at bottom-right 52dp Search circle FAB
-            // (exact match with M3EFloatingNavDock's trailing search button). Transparent wrapper
-            // keeps underlying content clean during Predictive Back scrubbing.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .imePadding()
-                    .padding(
-                        horizontal = M3EMetrics.FloatingDockHorizontalMargin,
-                        vertical = M3EMetrics.FloatingDockBottomMargin,
-                    ),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(M3EMetrics.FloatingDockCompactFabSize)
-                        .graphicsLayer {
-                            shape = morphCapsuleShape
-                            clip = true
-                        }
-                        .drawBehind {
-                            val p = searchMorphProgress.coerceIn(0f, 1f)
-                            drawRect(color = lerp(fabStartColor, capsuleEndColor, p))
-                        },
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                val p = searchMorphProgress.coerceIn(0f, 1f)
-                                if (reduceMotion) {
-                                    alpha = p
-                                    translationX = 0f
-                                } else {
-                                    alpha = ((p - 0.22f) / 0.62f).coerceIn(0f, 1f)
-                                    translationX = (1f - p) * 20.dp.toPx()
-                                }
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        SearchTopBar(
-                            modifier = Modifier.fillMaxSize(),
-                            keyword = inputKeyword,
-                            onKeywordChange = {
-                                inputKeyword = it
-                                viewModel.onKeywordInputChanged(keyword = it.trim())
-                            },
-                            onKeywordSubmit = onKeywordSubmit,
-                            onBack = {
-                                keyboardController?.hide()
-                                focusManager.clearFocus(force = true)
-                                navigator.navigateUp()
-                            },
-                            focusRequester = searchFocusRequester,
-                            borderless = true,
-                            transparentContainer = true,
-                        )
-                    }
-
-                    // Crossfaded resting Search icon matching the dock's 52dp FAB during morph endpoints.
-                    // Always composed so morphing reads progress strictly inside graphicsLayer (zero recomposition).
-                    if (!reduceMotion) {
-                        Box(
-                            modifier = Modifier
-                                .size(M3EMetrics.FloatingDockCompactFabSize)
-                                .graphicsLayer {
-                                    val p = searchMorphProgress.coerceIn(0f, 1f)
-                                    alpha = (1f - p * 2.4f).coerceIn(0f, 1f)
-                                    val s = lerp(1f, 0.78f, p)
-                                    scaleX = s
-                                    scaleY = s
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = null,
-                                tint = fabStartContentColor,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    }
-                }
-            }
+            M3EBottomSearchMorphBar(
+                keyword = inputKeyword,
+                onKeywordChange = {
+                    inputKeyword = it
+                    viewModel.onKeywordInputChanged(keyword = it.trim())
+                },
+                onKeywordSubmit = onKeywordSubmit,
+                onBack = {
+                    keyboardController?.hide()
+                    focusManager.clearFocus(force = true)
+                    navigator.navigateUp()
+                },
+                placeholderText = stringResource(id = R.string.hint_search),
+                focusRequester = searchFocusRequester,
+            )
         },
         snackbarHostState = snackbarHostState
     ) { contentPadding ->
@@ -606,8 +486,18 @@ private fun SortPickerMenu(
         onDismissRequest = onDismissRequest,
     ) {
         androidx.compose.material3.DropdownMenuGroup(
-            shapes = androidx.compose.material3.MenuDefaults.groupShapes(),
-            containerColor = MaterialTheme.colorScheme.m3eFloatingContainer,
+            shapes = androidx.compose.material3.MenuDefaults.groupShapes(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                inactiveShape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            ),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+            ),
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
         ) {
             items.forEach { (option, titleRes) ->
                 val selected = option == picked
@@ -615,7 +505,10 @@ private fun SortPickerMenu(
                     checked = selected,
                     onCheckedChange = { if (it) onItemPicked(option) },
                     text = { Text(text = stringResource(titleRes)) },
-                    shapes = androidx.compose.material3.MenuDefaults.itemShapes(),
+                    shapes = androidx.compose.material3.MenuDefaults.itemShapes(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                        selectedShape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                    ),
                     contentPadding = androidx.compose.material3.MenuDefaults.DropdownMenuSelectableItemContentPadding,
                 )
             }

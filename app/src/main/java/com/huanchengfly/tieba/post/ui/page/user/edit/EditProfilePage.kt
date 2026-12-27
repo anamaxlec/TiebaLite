@@ -285,6 +285,14 @@ private fun SexDropdownMenuBox(modifier: Modifier = Modifier, sex: Int, onSexCha
             modifier = Modifier.heightIn(max = 280.dp),
             expanded = expanded,
             onDismissRequest = { setExpanded(false) },
+            shape = RoundedCornerShape(20.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+            ),
         ) {
             options.forEach { (option, title) ->
                 DropdownMenuItem(

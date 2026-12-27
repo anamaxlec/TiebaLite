@@ -66,6 +66,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -82,14 +83,11 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.m3eElevatedContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
 
 /**
- * Pure tonal M3E contextual status capsule bar (zero shadow, zero border).
+ * Pure tonal M3E Re:Source-family dual-island floating dock bar (zero shadow, zero border).
  *
- * A slim 48dp floating capsule pairs a live left-side status chip (floor/page progress pulse,
- * or forum sort/scroll state) with at most 1–2 high-frequency micro actions, plus an optional
- * detached 48dp primary action button (reply / new post) aligned 10dp to its right.
- *
- * Elevation is expressed purely through [containerColor] (`surfaceContainerHigh`) vs page canvas;
- * optional Haze blur is clipped strictly inside the [CircleShape] before background drawing.
+ * A sleek 52dp floating capsule pairs a live left-side status/sort chip with curated actions,
+ * alongside an optional detached 52dp circular accent FAB (`M3EDualIslandActionFab`) spaced 10dp
+ * to its right — sharing exact height, margins, and tonal language with the Home dock.
  */
 @Composable
 fun M3EContextualCapsuleBar(
@@ -99,6 +97,8 @@ fun M3EContextualCapsuleBar(
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     floatingActionButton: (@Composable () -> Unit)? = null,
     capsuleModifier: Modifier = Modifier,
+    capsuleHeight: Dp = M3EMetrics.FloatingDockCompactFabSize,
+    fabSize: Dp = M3EMetrics.FloatingDockCompactFabSize,
     content: @Composable RowScope.() -> Unit,
 ) {
     if (!visible) return
@@ -124,7 +124,7 @@ fun M3EContextualCapsuleBar(
             Surface(
                 modifier = Modifier
                     .weight(1f)
-                    .height(M3EMetrics.ContextualCapsuleHeight),
+                    .height(capsuleHeight),
                 shape = CircleShape,
                 color = containerColor,
                 contentColor = contentColor,
@@ -152,9 +152,154 @@ fun M3EContextualCapsuleBar(
 
             if (floatingActionButton != null) {
                 Box(
-                    modifier = Modifier.size(M3EMetrics.ContextualPrimaryActionSize),
+                    modifier = Modifier.size(fabSize),
                     contentAlignment = Alignment.Center,
                     content = { floatingActionButton() },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Detached 52dp family circular action button paired with [M3EContextualCapsuleBar].
+ *
+ * Matches the Home dock's 52dp Search FAB pixel-for-pixel: zero shadow, zero border,
+ * zero-allocation Circle -> Expressive Squircle (14dp) press morph, smooth color transition,
+ * and expressive spring scale/icon crossfade when swapping roles (e.g. Back <-> BackToTop).
+ */
+@Composable
+fun M3EDualIslandActionFab(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.tertiaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onTertiaryContainer,
+    size: Dp = M3EMetrics.FloatingDockCompactFabSize,
+    iconRotationDegrees: Float = 0f,
+    contentKey: Any = icon,
+) {
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val reduceMotion = rememberM3EReduceMotion()
+
+    val pressMorph by animateFloatAsState(
+        targetValue = if (isPressed) 1f else 0f,
+        animationSpec = if (reduceMotion) tween(100) else spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "M3EDualIslandFabMorph",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && !reduceMotion) 0.90f else 1f,
+        animationSpec = if (reduceMotion) tween(100) else spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "M3EDualIslandFabScale",
+    )
+    val bgColor by animateColorAsState(
+        targetValue = containerColor,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "M3EDualIslandFabBg",
+    )
+    val fgColor by animateColorAsState(
+        targetValue = contentColor,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "M3EDualIslandFabFg",
+    )
+    val rot by animateFloatAsState(
+        targetValue = iconRotationDegrees,
+        animationSpec = if (reduceMotion) tween(120) else spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "M3EDualIslandFabRot",
+    )
+    val fabDiameter = size
+    val fabShape: Shape = remember(fabDiameter) {
+        object : Shape {
+            override fun createOutline(
+                size: androidx.compose.ui.geometry.Size,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                density: androidx.compose.ui.unit.Density,
+            ): androidx.compose.ui.graphics.Outline {
+                val restPx = with(density) { (fabDiameter / 2f).toPx() }
+                val pressedPx = with(density) { 14.dp.toPx() }
+                val r = lerp(restPx, pressedPx, pressMorph.coerceIn(0f, 1.15f))
+                    .coerceIn(0f, size.minDimension * 0.5f)
+                return androidx.compose.ui.graphics.Outline.Rounded(
+                    androidx.compose.ui.geometry.RoundRect(
+                        left = 0f,
+                        top = 0f,
+                        right = size.width,
+                        bottom = size.height,
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+                    )
+                )
+            }
+        }
+    }
+
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+            positioning = TooltipAnchorPosition.Above,
+            spacingBetweenTooltipAndAnchor = 8.dp,
+        ),
+        tooltip = { PlainTooltip { Text(text = contentDescription) } },
+        state = rememberTooltipState(),
+    ) {
+        Box(
+            modifier = modifier
+                .size(size)
+                .graphicsLayer {
+                    if (!reduceMotion) {
+                        scaleX = pressScale
+                        scaleY = pressScale
+                    }
+                    shape = fabShape
+                    clip = true
+                }
+                .drawBehind { drawRect(color = bgColor) }
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(bounded = true),
+                    role = Role.Button,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                        onClick()
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedContent(
+                targetState = Pair(contentKey, icon),
+                contentKey = { it.first },
+                transitionSpec = {
+                    if (reduceMotion) {
+                        fadeIn(tween(110)) togetherWith fadeOut(tween(90))
+                    } else {
+                        (scaleIn(
+                            initialScale = 0.65f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                        ) + fadeIn(tween(120))) togetherWith fadeOut(tween(90))
+                    }
+                },
+                label = "M3EDualIslandFabIcon",
+            ) { (_, targetIcon) ->
+                Icon(
+                    imageVector = targetIcon,
+                    contentDescription = contentDescription,
+                    tint = fgColor,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .graphicsLayer { rotationZ = rot },
                 )
             }
         }
@@ -177,6 +322,8 @@ fun M3ECapsuleStatusChip(
     leadingIcon: ImageVector? = null,
     active: Boolean = false,
     rollIndex: Int? = null,
+    showProgressRail: Boolean = true,
+    leadingIconRotationDegrees: Float = 0f,
 ) = M3ECapsuleStatusChip(
     text = text,
     progress = { progress },
@@ -185,6 +332,8 @@ fun M3ECapsuleStatusChip(
     leadingIcon = leadingIcon,
     active = active,
     rollIndex = rollIndex,
+    showProgressRail = showProgressRail,
+    leadingIconRotationDegrees = leadingIconRotationDegrees,
 )
 
 private fun extractLeadingNumber(text: String): Int? {
@@ -212,6 +361,8 @@ fun M3ECapsuleStatusChip(
     leadingIcon: ImageVector? = null,
     active: Boolean = false,
     rollIndex: Int? = null,
+    showProgressRail: Boolean = true,
+    leadingIconRotationDegrees: Float = 0f,
 ) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -254,9 +405,18 @@ fun M3ECapsuleStatusChip(
 
     val effectiveRollIndex = rollIndex ?: remember(text) { extractLeadingNumber(text) }
     val rollState = remember(text, effectiveRollIndex) { CapsuleRollState(text, effectiveRollIndex) }
+    val animatedLeadingRot by animateFloatAsState(
+        targetValue = leadingIconRotationDegrees,
+        animationSpec = if (reduceMotion) tween(120) else spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "M3ECapsuleStatusLeadingRot",
+    )
 
     Row(
         modifier = modifier
+            .height(42.dp)
             .graphicsLayer {
                 if (!reduceMotion) {
                     scaleX = pressScale
@@ -290,40 +450,44 @@ fun M3ECapsuleStatusChip(
                     onClick()
                 },
             )
-            .padding(horizontal = 12.dp, vertical = 5.dp),
+            .padding(horizontal = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            // Micro progress rail (2.5dp) — drawn on canvas, progress read in draw phase only (0 recomposition)
-            val trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f)
-            val fillColor = MaterialTheme.colorScheme.primary
-            Box(
-                modifier = Modifier
-                    .width(36.dp)
-                    .height(2.5.dp)
-                    .drawBehind {
-                        val r = size.height * 0.5f
-                        val cr = androidx.compose.ui.geometry.CornerRadius(r, r)
-                        drawRoundRect(color = trackColor, cornerRadius = cr)
-                        val pw = (size.width * animatedProgress.value).coerceIn(0f, size.width)
-                        if (pw > 0f) {
-                            drawRoundRect(color = fillColor, size = androidx.compose.ui.geometry.Size(pw, size.height), cornerRadius = cr)
-                        }
-                    },
-            )
+            if (showProgressRail) {
+                // Micro progress rail (2.5dp) — drawn on canvas, progress read in draw phase only (0 recomposition)
+                val trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.20f)
+                val fillColor = MaterialTheme.colorScheme.primary
+                Box(
+                    modifier = Modifier
+                        .width(42.dp)
+                        .height(2.5.dp)
+                        .drawBehind {
+                            val r = size.height * 0.5f
+                            val cr = androidx.compose.ui.geometry.CornerRadius(r, r)
+                            drawRoundRect(color = trackColor, cornerRadius = cr)
+                            val pw = (size.width * animatedProgress.value).coerceIn(0f, size.width)
+                            if (pw > 0f) {
+                                drawRoundRect(color = fillColor, size = androidx.compose.ui.geometry.Size(pw, size.height), cornerRadius = cr)
+                            }
+                        },
+                )
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 if (leadingIcon != null) {
                     Icon(
                         imageVector = leadingIcon,
                         contentDescription = null,
-                        modifier = Modifier.size(13.dp),
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .size(16.dp)
+                            .graphicsLayer { rotationZ = animatedLeadingRot },
+                        tint = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary,
                     )
                 }
                 AnimatedContent(
@@ -478,7 +642,7 @@ fun M3ECapsuleAction(
     ) {
         Box(
             modifier = modifier
-                .height(38.dp)
+                .height(42.dp)
                 .graphicsLayer {
                     if (!reduceMotion) {
                         scaleX = actionScale

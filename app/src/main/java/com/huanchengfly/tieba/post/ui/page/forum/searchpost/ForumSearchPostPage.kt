@@ -2,21 +2,20 @@ package com.huanchengfly.tieba.post.ui.page.forum.searchpost
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.background
-import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -24,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,45 +33,50 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.fastForEachIndexed
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
 import com.huanchengfly.tieba.post.arch.isOverlapping
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.navigation.Navigator
-import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
+import com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShape
+import com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap
+import com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding
 import com.huanchengfly.tieba.post.ui.models.search.SearchThreadInfo
 import com.huanchengfly.tieba.post.ui.page.Destination.SubPosts
 import com.huanchengfly.tieba.post.ui.page.Destination.Thread
 import com.huanchengfly.tieba.post.ui.page.Destination.UserProfile
 import com.huanchengfly.tieba.post.ui.page.forum.searchpost.ForumSearchPostViewModel.Companion.ForumSearchPostVmFactory
+import com.huanchengfly.tieba.post.ui.page.search.M3EBottomSearchMorphBar
 import com.huanchengfly.tieba.post.ui.page.search.SearchHistoryList
 import com.huanchengfly.tieba.post.ui.page.search.SearchUiEvent
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlurScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
-import com.huanchengfly.tieba.post.ui.widgets.compose.SearchBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.SearchThreadItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
-import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.defaultBottomIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.Options
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.coroutines.delay
 
 @Composable
 fun ForumSearchPostPage(
@@ -112,8 +117,15 @@ fun ForumSearchPostPage(
         viewModel.onSubmitKeyword(newKeyword)
         keyboardController?.hide()
         if (inputKeyword != newKeyword) inputKeyword = newKeyword
-        focusManager.clearFocus()
+        focusManager.clearFocus(force = true)
         scrollBehavior.state.contentOffset = 0f // reset
+    }
+
+    val searchFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        // Delay slightly so the horizontal capsule expansion settles before IME animates in.
+        delay(240)
+        runCatching { searchFocusRequester.requestFocus() }
     }
 
     val threadClickListener: (SearchThreadInfo) -> Unit = {
@@ -128,34 +140,19 @@ fun ForumSearchPostPage(
     }
 
     BlurScaffold(
+        backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
         topHazeBlock = {
             blurEnabled = isKeywordNotEmpty && scrollBehavior.isOverlapping
         },
         topBar = {
-            TopAppBar(
-                title = {
-                    SearchBox(
-                        keyword = inputKeyword,
-                        onKeywordChange = { inputKeyword = it },
-                        modifier = Modifier.padding(top = 8.dp, end = 18.dp, bottom = 8.dp),
-                        onKeywordSubmit = onKeywordSubmit,
-                        placeholder = {
-                            Text(
-                                text = stringResource(R.string.hint_search_in_ba, forumName),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        },
-                        prependIcon = {
-                            com.huanchengfly.tieba.post.core.ui.component.M3EBackButton(
-                                onClick = navigator::navigateUp,
-                                modifier = Modifier.padding(end = 4.dp),
-                            )
-                        }
-                    )
-                },
-                scrollBehavior = scrollBehavior,
-            ) {
-                AnimatedVisibility(visible = isInputKeywordNotEmpty && isKeywordNotEmpty) {
+            AnimatedVisibility(visible = isInputKeywordNotEmpty && isKeywordNotEmpty) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.m3ePageCanvas)
+                        .statusBarsPadding()
+                        .padding(vertical = M3ESpacing.Xs),
+                ) {
                     SortToolBar(
                         modifier = Modifier.fillMaxWidth(),
                         sortType = { uiState.sortType },
@@ -165,6 +162,21 @@ fun ForumSearchPostPage(
                     )
                 }
             }
+        },
+        bottomBar = {
+            // Identical bottom capsule + reversible horizontal morph as global SearchPage.
+            M3EBottomSearchMorphBar(
+                keyword = inputKeyword,
+                onKeywordChange = { inputKeyword = it },
+                onKeywordSubmit = onKeywordSubmit,
+                onBack = {
+                    keyboardController?.hide()
+                    focusManager.clearFocus(force = true)
+                    navigator.navigateUp()
+                },
+                placeholderText = stringResource(R.string.hint_search_in_ba, forumName),
+                focusRequester = searchFocusRequester,
+            )
         },
         snackbarHostState = snackbarHostState
     ) { contentPadding ->
@@ -206,7 +218,7 @@ fun ForumSearchPostPage(
                             .fillMaxSize()
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
                         contentPadding = contentPadding,
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap),
+                        verticalArrangement = Arrangement.spacedBy(m3eFeedCardVerticalGap),
                         isLoading = isLoadingMore,
                         onLazyLoad = viewModel::onLoadMore.takeIf { hasMore },
                         bottomIndicator = defaultBottomIndicator
@@ -214,8 +226,8 @@ fun ForumSearchPostPage(
                         itemsIndexed(data) { index, item ->
                             SearchThreadItem(
                                 modifier = Modifier
-                                    .padding(horizontal = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding, vertical = 0.dp)
-                                    .clip(com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShape(com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, data.size)))
+                                    .padding(horizontal = m3eFeedOuterHorizontalPadding, vertical = 0.dp)
+                                    .clip(m3eFeedCardShape(M3EGroupPosition.of(index, data.size)))
                                     .background(MaterialTheme.colorScheme.m3eCardContainer),
                                 item = item,
                                 onClick = threadClickListener,
@@ -263,7 +275,6 @@ private fun SortToolBar(
         )
     }
     val textColor = LocalContentColor.current
-    val selectedTextColor = MaterialTheme.colorScheme.primary
 
     Row(
         verticalAlignment = Alignment.CenterVertically,

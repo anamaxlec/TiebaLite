@@ -26,6 +26,7 @@ import androidx.compose.ui.util.unpackInt1
 import androidx.compose.ui.util.unpackInt2
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
+import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
 
 @Composable
 fun MyLazyColumn(
@@ -41,7 +42,7 @@ fun MyLazyColumn(
     content: LazyListScope.() -> Unit,
 ) {
     onGlobalEvent<GlobalEvent.ScrollToTop> {
-        state.animateScrollToItem(0)
+        state.m3eSmoothScrollToTop()
     }
 
     LazyColumn(
@@ -72,7 +73,7 @@ fun MyLazyVerticalGrid(
     content: LazyGridScope.() -> Unit,
 ) {
     onGlobalEvent<GlobalEvent.ScrollToTop> {
-        state.animateScrollToItem(0)
+        state.m3eSmoothScrollToTop()
     }
 
     LazyVerticalGrid(
@@ -92,7 +93,7 @@ fun MyLazyVerticalGrid(
 suspend fun LazyListState?.scrollToTop(scrollBehavior: TopAppBarScrollBehavior?) {
     scrollBehavior?.state?.contentOffset = 0f
     scrollBehavior?.state?.heightOffset = 0f
-    this?.scrollToItem(0, 0)
+    this?.m3eSmoothScrollToTop()
 }
 
 /**

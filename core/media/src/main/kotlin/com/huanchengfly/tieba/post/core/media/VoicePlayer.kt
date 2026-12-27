@@ -173,7 +173,20 @@ fun VoicePlayer(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
             ) {
-                DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
+                DropdownMenuGroup(
+                    shapes = MenuDefaults.groupShapes(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                        inactiveShape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                    ),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    ),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                ) {
                     DropdownMenuItem(
                         onClick = {
                             menuExpanded = false
@@ -184,7 +197,7 @@ fun VoicePlayer(
                         text = {
                             Text(text = stringResource(R.string.title_save_audio))
                         },
-                        shape = MenuDefaults.shape,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                         leadingIcon = {
                             Icon(imageVector = Icons.Rounded.Download, contentDescription = null)
                         }

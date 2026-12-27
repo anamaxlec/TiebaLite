@@ -11,6 +11,9 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.snapshotFlow
 import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
+import com.huanchengfly.tieba.post.core.ui.animation.localSharedAvatarElement
+import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
+import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -285,7 +288,7 @@ fun AggregateHomePage(
         coroutineScope.launch {
             gridStates.getOrNull(pagerState.currentPage)?.let { state ->
                 if (state.canScrollBackward || state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0) {
-                    if (reduceMotion) state.scrollToItem(0) else state.animateScrollToItem(0)
+                    state.m3eSmoothScrollToTop(reduceMotion = reduceMotion)
                 }
             }
             settleCollapseTo(0f)
@@ -641,6 +644,7 @@ private fun PinnedForumPill(
             Avatar(
                 data = forum.avatar,
                 size = 24.dp,
+                modifier = Modifier.localSharedAvatarElement(ForumAvatarSharedBoundsKey(forum.name, null)),
             )
             Text(
                 text = forum.name,

@@ -12,6 +12,7 @@ import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -23,8 +24,51 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
+import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
 
 val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
+
+/**
+ * Circular Hero overlay clip for user avatars and forum badges so they stay razor-round
+ * throughout the entire shared-element flight with zero corner bleed or ghosting.
+ */
+private val CircleOverlayClip: SharedTransitionScope.OverlayClip =
+    object : SharedTransitionScope.OverlayClip {
+        private val path = Path()
+        override fun getClipPath(
+            sharedContentState: SharedTransitionScope.SharedContentState,
+            bounds: Rect,
+            layoutDirection: LayoutDirection,
+            density: Density,
+        ): Path {
+            path.rewind()
+            path.addOval(bounds)
+            return path
+        }
+    }
+
+/**
+ * Expressive Hero transition reserved strictly for circular avatars & forum badges.
+ * Automatically degrades to no-op when reduceMotion is active.
+ */
+fun Modifier.localSharedAvatarElement(
+    key: Any,
+    zIndexInOverlay: Float = 2f,
+): Modifier = composed {
+    if (rememberM3EReduceMotion()) return@composed Modifier
+    val sharedTransitionScope = LocalSharedTransitionScope.current ?: return@composed Modifier
+    with(sharedTransitionScope) {
+        Modifier.sharedElement(
+            sharedContentState = rememberSharedContentState(key = key),
+            animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+            boundsTransform = HeroAvatarBoundsTransform,
+            placeholderSize = PlaceholderSize.ContentSize,
+            renderInOverlayDuringTransition = true,
+            zIndexInOverlay = zIndexInOverlay,
+            clipInOverlayDuringTransition = CircleOverlayClip,
+        )
+    }
+}
 
 @Composable
 fun Modifier.localSharedElements(
@@ -35,6 +79,7 @@ fun Modifier.localSharedElements(
     zIndexInOverlay: Float = 0f,
     clipInOverlayDuringTransition: SharedTransitionScope.OverlayClip = ParentClip
 ): Modifier = composed {
+    if (rememberM3EReduceMotion()) return@composed Modifier
     val sharedTransitionScope = LocalSharedTransitionScope.current ?: return@composed Modifier
     with(sharedTransitionScope) {
         Modifier.sharedElement(
@@ -60,6 +105,7 @@ fun Modifier.localSharedBounds(
     zIndexInOverlay: Float = 0f,
     clipInOverlayDuringTransition: SharedTransitionScope.OverlayClip = ParentClip
 ): Modifier = composed {
+    if (rememberM3EReduceMotion()) return@composed Modifier
     val sharedTransitionScope = LocalSharedTransitionScope.current ?: return@composed Modifier
     with(sharedTransitionScope) {
         Modifier.sharedBounds(
@@ -104,6 +150,10 @@ private val ParentClip: SharedTransitionScope.OverlayClip =
             return sharedContentState.parentSharedContentState?.clipPathInOverlay
         }
     }
+
+val HeroAvatarBoundsTransform = BoundsTransform { _, _ ->
+    MotionScheme.expressive().defaultSpatialSpec()
+}
 
 val DefaultBoundsTransform = BoundsTransform { _, _ ->
     spring(

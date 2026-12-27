@@ -4,6 +4,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.MutatorMutex
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -292,30 +294,65 @@ private fun rememberSwipeUpRefreshConnection(
     return state
 }
 
-@NonRestartableComposable
+/**
+ * Calm, original M3E list footer: delicate short hairlines flanking subtle centered copy
+ * (no harsh full-width 2dp rules or black bottom toast bars).
+ */
 @Composable
-private fun TextIndicator(modifier: Modifier = Modifier, indicatorText: String) {
+private fun TextIndicator(
+    modifier: Modifier = Modifier,
+    indicatorText: String,
+    highlighted: Boolean = false,
+) {
     Box(
-        modifier = modifier,
-        contentAlignment = Alignment.Center
+        modifier = modifier.padding(vertical = 18.dp, horizontal = 24.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        HorizontalDivider(modifier = Modifier.align(Alignment.TopStart))
-
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            HorizontalDivider(modifier = Modifier.weight(1f), thickness = 2.dp)
-
-            Text(
-                text = indicatorText,
-                modifier = Modifier
-                    .animateContentSize(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
-                style = MaterialTheme.typography.bodyLarge
-            )
-
-            HorizontalDivider(modifier = Modifier.weight(1f), thickness = 2.dp)
+        if (highlighted) {
+            androidx.compose.material3.Surface(
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                shadowElevation = 0.dp,
+                tonalElevation = 0.dp,
+            ) {
+                Text(
+                    text = indicatorText,
+                    modifier = Modifier
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                        .animateContentSize(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 24.dp, height = 0.8.dp)
+                        .background(
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            androidx.compose.foundation.shape.CircleShape,
+                        ),
+                )
+                Text(
+                    text = indicatorText,
+                    modifier = Modifier
+                        .animateContentSize(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(width = 24.dp, height = 0.8.dp)
+                        .background(
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            androidx.compose.foundation.shape.CircleShape,
+                        ),
+                )
+            }
         }
     }
 }
@@ -334,7 +371,8 @@ fun LoadMoreIndicator(
                 noMore -> R.string.tip_load_end
                 else -> R.string.pull_to_load
             }
-        )
+        ),
+        highlighted = onThreshold,
     )
 }
 

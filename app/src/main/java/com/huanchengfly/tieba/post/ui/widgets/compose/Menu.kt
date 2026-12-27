@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
@@ -8,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.CheckableDropdownMenuItem
@@ -16,9 +18,11 @@ import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorPosition
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
@@ -41,6 +45,10 @@ import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
 import com.huanchengfly.tieba.post.core.ui.util.DisplayUtil.toDpOffset
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.Options
 import kotlinx.coroutines.flow.filterIsInstance
+
+private val M3EMenuOuterShape = RoundedCornerShape(20.dp)
+private val M3EMenuItemShape = RoundedCornerShape(14.dp)
+private val M3EMenuContentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
 
 val DefaultMenuItemContentPadding: PaddingValues = MenuDefaults.DropdownMenuItemContentPadding
 
@@ -73,6 +81,7 @@ class MenuScope(
                 dismiss()
             },
             modifier = modifier,
+            shape = M3EMenuItemShape,
             colors = MenuDefaults.itemColors(),
             contentPadding = menuItemContentPadding,
         )
@@ -96,6 +105,7 @@ class MenuScope(
             dismiss()
         },
         modifier = modifier,
+        shape = M3EMenuItemShape,
         leadingIcon = {
             Icon(imageVector = icon, contentDescription = null)
         },
@@ -120,7 +130,10 @@ class MenuScope(
                 dismiss()
             },
             text = { Text(text = text) },
-            shapes = MenuDefaults.itemShapes(),
+            shapes = MenuDefaults.itemShapes(
+                shape = M3EMenuItemShape,
+                selectedShape = M3EMenuItemShape,
+            ),
             modifier = modifier,
             trailingContent = pickedIndicator,
             contentPadding = menuItemContentPadding,
@@ -216,7 +229,15 @@ fun ClickMenu(
                     ),
                 ) {
                     DropdownMenuGroup(
-                        shapes = MenuDefaults.groupShapes(),
+                        shapes = MenuDefaults.groupShapes(
+                            shape = M3EMenuOuterShape,
+                            inactiveShape = M3EMenuOuterShape,
+                        ),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                        contentPadding = M3EMenuContentPadding,
                     ) {
                         MenuScope(menuState, menuItemContentPadding, onDismiss).menuContent()
                     }
@@ -273,7 +294,15 @@ fun LongClickMenu(
             ) {
                 val menuScope = MenuScope(menuState, menuItemContentPadding)
                 DropdownMenuGroup(
-                    shapes = MenuDefaults.groupShapes(),
+                    shapes = MenuDefaults.groupShapes(
+                        shape = M3EMenuOuterShape,
+                        inactiveShape = M3EMenuOuterShape,
+                    ),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    contentPadding = M3EMenuContentPadding,
                     content = { menuScope.menuContent() }
                 )
             }

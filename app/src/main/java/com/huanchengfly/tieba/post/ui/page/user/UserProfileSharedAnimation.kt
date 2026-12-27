@@ -2,8 +2,7 @@ package com.huanchengfly.tieba.post.ui.page.user
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
-import com.huanchengfly.tieba.post.core.ui.animation.DefaultTextBoundsTransform
-import com.huanchengfly.tieba.post.core.ui.animation.localSharedBounds
+import com.huanchengfly.tieba.post.core.ui.animation.localSharedAvatarElement
 import java.util.Objects
 
 /** 用户头像过渡动画唯一标识键 */
@@ -42,25 +41,25 @@ value class UsernameSharedBoundsKey(val value: Int) {
     constructor(name: String, extraKey: Any?): this(Objects.hash(name, extraKey?.toString()))
 }
 
+/**
+ * Circular Hero transition for user avatars across Feed / Thread / SubPosts / Search / History -> UserProfile.
+ * Uses strict `CircleShape` overlay clipping and expressive spring motion with zero text distortion.
+ */
 fun Modifier.sharedUserAvatar(
     uid: Long,
     extraKey: Any? = null
-) = this.localSharedBounds(
+) = this.localSharedAvatarElement(
     key = UserAvatarSharedBoundsKey(uid = uid, extraKey = extraKey)
 )
 
+/** Text shared bounds intentionally disabled to avoid awkward stretching/clipping during navigation. */
 fun Modifier.sharedUserNickname(
     nickname: String,
     extraKey: Any? = null
-) = this.localSharedBounds(
-    key = UserNicknameSharedBoundsKey(nickname, extraKey = extraKey),
-    boundsTransform = DefaultTextBoundsTransform,
-)
+) = this
 
+/** Text shared bounds intentionally disabled to avoid awkward stretching/clipping during navigation. */
 fun Modifier.sharedUsername(
     username: String,
     extraKey: Any? = null
-) = this.localSharedBounds(
-    key = UsernameSharedBoundsKey(username, extraKey = extraKey),
-    boundsTransform = DefaultTextBoundsTransform,
-)
+) = this

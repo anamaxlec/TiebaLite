@@ -1,6 +1,15 @@
 package com.huanchengfly.tieba.post.ui.page.thread
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import com.huanchengfly.tieba.post.core.ui.component.M3ECircularWavyProgress
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -283,7 +292,8 @@ internal fun StateScreenScope.ThreadContent(
     lazyListState: LazyListState,
     contentPadding: PaddingValues = PaddingValues.Zero,
     topAppBarScrollBehavior: TopAppBarScrollBehavior,
-    useStickyHeader: Boolean // Bug: StickyHeader doesn't respect content padding
+    useStickyHeader: Boolean, // Bug: StickyHeader doesn't respect content padding
+    highlightedPostId: Long? = null,
 ) {
     val navigator = LocalNavigator.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -326,7 +336,14 @@ internal fun StateScreenScope.ThreadContent(
             val postItemContent: @Composable LazyItemScope.(index: Int, item: PostData) -> Unit = { index, post ->
                 val pos = if (state.data.isEmpty()) com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single
                 else com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, state.data.size)
-                PostCard(post, immersiveMode, isCollected = post.id == collectPid, clickListeners, position = pos)
+                PostCard(
+                    post = post,
+                    immersiveMode = immersiveMode,
+                    isCollected = post.id == collectPid,
+                    clickListeners = clickListeners,
+                    position = pos,
+                    isHighlighted = highlightedPostId != null && post.id == highlightedPostId,
+                )
             }
 
             item(key = Type.FirstPost.key, contentType = Type.FirstPost) {
@@ -382,7 +399,11 @@ internal fun StateScreenScope.ThreadContent(
 
             if (state.pageData.hasPrevious) {
                 item(key = Type.LoadPrevious.key, contentType = Type.LoadPrevious) {
-                    LoadPreviousButton(isLoading = state.isLoadingMore) {
+                    val prevPage = (state.pageData.current - 1).coerceAtLeast(1)
+                    LoadPreviousButton(
+                        isLoading = state.isLoadingMore,
+                        previousPage = prevPage,
+                    ) {
                         viewModel.requestLoadPrevious(offset = lazyListState.firstVisiblePostOffset())
                     }
                 }
@@ -408,32 +429,64 @@ internal fun StateScreenScope.ThreadContent(
     }
 }
 
+/**
+ * Original M3E centered tonal capsule chip for expanding previous thread pages.
+ * Morphs cleanly in-place between the prompt state and an expressive wavy progress indicator.
+ */
 @Composable
-private fun LoadPreviousButton(isLoading: Boolean, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        enabled = !isLoading,
-        shape = MaterialTheme.shapes.extraSmall
+private fun LoadPreviousButton(
+    isLoading: Boolean,
+    previousPage: Int = 1,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            onClick = onClick,
+            enabled = !isLoading,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            shadowElevation = 0.dp,
+            tonalElevation = 0.dp,
         ) {
-            if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.5.dp
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Rounded.AlignVerticalTop,
-                    contentDescription = stringResource(id = R.string.btn_load_previous),
-                    modifier = Modifier.size(16.dp)
-                )
+            AnimatedContent(
+                targetState = isLoading,
+                transitionSpec = {
+                    fadeIn(tween(140)) togetherWith fadeOut(tween(110))
+                },
+                label = "LoadPreviousCapsuleState",
+            ) { loading ->
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (loading) {
+                        M3ECircularWavyProgress(modifier = Modifier.size(16.dp))
+                        Text(
+                            text = "加载前序楼层中…",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowUp,
+                            contentDescription = stringResource(id = R.string.btn_load_previous),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = "展开前序楼层 · 第 $previousPage 页",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
             }
-            Spacer(modifier = Modifier.width(16.dp))
-            Text(text = stringResource(id = R.string.btn_load_previous))
         }
     }
 }
@@ -526,6 +579,10 @@ private fun SelectableText(modifier: Modifier = Modifier, text: String, selected
     )
 }
 
+/**
+ * Clean section header showing only the reply count — all reading controls (see-LZ, sort, collect)
+ * live exclusively in the thumb-friendly floating bottom capsule dock with zero duplication.
+ */
 @Composable
 fun ThreadHeader(
     modifier: Modifier = Modifier,
@@ -537,40 +594,14 @@ fun ThreadHeader(
 ) = Row(
     modifier = modifier
         .fillMaxWidth()
-        .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
 ) {
     Text(
         text = stringResource(R.string.title_thread_header, replyNum.toString()),
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface,
-    )
-
-    Spacer(modifier = Modifier.weight(1f))
-
-    com.huanchengfly.tieba.post.core.ui.component.M3EPillTag(
-        text = stringResource(R.string.title_see_lz),
-        onClick = onSeeLzChanged,
-        containerColor = if (isSeeLz) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
-        contentColor = if (isSeeLz) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-
-    com.huanchengfly.tieba.post.core.ui.component.M3EConnectedButtonGroup(
-        options = listOf(
-            com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption(
-                value = ThreadSortType.BY_ASC,
-                label = stringResource(R.string.title_asc),
-            ),
-            com.huanchengfly.tieba.post.core.ui.component.M3EConnectedOption(
-                value = ThreadSortType.BY_DESC,
-                label = stringResource(R.string.title_desc),
-            ),
-        ),
-        selectedValue = sortType,
-        onSelect = onSortTypeChanged,
-        fillWidth = false,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 

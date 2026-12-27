@@ -138,7 +138,8 @@ class ThreadViewModel @AssistedInject constructor(
                 it.copy(isRefreshing = false, isLoadingMore = false, isLoadingLatestReply = false, error = null)
             }
             if (e.getErrorCode() == Error.ERROR_POST_NOMORE) {
-                sendUiEvent(CommonUiEvent.Toast(this.context.getString(R.string.no_more)))
+                // End-of-thread is shown silently via the inline M3E footer (no black toast over bottom dock).
+                _uiState.update { it.copy(pageData = it.pageData.copy(hasMore = false)) }
             } else {
                 sendUiEvent(CommonUiEvent.ToastError(e))
             }
