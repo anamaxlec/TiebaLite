@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Back stacked card following dynamic Material You accent1 -->
+    <path
+        android:fillAlpha="0.38"
+        android:fillColor="@android:color/system_accent1_200"
+        android:pathData="M47,25 H67 C74.73,25 81,31.27 81,39 V47 C81,54.73 74.73,61 67,61 H47 C39.27,61 33,54.73 33,47 V39 C33,31.27 39.27,25 47,25 Z" />
+
+    <!-- Primary floating discussion bubble -->
+    <path
+        android:fillColor="@android:color/system_accent1_10"
+        android:pathData="M25,46 C25,36.6 32.6,29 42,29 H64 C73.4,29 81,36.6 81,46 V58 C81,67.4 73.4,75 64,75 H45 L33.5,83.2 C31.4,84.7 28.5,83.2 28.5,80.6 V73.8 C26.3,71.1 25,67.7 25,64 V46 Z" />
+
+    <!-- Restrained typography lines -->
+    <path
+        android:fillColor="@android:color/system_accent1_700"
+        android:pathData="M39.75,45 H58.25 A2.75,2.75 0 0,1 58.25,50.5 H39.75 A2.75,2.75 0 0,1 39.75,45 Z" />
+    <path
+        android:fillColor="@android:color/system_accent1_300"
+        android:pathData="M39.5,55.5 H66.5 A2.5,2.5 0 0,1 66.5,60.5 H39.5 A2.5,2.5 0 0,1 39.5,55.5 Z" />
+
+    <!-- Signature dynamic tertiary accent dot -->
+    <path
+        android:fillColor="@android:color/system_accent3_300"
+        android:pathData="M64,41.5 A7.5,7.5 0 1,0 79,41.5 A7.5,7.5 0 1,0 64,41.5 Z" />
+</vector>

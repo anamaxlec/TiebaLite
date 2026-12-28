@@ -81,7 +81,7 @@ fun AccountNavIcon(
     val currentAccount = LocalAccount.current
 
     if (currentAccount == null) {
-        Avatar(data = R.drawable.ic_launcher_new_round, size = size)
+        TiebaLiteAppIcon(size = size)
     } else {
         Avatar(
             data = StringUtil.getAvatarUrl(currentAccount.portrait),

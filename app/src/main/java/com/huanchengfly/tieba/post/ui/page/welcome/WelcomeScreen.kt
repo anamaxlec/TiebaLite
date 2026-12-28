@@ -393,7 +393,10 @@ private fun IntroPage(modifier: Modifier = Modifier) {
     DualTitleContent(
         modifier = modifier,
         icon = {
-            Image(painterResource(R.drawable.ic_splash), null, Modifier.matchParentSize())
+            com.huanchengfly.tieba.post.ui.widgets.compose.TiebaLiteAppIcon(
+                modifier = Modifier.matchParentSize(),
+                variant = com.huanchengfly.tieba.post.ui.widgets.compose.TiebaLiteIconVariant.Dynamic,
+            )
         },
         title = R.string.welcome_intro,
         subtitle = R.string.welcome_intro_subtitle

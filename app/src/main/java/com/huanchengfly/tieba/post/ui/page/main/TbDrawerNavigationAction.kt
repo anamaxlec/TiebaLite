@@ -50,7 +50,7 @@ internal fun TbDrawerNavigationAction(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Avatar(data = R.drawable.ic_launcher_new_round, size = Sizes.Small)
+            com.huanchengfly.tieba.post.ui.widgets.compose.TiebaLiteAppIcon(size = Sizes.Small)
             Text(
                 text = remember { context.getString(R.string.app_name).uppercase() },
                 modifier = Modifier.fillMaxWidth(),

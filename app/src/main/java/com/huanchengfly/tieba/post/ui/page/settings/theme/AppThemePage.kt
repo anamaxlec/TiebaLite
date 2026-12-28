@@ -506,7 +506,7 @@ private fun SlidersWidgetRow(
         HistoryItem(
             modifier = Modifier.padding(top = 8.dp, end = ThemeItemMargin),
             title = stringResource(R.string.title_fuzzy_match),
-            avatar = { Avatar(R.drawable.ic_launcher_new_round, size = Sizes.Tiny) },
+            avatar = { com.huanchengfly.tieba.post.ui.widgets.compose.TiebaLiteAppIcon(size = Sizes.Tiny) },
             color = colorScheme.surfaceContainerLow,
             contentColor = colorScheme.onSurface
         )
@@ -578,7 +578,7 @@ fun UserPostCardWidget(modifier: Modifier = Modifier, account: Account?, postTex
             UserHeader(
                 avatar = {
                     if (account?.portrait.isNullOrEmpty()) {
-                        Avatar(R.drawable.ic_launcher_new_round, size = Sizes.Small)
+                        com.huanchengfly.tieba.post.ui.widgets.compose.TiebaLiteAppIcon(size = Sizes.Small)
                     } else {
                         Avatar(remember { StringUtil.getAvatarUrl(account.portrait) }, size = Sizes.Small)
                     }

@@ -57,6 +57,8 @@ import com.huanchengfly.tieba.post.getColorCompat
 import com.huanchengfly.tieba.post.ui.page.welcome.UaWebView
 import com.huanchengfly.tieba.post.ui.widgets.compose.AlertDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
+import com.huanchengfly.tieba.post.ui.widgets.compose.TiebaLiteAppIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.TiebaLiteIconVariant
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.preference
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import java.text.SimpleDateFormat
@@ -75,15 +77,7 @@ fun AboutPage(
     onLicenseClicked: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val adaptiveIcons: List<Pair<Color, Int>> = remember {
-        listOf(
-            R.color.ic_launcher_new_background to R.drawable.ic_launcher_new_foreground,
-            R.color.ic_launcher_new_invert_background to R.drawable.ic_launcher_new_invert_foreground,
-            R.color.ic_launcher_background to R.mipmap.ic_launcher_foreground,
-        ).map {
-            Color(context.getColorCompat(it.first)) to it.second
-        }
-    }
+    val iconVariants = remember { TiebaLiteIconVariant.entries }
 
     val buildTime = remember {
         val buildDate = Date(BuildConfig.BUILD_TIME * 1000)
@@ -98,7 +92,7 @@ fun AboutPage(
         customPreference {
             AboutHeroCard(
                 modifier = Modifier.animateItem(),
-                adaptiveIcons = adaptiveIcons,
+                iconVariants = iconVariants,
                 buildTime = buildTime,
             )
         }
@@ -139,7 +133,7 @@ fun AboutPage(
 @Composable
 private fun AboutHeroCard(
     modifier: Modifier = Modifier,
-    adaptiveIcons: List<Pair<Color, Int>>,
+    iconVariants: List<TiebaLiteIconVariant>,
     buildTime: String,
 ) {
     var iconIndex by remember { mutableIntStateOf(0) }
@@ -157,26 +151,16 @@ private fun AboutHeroCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
         ) {
-            val (backgroundColor, @DrawableRes foreground: Int) = adaptiveIcons[iconIndex]
-            Box(
+            TiebaLiteAppIcon(
                 modifier = Modifier
                     .size(96.dp)
-                    .graphicsLayer {
-                        clip = true
-                        shape = SquircleShape.Classic
-                        shadowElevation = 0f
-                    }
-                    .background(color = backgroundColor)
                     .clickable {
-                        iconIndex = (iconIndex + 1).takeIf { it in adaptiveIcons.indices } ?: 0 // Loop icons
-                    }
-            ) {
-                AsyncImage(
-                    model = foreground,
-                    contentDescription = null,
-                    modifier = Modifier.requiredSize(126.dp)
-                )
-            }
+                        iconIndex = (iconIndex + 1).takeIf { it in iconVariants.indices } ?: 0
+                    },
+                shape = SquircleShape.Classic,
+                variant = iconVariants[iconIndex],
+                foregroundScale = 0.96f,
+            )
 
             Spacer(modifier = Modifier.height(M3ESpacing.Xs))
 

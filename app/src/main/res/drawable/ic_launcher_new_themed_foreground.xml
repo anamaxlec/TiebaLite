@@ -1,21 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="100"
-    android:viewportHeight="100">
-    <group>
-        <clip-path android:pathData="M0,-0h100v100h-100z" />
-        <path
-            android:fillColor="@color/ic_launcher_new_themed_foreground_1"
-            android:pathData="m36.39,42.19l27.89,0a4.69,4.69 0 0 1 4.69,4.69l0,31.93a4.69,4.69 0 0 1 -4.69,4.69l-27.89,0a4.69,4.69 0 0 1 -4.69,-4.69l0,-31.93a4.69,4.69 0 0 1 4.69,-4.69z" />
-        <path
-            android:fillColor="#fff"
-            android:pathData="m32.54,48.87l34.92,0c3.06,0 5.53,2.95 5.53,6.59l0,44.55l-45.98,0l0,-44.55c0,-3.64 2.48,-6.59 5.53,-6.59z" />
-        <path
-            android:fillColor="@color/ic_launcher_new_themed_foreground_2"
-            android:pathData="m35.8,59.86l28.41,0a2.22,2.22 0 0 1 2.22,2.22l0,0a2.22,2.22 0 0 1 -2.22,2.22l-28.41,0a2.22,2.22 0 0 1 -2.22,-2.22l0,0a2.22,2.22 0 0 1 2.22,-2.22z" />
-        <path
-            android:fillColor="@color/ic_launcher_new_themed_foreground_2"
-            android:pathData="m35.8,68.08l17.24,0a2.22,2.22 0 0 1 2.22,2.22l0,0a2.22,2.22 0 0 1 -2.22,2.22l-17.24,0a2.22,2.22 0 0 1 -2.22,-2.22l0,0a2.22,2.22 0 0 1 2.22,-2.22z" />
-    </group>
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Back stacked card symbolizing multi-forum aggregation -->
+    <path
+        android:fillAlpha="0.34"
+        android:fillColor="#FF89A7FF"
+        android:pathData="M47,25 H67 C74.73,25 81,31.27 81,39 V47 C81,54.73 74.73,61 67,61 H47 C39.27,61 33,54.73 33,47 V39 C33,31.27 39.27,25 47,25 Z" />
+
+    <!-- Primary floating discussion bubble -->
+    <path
+        android:fillColor="#FFF7F9FF"
+        android:pathData="M25,46 C25,36.6 32.6,29 42,29 H64 C73.4,29 81,36.6 81,46 V58 C81,67.4 73.4,75 64,75 H45 L33.5,83.2 C31.4,84.7 28.5,83.2 28.5,80.6 V73.8 C26.3,71.1 25,67.7 25,64 V46 Z" />
+
+    <!-- Restrained typography lines -->
+    <path
+        android:fillColor="#FF243E99"
+        android:pathData="M39.75,45 H58.25 A2.75,2.75 0 0,1 58.25,50.5 H39.75 A2.75,2.75 0 0,1 39.75,45 Z" />
+    <path
+        android:fillColor="#FF7D98E8"
+        android:pathData="M39.5,55.5 H66.5 A2.5,2.5 0 0,1 66.5,60.5 H39.5 A2.5,2.5 0 0,1 39.5,55.5 Z" />
+
+    <!-- Signature warm amber accent dot -->
+    <path android:pathData="M64,41.5 A7.5,7.5 0 1,0 79,41.5 A7.5,7.5 0 1,0 64,41.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="79"
+                android:endY="49"
+                android:startX="64"
+                android:startY="34"
+                android:type="linear">
+                <item
+                    android:color="#FFFFD166"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFF59E0B"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>
