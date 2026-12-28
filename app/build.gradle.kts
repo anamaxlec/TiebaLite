@@ -15,8 +15,8 @@ android {
     defaultConfig {
         applicationId = "io.github.anamaxlec.tiebalitem3e"
         //noinspection OldTargetApi
-        versionCode = 391147
-        versionName = "1.0.1"
+        versionCode = 391148
+        versionName = "1.0.2"
 
         // Configure custom runner to set up the Hilt test application
         testInstrumentationRunner = "com.huanchengfly.tieba.post.TbLiteTestRunner"
