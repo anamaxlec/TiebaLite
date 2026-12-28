@@ -9,6 +9,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -25,6 +26,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,13 +35,17 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
@@ -94,20 +101,15 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.data.model.LoadPicPageData
 import com.huanchengfly.tieba.post.core.data.model.PhotoViewData
 import com.huanchengfly.tieba.post.core.data.repository.PhotoRepository
-import com.huanchengfly.tieba.post.core.designsystem.component.M3EFloatingPillContainer
 import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
-import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
-import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
+import com.huanchengfly.tieba.post.core.designsystem.theme.computeFloatingDockBottomPadding
 import com.huanchengfly.tieba.post.core.media.util.ImageDownloadUtil
 import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
 import com.huanchengfly.tieba.post.core.network.model.PicPageBean
 import com.huanchengfly.tieba.post.core.network.model.bestQualitySrc
 import com.huanchengfly.tieba.post.core.network.model.isGif
 import com.huanchengfly.tieba.post.core.network.model.isLongPic
-import com.huanchengfly.tieba.post.core.ui.component.ActionItem
-import com.huanchengfly.tieba.post.core.ui.component.M3EBackButton
-import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
 import com.huanchengfly.tieba.post.core.ui.photoview.PhotoLaunchSource
 import com.huanchengfly.tieba.post.core.ui.photoview.PhotoViewerController
 import com.huanchengfly.tieba.post.core.ui.photoview.PhotoViewerRequest
@@ -129,6 +131,18 @@ private val ExcludedEditors = listOf(
     "com.google.android.apps.photos",
     "com.google.android.markup",
 )
+
+// Always-dark translucent M3E HUD palette so controls over the pure-black photo canvas
+// never inherit jarring bright light-theme surfaces.
+private val PhotoViewerHudSurface = Color(0xC71B1D22)
+private val PhotoViewerHudBorder = Color.White.copy(alpha = 0.10f)
+private val PhotoViewerHudOnSurface = Color(0xFFF3F4F6)
+private val PhotoViewerHudOnSurfaceVariant = Color(0xFFD0D5DD)
+private val PhotoViewerHudAccent = Color(0xFFB4C8FF)
+private val PhotoViewerHudAccentContainer = Color(0xCC26324A)
+private val PhotoViewerHudAccentBorder = Color.White.copy(alpha = 0.12f)
+private val PhotoViewerHudOnAccentContainer = Color(0xFFE0EBFF)
+private val PhotoViewerActionHeight = 48.dp
 
 /**
  * Pure geometry helpers for the 120Hz shared-bounds photo zoom transition, extracted for JVM tests.
@@ -902,23 +916,49 @@ private fun OverlayTopBar(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        M3EBackButton(
+        Surface(
             onClick = onBack,
-            modifier = Modifier.align(Alignment.CenterStart),
-            containerColor = MaterialTheme.colorScheme.m3eFloatingContainer,
-        )
-
-        M3EFloatingPillContainer(
-            modifier = Modifier.align(Alignment.Center),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .size(44.dp),
+            shape = CircleShape,
+            color = PhotoViewerHudSurface,
+            contentColor = PhotoViewerHudOnSurface,
+            border = BorderStroke(1.dp, PhotoViewerHudBorder),
+            shadowElevation = 0.dp,
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+
+        Surface(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .heightIn(min = 36.dp),
+            shape = CircleShape,
+            color = PhotoViewerHudSurface,
+            contentColor = PhotoViewerHudOnSurface,
+            border = BorderStroke(1.dp, PhotoViewerHudBorder),
+            shadowElevation = 0.dp,
+        ) {
+            Box(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = PhotoViewerHudOnSurface,
+                )
+            }
         }
     }
 }
@@ -932,19 +972,26 @@ private fun OverlayBottomBar(
     onOpenThread: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val navBarBottom = with(LocalDensity.current) {
+        WindowInsets.navigationBars.getBottom(this).toDp()
+    }
+    val bottomPadding = computeFloatingDockBottomPadding(navBarBottom = navBarBottom)
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomPadding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (!item.author.isNullOrEmpty() || !item.text.isNullOrEmpty()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(M3ERadius.Card),
-                color = MaterialTheme.colorScheme.m3eCardContainer,
+                color = PhotoViewerHudSurface,
+                contentColor = PhotoViewerHudOnSurface,
+                border = BorderStroke(1.dp, PhotoViewerHudBorder),
+                shadowElevation = 0.dp,
             ) {
                 Column(
                     modifier = Modifier
@@ -958,7 +1005,7 @@ private fun OverlayBottomBar(
                             maxLines = 1,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = PhotoViewerHudAccent,
                         )
                     }
                     if (!item.text.isNullOrEmpty()) {
@@ -968,6 +1015,7 @@ private fun OverlayBottomBar(
                             overflow = TextOverflow.Ellipsis,
                             maxLines = 3,
                             style = MaterialTheme.typography.bodyMedium,
+                            color = PhotoViewerHudOnSurfaceVariant,
                         )
                     }
                 }
@@ -978,35 +1026,76 @@ private fun OverlayBottomBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            M3EFloatingPillContainer {
-                if (onEdit != null) {
-                    ActionItem(
-                        icon = Icons.Rounded.Edit,
-                        contentDescription = stringResource(R.string.btn_edit),
-                        onClick = { onEdit(item) },
-                    )
+            Surface(
+                modifier = Modifier.height(PhotoViewerActionHeight),
+                shape = CircleShape,
+                color = PhotoViewerHudSurface,
+                contentColor = PhotoViewerHudOnSurface,
+                border = BorderStroke(1.dp, PhotoViewerHudBorder),
+                shadowElevation = 0.dp,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    if (onEdit != null) {
+                        IconButton(onClick = { onEdit(item) }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = stringResource(R.string.btn_edit),
+                                tint = PhotoViewerHudOnSurface,
+                            )
+                        }
+                    }
+                    IconButton(onClick = { onDownload(item) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.FileDownload,
+                            contentDescription = stringResource(CoreUiR.string.core_ui_btn_download),
+                            tint = PhotoViewerHudOnSurface,
+                        )
+                    }
+                    IconButton(onClick = { onShare(item) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = stringResource(R.string.title_share_pic),
+                            tint = PhotoViewerHudOnSurface,
+                        )
+                    }
                 }
-                ActionItem(
-                    icon = Icons.Rounded.FileDownload,
-                    contentDescription = stringResource(CoreUiR.string.core_ui_btn_download),
-                    onClick = { onDownload(item) },
-                )
-                ActionItem(
-                    icon = Icons.Rounded.Share,
-                    contentDescription = stringResource(R.string.title_share_pic),
-                    onClick = { onShare(item) },
-                )
             }
 
             if (onOpenThread != null) {
-                M3EPillTag(
-                    text = stringResource(id = R.string.btn_go_to_floor),
-                    leadingIcon = Icons.AutoMirrored.Rounded.OpenInNew,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                Surface(
                     onClick = onOpenThread,
-                    modifier = Modifier.padding(vertical = 4.dp),
-                )
+                    modifier = Modifier.height(PhotoViewerActionHeight),
+                    shape = CircleShape,
+                    color = PhotoViewerHudAccentContainer,
+                    contentColor = PhotoViewerHudOnAccentContainer,
+                    border = BorderStroke(1.dp, PhotoViewerHudAccentBorder),
+                    shadowElevation = 0.dp,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = PhotoViewerHudOnAccentContainer,
+                        )
+                        Text(
+                            text = stringResource(id = R.string.btn_go_to_floor),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = PhotoViewerHudOnAccentContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
     }
