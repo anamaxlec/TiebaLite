@@ -159,7 +159,7 @@ private fun AboutHeroCard(
                     },
                 shape = SquircleShape.Classic,
                 variant = iconVariants[iconIndex],
-                foregroundScale = 0.96f,
+                foregroundScale = 1.0f,
             )
 
             Spacer(modifier = Modifier.height(M3ESpacing.Xs))

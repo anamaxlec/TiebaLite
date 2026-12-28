@@ -103,7 +103,7 @@ fun TiebaLiteAppIcon(
 
         withTransform({
             translate(left = ox, top = oy)
-            scale(scaleX = unit * foregroundScale, scaleY = unit * foregroundScale, pivot = Offset(54f * unit, 54f * unit))
+            scale(scaleX = foregroundScale, scaleY = foregroundScale, pivot = Offset(54f * unit, 54f * unit))
         }) {
             // Back stacked card
             drawRoundRect(
