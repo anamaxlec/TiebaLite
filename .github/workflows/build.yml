@@ -106,6 +106,13 @@ jobs:
           name: ci-artifact
           failOnError: false
 
+      - name: Detect Android build-tools
+        run: |
+          BT=$(ls -1 "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" | sort -V | tail -n 1)
+          echo "Using build-tools: $BT"
+          test -n "$BT"
+          echo "BUILD_TOOLS_VERSION=$BT" >> "$GITHUB_ENV"
+
       - name: Sign CI app
         uses: r0adkll/sign-android-release@f30bdd30588842ac76044ecdbd4b6d0e3e813478
         id: sign_app
