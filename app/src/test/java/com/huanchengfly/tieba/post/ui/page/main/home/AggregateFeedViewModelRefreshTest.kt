@@ -2,26 +2,32 @@ package com.huanchengfly.tieba.post.ui.page.main.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.huanchengfly.tieba.post.components.SessionManager
 import com.huanchengfly.tieba.post.core.data.model.settings.Settings
 import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
+import com.huanchengfly.tieba.post.core.database.model.Account
 import com.huanchengfly.tieba.post.repository.ForumRepository
 import com.huanchengfly.tieba.post.repository.HistoryRepository
 import com.huanchengfly.tieba.post.repository.HomeRepository
 import com.huanchengfly.tieba.post.ui.models.Author
+import com.huanchengfly.tieba.post.ui.models.LikedForum
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.models.ThreadItemList
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -45,6 +51,9 @@ class AggregateFeedViewModelRefreshTest {
     }
 
     private lateinit var accountUidSetting: FakeSettingsLong
+    private lateinit var pinnedFlow: MutableStateFlow<List<LikedForum>>
+    private lateinit var likedFlow: MutableStateFlow<List<LikedForum>>
+    private lateinit var historyFlow: MutableStateFlow<List<com.huanchengfly.tieba.post.core.database.model.ForumHistory>>
     private lateinit var homeRepo: HomeRepository
     private lateinit var historyRepo: HistoryRepository
     private lateinit var settingsRepo: SettingsRepository
@@ -52,51 +61,69 @@ class AggregateFeedViewModelRefreshTest {
 
     private lateinit var mainDispatcher: TestDispatcher
 
+    private fun account(uid: Long) = Account(
+        uid = uid,
+        name = "user$uid",
+        bduss = "bduss-$uid",
+        tbs = "tbs-$uid",
+        portrait = "",
+        sToken = "stoken-$uid",
+        cookie = "BDUSS=bduss-$uid",
+    )
+
+    private fun fakeSession(initial: Account?): Pair<SessionManager, MutableSharedFlow<Account?>> {
+        val sessionFlow = MutableSharedFlow<Account?>(replay = 1)
+        if (initial != null) sessionFlow.tryEmit(initial)
+        val sm = mockk<SessionManager>(relaxed = true)
+        every { sm.currentAccount } returns sessionFlow
+        return sm to sessionFlow
+    }
+
     @Before
     fun setUp() {
-        // Use UnconfinedTestDispatcher for Main so viewModelScope coroutines launch eagerly and
-        // deterministically without depending on test body dispatcher, while still controlled by scheduler.
         mainDispatcher = UnconfinedTestDispatcher()
-        Dispatchers.setMain(mainDispatcher)
-        accountUidSetting = FakeSettingsLong(-1L)
+        kotlinx.coroutines.Dispatchers.setMain(mainDispatcher)
+        accountUidSetting = FakeSettingsLong(42L)
+        pinnedFlow = MutableStateFlow(listOf(LikedForum(id = 10L, name = "测试吧A", avatar = "", level = "12")))
+        likedFlow = MutableStateFlow(emptyList())
+        historyFlow = MutableStateFlow(emptyList())
         homeRepo = mockk(relaxed = true)
         historyRepo = mockk(relaxed = true)
         settingsRepo = mockk(relaxed = true)
-        io.mockk.every { settingsRepo.accountUid } returns accountUidSetting
-        io.mockk.every { homeRepo.observePinnedForumsList() } returns
-            MutableStateFlow(listOf(com.huanchengfly.tieba.post.ui.models.LikedForum(id = 10L, name = "测试吧A", avatar = "", level = "12")))
-        io.mockk.every { homeRepo.getLikedForums() } returns MutableStateFlow(emptyList())
-        io.mockk.every { historyRepo.getForumHistoryTop10() } returns MutableStateFlow(emptyList())
-        accountUidSetting.emit(42L)
+        every { settingsRepo.accountUid } returns accountUidSetting
+        every { homeRepo.observePinnedForumsList() } returns pinnedFlow
+        every { homeRepo.getLikedForums() } returns likedFlow
+        every { historyRepo.getForumHistoryTop10() } returns historyFlow
     }
 
     @After
     fun tearDown() {
         createdVms.forEach { runCatching { it.viewModelScope.cancel() } }
         createdVms.clear()
-        Dispatchers.resetMain()
+        kotlinx.coroutines.Dispatchers.resetMain()
     }
 
-    private fun thread(id: Long, time: Long) = ThreadItem(
+    private fun thread(id: Long, time: Long, forumName: String = "测试吧A") = ThreadItem(
         id = id,
         author = Author(id = 1L, name = "楼主", avatarUrl = ""),
         title = "标题$id",
         lastTimeMill = time,
-        simpleForum = Triple(10L, "测试吧A", "avatar.png"),
+        simpleForum = Triple(10L, forumName, "avatar.png"),
     )
 
-    private fun createVm(forumRepo: ForumRepository): AggregateFeedViewModel {
-        val dispatcher = StandardTestDispatcher(mainDispatcher.scheduler)
-        // UnconfinedTestDispatcher backed by the same TestCoroutineScheduler ensures child async(ioDispatcher)
-        // and withContext(defaultDispatcher) execute deterministically under advanceUntilIdle without
-        // racing the Android/IO thread pool.
+    private fun createVm(
+        forumRepo: ForumRepository,
+        sessionManager: SessionManager? = null,
+    ): AggregateFeedViewModel {
+        val sm = sessionManager ?: fakeSession(account(42L)).first
         val vm = AggregateFeedViewModel(
             forumRepo = forumRepo,
             homeRepo = homeRepo,
             historyRepo = historyRepo,
             settingsRepo = settingsRepo,
             ioDispatcher = UnconfinedTestDispatcher(mainDispatcher.scheduler),
-            defaultDispatcher = dispatcher,
+            defaultDispatcher = StandardTestDispatcher(mainDispatcher.scheduler),
+            sessionManager = sm,
         )
         createdVms.add(vm)
         return vm
@@ -113,12 +140,11 @@ class AggregateFeedViewModelRefreshTest {
         }
 
         val vm = createVm(forumRepo)
-        // Settle init auto-load deterministically on the test scheduler
         advanceUntilIdle()
         assertFalse(vm.uiState.value.isRefreshing)
+        assertFalse(vm.uiState.value.isInitialLoading)
         assertTrue(vm.uiState.value.data.isNotEmpty())
 
-        // First explicit refresh: resets callCount baseline deterministically via a fresh fetch
         val callsBeforeFirst = callCount.get()
         vm.refresh(forceReload = true)
         advanceUntilIdle()
@@ -126,15 +152,13 @@ class AggregateFeedViewModelRefreshTest {
         assertFalse(afterFirst.isRefreshing)
         assertTrue(afterFirst.data.isNotEmpty())
         assertTrue(callCount.get() > callsBeforeFirst)
-        // Exactly one latest fetch replaces the list (id = callCount after first refresh)
         val callsAfterFirst = callCount.get()
         assertEquals(listOf(callsAfterFirst.toLong()), afterFirst.data.map { it.id })
 
-        // Second refresh: MUST hit network again with forceNew=true and replace items
         vm.refresh(forceReload = true)
         advanceUntilIdle()
         val afterSecond = vm.uiState.value
-        assertFalse("isRefreshing must be false after refresh completes", afterSecond.isRefreshing)
+        assertFalse(afterSecond.isRefreshing)
         assertTrue(callCount.get() > callsAfterFirst)
         assertEquals(callCount.get().toLong(), afterSecond.data.single().id)
         assertNull(afterSecond.error)
@@ -161,13 +185,12 @@ class AggregateFeedViewModelRefreshTest {
         assertFalse(vm.uiState.value.isRefreshing)
         assertTrue(vm.uiState.value.data.isNotEmpty())
 
-        // Now fail every forum request -> must still finish refreshing and never spin forever
         shouldFail = true
         vm.refresh(forceReload = true)
         advanceUntilIdle()
         assertFalse("isRefreshing stuck after all sources failed", vm.uiState.value.isRefreshing)
+        assertFalse("isInitialLoading stuck after failure", vm.uiState.value.isInitialLoading)
         assertNotNull(vm.uiState.value.error)
-        // Existing data must not be wiped by partial/total refresh failure when non-empty
         assertTrue(vm.uiState.value.data.isNotEmpty())
     }
 
@@ -204,10 +227,245 @@ class AggregateFeedViewModelRefreshTest {
         assertFalse(r2.hasMore)
         assertEquals(3, r2.cursors["A"]!!.nextPage)
 
-        // Full failure outcome sets error cleanly
         val failed = listOf(ForumPageFetchResult(f, 1, null, hasMore = false))
         val failedOutcome = AggregateRefreshEngine.computeRefreshOutcome(listOf(f), failed, emptyList())
         assertTrue(failedOutcome.items.isEmpty())
         assertNotNull(failedOutcome.error)
+    }
+
+    // ------------------------------------------------------------------
+    // Cold-start regressions for S24+ "loading 一会后显示 这里什么都没有"
+    // ------------------------------------------------------------------
+
+    /**
+     * Root-cause A reproduction:
+     * On cold start, `planFlow` used to emit a synthetic `onStart { emit(emptyList()) }` empty plan
+     * (logged-in `FollowedFallback(empty)` -> `plan.forums.isEmpty()` branch sets `isInitialLoading=false`,
+     * `data=emptyList()`, `isRefreshing=false`) before the real pinned list arrived from Room.
+     * Worse, if a pinned forum's avatar/level enrich pass or DB write briefly emitted an empty/different
+     * list or two distinct `pinned` snapshots, a cancelled job or empty intermediate emission could leave
+     * `isInitialLoading == false && data.isEmpty() && error == null` -> `StateScreen` shows `这里什么都没有`.
+     */
+    @Test
+    fun coldStartSyntheticEmptyThenRealPinnedNeverLandsInFalseEmptyState() = runTest(mainDispatcher) {
+        // Model real HomeRepositoryImpl.observePinnedForumsList(): cold Flow that emits nothing
+        // until Room DAO query returns (no synthetic empty placeholder).
+        val sixNames = listOf("都市传说", "f1", "哀伤雪刃", "台风", "电纸书", "开源掌机")
+        every { homeRepo.observePinnedForumsList() } returns flow {
+            kotlinx.coroutines.delay(120)
+            emit(sixNames.mapIndexed { i, n -> LikedForum(id = (i + 1).toLong(), name = n, avatar = "a$i", level = "Lv.11") })
+        }
+        val forumRepo = mockk<ForumRepository>()
+        coEvery { forumRepo.loadPage(any(), any(), any(), true) } answers {
+            ThreadItemList(listOf(thread(firstArg<String>().hashCode().toLong(), 1000L, firstArg())), emptyList(), hasMore = true)
+        }
+
+        val vm = createVm(forumRepo)
+        // At cold-start t=0 before Room query returns, must remain on loading indicator, NOT empty.
+        assertTrue("must stay in initial loading before real pinned plan arrives", vm.uiState.value.isInitialLoading)
+        assertTrue(vm.uiState.value.data.isEmpty())
+
+        advanceUntilIdle()
+        val s = vm.uiState.value
+        assertFalse(s.isInitialLoading)
+        assertFalse(s.isRefreshing)
+        assertNull(s.error)
+        assertEquals(6, s.data.size)
+    }
+
+    @Test
+    fun cancelledColdStartPlanJobNeverClearsLoadingForNewPlan() = runTest(mainDispatcher) {
+        val six = listOf("都市传说", "f1", "哀伤雪刃", "台风", "电纸书", "开源掌机")
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val planBEntered = AtomicInteger(0)
+        val forumRepo = mockk<ForumRepository>()
+        coEvery { forumRepo.loadPage(any(), any(), any(), true) } coAnswers {
+            val forum = firstArg<String>()
+            if (forum.endsWith("1")) {
+                // Plan A forum ("吧1") suspends until cancelled.
+                gate.await()
+            } else {
+                planBEntered.incrementAndGet()
+            }
+            ThreadItemList(listOf(thread(forum.hashCode().toLong(), 5000L, forum)), emptyList(), hasMore = true)
+        }
+
+        val vm = createVm(forumRepo)
+        // Replace initial single pinned plan with Plan A whose requests all block on the gate.
+        pinnedFlow.value = listOf(LikedForum(id = 101L, name = "吧1", level = "Lv.1"))
+        runCurrent()
+        assertTrue(vm.uiState.value.isInitialLoading)
+        // Baseline calls from the transient initial 测试吧A plan before Plan A replaced it.
+        val baseline = planBEntered.get()
+
+        // Plan A gets cancelled mid-flight by a plan change to Plan B ("吧2", ...).
+        pinnedFlow.value = six.mapIndexed { i, n -> LikedForum(id = (i + 1).toLong(), name = "吧${i + 2}", level = "Lv.2") }
+        advanceUntilIdle()
+        gate.complete(Unit)
+
+        val s = vm.uiState.value
+        assertFalse(s.isInitialLoading)
+        assertFalse(s.isRefreshing)
+        assertNull(s.error)
+        assertEquals(6, planBEntered.get() - baseline)
+        assertEquals(6, s.data.size)
+        assertTrue("new plan must produce non-empty merged feed after old job cancelled: $s", s.data.isNotEmpty())
+    }
+
+    /**
+     * Root-cause C reproduction: all 6 forum requests fail on cold start (e.g. session/BDUSS not yet in
+     * `currentAccount` replayCache or transient network drop). Must NOT swallow into `error == null` +
+     * `data.isEmpty()` empty state. After ONE bounded auto-retry succeeds, feed must render automatically
+     * without the user tapping 刷新.
+     */
+    @Test
+    fun coldStartAllForumsFailOnceThenAutoRetrySucceedsWithoutManualRefresh() = runTest(mainDispatcher) {
+        val forumRepo = mockk<ForumRepository>()
+        var batch = 0
+        coEvery { forumRepo.loadPage(any(), any(), any(), any()) } answers {
+            val currentBatch = if (arg<String>(0) == "都市传说") ++batch else batch
+            if (currentBatch == 1) throw RuntimeException("cold start transient failure")
+            ThreadItemList(listOf(thread(currentBatch * 100L, 900L, firstArg())), emptyList(), hasMore = true)
+        }
+
+        val vm = createVm(forumRepo)
+        advanceUntilIdle()
+
+        // Retry delay (1500ms) elapses via virtual scheduler; verify no manual refresh() was called.
+        assertTrue("cold-start auto-retry should recover automatically", vm.uiState.value.data.isNotEmpty())
+        assertNull(vm.uiState.value.error)
+        assertFalse(vm.uiState.value.isInitialLoading)
+        assertFalse(vm.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun coldStartAllForumsFailPermanentlySurfacesErrorNotEmptyState() = runTest(mainDispatcher) {
+        pinnedFlow.value = listOf(
+            "都市传说", "f1", "哀伤雪刃", "台风", "电纸书", "开源掌机"
+        ).mapIndexed { i, n -> LikedForum(id = (i + 1).toLong(), name = n, level = "Lv.1") }
+        val forumRepo = mockk<ForumRepository>()
+        val calls = AtomicInteger(0)
+        coEvery { forumRepo.loadPage(any(), any(), any(), any()) } answers {
+            calls.incrementAndGet()
+            throw RuntimeException("persistent auth/network failure")
+        }
+
+        val vm = createVm(forumRepo)
+        advanceUntilIdle()
+
+        val s = vm.uiState.value
+        assertFalse(s.isInitialLoading)
+        assertFalse(s.isRefreshing)
+        assertTrue("cold-start load should retry once (6 + 6 = 12 calls), got ${calls.get()}", calls.get() == 12)
+        assertTrue(s.data.isEmpty())
+        assertNotNull("all-forums-failed must surface error instead of 这里什么都没有", s.error)
+        assertEquals("guest_empty" != s.sourcePlan.sourceKey(), true)
+
+        // Manual refresh also forces fresh network (forceNew = true) and clears error on success.
+        coEvery { forumRepo.loadPage(any(), any(), any(), true) } answers {
+            ThreadItemList(listOf(thread(77L, 1000L, firstArg())), emptyList(), hasMore = true)
+        }
+        vm.refresh(forceReload = true)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.error)
+        assertTrue(vm.uiState.value.data.isNotEmpty())
+    }
+
+    @Test
+    fun coldStartWaitsForSessionCurrentAccountBeforeFetchingLoggedInForums() = runTest(mainDispatcher) {
+        val sessionState = MutableSharedFlow<Account?>(replay = 1)
+        val sm = mockk<SessionManager>(relaxed = true)
+        every { sm.currentAccount } returns sessionState
+
+        val forumRepo = mockk<ForumRepository>()
+        val fetchCountAtAccountReady = mutableListOf<Int>()
+        coEvery { forumRepo.loadPage(any(), any(), any(), true) } answers {
+            fetchCountAtAccountReady.add(if (sessionState.replayCache.firstOrNull()?.uid == 42L) 1 else 0)
+            ThreadItemList(listOf(thread(55L, 1000L, firstArg())), emptyList(), hasMore = true)
+        }
+
+        val vm = createVm(forumRepo, sessionManager = sm)
+        runCurrent()
+        // Session has not emitted account row yet -> zero network requests fired prematurely.
+        assertEquals(0, fetchCountAtAccountReady.size)
+        assertTrue(vm.uiState.value.isInitialLoading)
+
+        sessionState.emit(account(42L))
+        advanceUntilIdle()
+        assertTrue(fetchCountAtAccountReady.isNotEmpty())
+        assertTrue("every fetch must observe session account ready", fetchCountAtAccountReady.all { it == 1 })
+        assertTrue(vm.uiState.value.data.isNotEmpty())
+        assertFalse(vm.uiState.value.isInitialLoading)
+    }
+
+    @Test
+    fun guestPlanWithoutSessionAccountStillAutoLoadsHistoryForums() = runTest(mainDispatcher) {
+        accountUidSetting.emit(-1L)
+        historyFlow.value = listOf(
+            com.huanchengfly.tieba.post.core.database.model.ForumHistory(
+                id = 99L, name = "历史吧", avatar = "h.png", timestamp = System.currentTimeMillis(),
+            )
+        )
+        val sessionState = MutableSharedFlow<Account?>(replay = 1)
+        sessionState.emit(null)
+        val sm = mockk<SessionManager>(relaxed = true)
+        every { sm.currentAccount } returns sessionState
+
+        val forumRepo = mockk<ForumRepository>()
+        coEvery { forumRepo.loadPage("历史吧", 1, any(), true) } returns
+            ThreadItemList(listOf(thread(88L, 800L, "历史吧")), emptyList(), hasMore = true)
+
+        val vm = createVm(forumRepo, sessionManager = sm)
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.sourcePlan is AggregateFeedMerger.SourcePlan.RecentHistory)
+        assertEquals(listOf(88L), vm.uiState.value.data.map { it.id })
+        assertFalse(vm.uiState.value.isInitialLoading)
+        assertNull(vm.uiState.value.error)
+    }
+
+    @Test
+    fun partialForumFailureStillDisplaysSuccessfulForumsThreads() = runTest(mainDispatcher) {
+        pinnedFlow.value = listOf(
+            LikedForum(id = 1L, name = "A吧", level = "Lv.5"),
+            LikedForum(id = 2L, name = "B吧", level = "Lv.5"),
+        )
+        val forumRepo = mockk<ForumRepository>()
+        coEvery { forumRepo.loadPage("A吧", 1, any(), true) } throws RuntimeException("A failed")
+        coEvery { forumRepo.loadPage("B吧", 1, any(), true) } returns
+            ThreadItemList(listOf(thread(101L, 500L, "B吧")), emptyList(), hasMore = true)
+
+        val vm = createVm(forumRepo)
+        advanceUntilIdle()
+
+        val s = vm.uiState.value
+        assertEquals(listOf(101L), s.data.map { it.id })
+        assertNull(s.error)
+        assertFalse(s.isInitialLoading)
+        assertFalse(s.isRefreshing)
+    }
+
+    @Test
+    fun manualRefreshBeforePlanArrivesAwaitsRealPinnedPlanInsteadOfResolvingEmpty() = runTest(mainDispatcher) {
+        pinnedFlow.value = emptyList()
+        // Slow pinned Room query emits non-empty only after 300ms so manual refresh arrives first.
+        every { homeRepo.observePinnedForumsList() } returns flow {
+            kotlinx.coroutines.delay(300)
+            emit(listOf(LikedForum(id = 1L, name = "慢吧", level = "Lv.9")))
+        }
+        accountUidSetting.emit(42L)
+
+        val forumRepo = mockk<ForumRepository>()
+        coEvery { forumRepo.loadPage("慢吧", 1, any(), true) } returns
+            ThreadItemList(listOf(thread(66L, 600L, "慢吧")), emptyList(), hasMore = true)
+
+        val vm = createVm(forumRepo)
+        vm.refresh(forceReload = true)
+        advanceUntilIdle()
+
+        val s = vm.uiState.value
+        assertFalse(s.isInitialLoading)
+        assertFalse(s.isRefreshing)
+        assertEquals(listOf(66L), s.data.map { it.id })
     }
 }

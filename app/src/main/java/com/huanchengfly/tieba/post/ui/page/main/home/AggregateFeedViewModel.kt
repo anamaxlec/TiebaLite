@@ -3,12 +3,13 @@ package com.huanchengfly.tieba.post.ui.page.main.home
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.huanchengfly.tieba.post.components.SessionManager
 import com.huanchengfly.tieba.post.core.common.Dispatcher
 import com.huanchengfly.tieba.post.core.common.TbDispatchers.Default
 import com.huanchengfly.tieba.post.core.common.TbDispatchers.IO
 import com.huanchengfly.tieba.post.core.data.model.settings.ForumSortType
-import com.huanchengfly.tieba.post.core.data.model.settings.Settings
 import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
+import com.huanchengfly.tieba.post.core.network.exception.NoConnectivityException
 import com.huanchengfly.tieba.post.repository.ForumRepository
 import com.huanchengfly.tieba.post.repository.HistoryRepository
 import com.huanchengfly.tieba.post.repository.HomeRepository
@@ -22,6 +23,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +32,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -44,13 +45,17 @@ data class AggregateFeedUiState(
     val sourcePlan: AggregateFeedMerger.SourcePlan = AggregateFeedMerger.SourcePlan.Pinned(emptyList()),
     val data: List<ThreadItem> = emptyList(),
     val isRefreshing: Boolean = false,
+    /**
+     * True from cold-start creation until the first non-empty source plan has finished its initial
+     * load (or resolved to a genuinely empty source / explicit error). Keeps [AggregateFeedPage] on
+     * the loading indicator instead of flashing `这里什么都没有` while sources/session are warming up.
+     */
+    val isInitialLoading: Boolean = true,
     val isLoadingMore: Boolean = false,
     val hasMore: Boolean = true,
     val error: Throwable? = null,
     val refreshTimestamp: Long = 0L,
-) {
-    val isInitialLoading: Boolean get() = isRefreshing && data.isEmpty()
-}
+)
 
 /** Result of a single forum page fetch for the pure refresh/merge engine. */
 data class ForumPageFetchResult(
@@ -86,8 +91,8 @@ object AggregateRefreshEngine {
             return RefreshOutcome(
                 items = previousData,
                 cursors = emptyMap(),
-                hasMore = false,
-                error = IllegalStateException("All aggregate forum sources failed"),
+                hasMore = previousData.isNotEmpty(),
+                error = NoConnectivityException("聚合源贴吧请求全部失败，请稍后重试"),
             )
         }
         val resultByForum = fetchResults.associateBy { it.forum.name }
@@ -166,11 +171,15 @@ object AggregateRefreshEngine {
  * Re:Source / Flare multi-pinned-forum aggregate feed ViewModel.
  *
  * Refresh guarantees:
- * - A manual pull-to-refresh ALWAYS starts a fresh network fetch (`forceNew = true` on `frsPage`),
- *   cancelling any in-flight refresh job instead of being ignored by a stale `isRefreshing` guard.
- * - Source-plan changes (e.g. DataStore `accountUid` emitting after login) cancel the previous job
- *   and restart cleanly, and stale jobs never leave `isRefreshing` stuck at `true`.
- * - `isRefreshing` is always reset in `finally` (on success, partial failure, full failure, or cancel).
+ * - Source plans combine REAL first emissions of pinned/liked/history flows (no synthetic `onStart`
+ *   `emptyList()`), so cold start never launches a bogus guest/empty plan that cancels the real one.
+ * - For logged-in users, first-screen fetches await `SessionManager.currentAccount` to emit the
+ *   matching account credentials (BDUSS/stoken) before hitting `frsPage`, bounded by a timeout.
+ * - A cancelled `refreshJob` (`refreshGeneration` mismatch) NEVER resets `isRefreshing` or
+ *   `isInitialLoading`, never clears `data`, and never overwrites the newer job's state.
+ * - Cold-start auto-load gets ONE bounded retry if every source fails transiently; if all sources
+ *   still fail and `data` is empty, `error` is surfaced (never swallowed as `这里什么都没有`).
+ * - Manual refresh always forces fresh network (`forceNew = true`), matching auto-load semantics.
  */
 @HiltViewModel
 class AggregateFeedViewModel @Inject constructor(
@@ -180,6 +189,7 @@ class AggregateFeedViewModel @Inject constructor(
     settingsRepo: SettingsRepository,
     @Dispatcher(IO) private val ioDispatcher: CoroutineDispatcher,
     @Dispatcher(Default) private val defaultDispatcher: CoroutineDispatcher,
+    private val sessionManager: SessionManager,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AggregateFeedUiState())
@@ -190,15 +200,15 @@ class AggregateFeedViewModel @Inject constructor(
     private var loadMoreJob: Job? = null
     private var refreshGeneration: Long = 0L
     private var lastAutoRefreshedPlanKey: String? = null
+    private var latestAccountUid: Long = -1L
 
     /**
-     * Cold source-plan pipeline with eager default values via `onStart`.
-     * A single cold `combine` avoids multi-coroutine rendezvous races caused by intermediate
-     * `SharingStarted.Eagerly` StateFlows publishing initial values on separate coroutines.
+     * Cold source-plan pipeline over REAL first emissions (all upstream Room/Settings flows are
+     * cold flows backed by database queries — none of them needs a synthetic `onStart` placeholder).
      */
-    private val planFlow: Flow<AggregateFeedMerger.SourcePlan> = run {
-        val loggedIn = settingsRepo.accountUid
-            .map { it > 0L }
+    private val planWithUidFlow: Flow<Pair<Long, AggregateFeedMerger.SourcePlan>> = run {
+        val accountUid = settingsRepo.accountUid
+            .map { it }
             .distinctUntilChanged()
         val pinned = homeRepo.observePinnedForumsList()
             .map { list ->
@@ -207,7 +217,6 @@ class AggregateFeedViewModel @Inject constructor(
                 }
             }
             .catch { emit(emptyList()) }
-            .onStart { emit(emptyList()) }
         val liked = homeRepo.getLikedForums()
             .map { list ->
                 list.map {
@@ -215,47 +224,55 @@ class AggregateFeedViewModel @Inject constructor(
                 }
             }
             .catch { emit(emptyList()) }
-            .onStart { emit(emptyList()) }
         val recent = historyRepo.getForumHistoryTop10()
             .map { list -> list.map { AggregateFeedMerger.SourceForum(it.id, it.name, it.avatar, 0) } }
             .catch { emit(emptyList()) }
-            .onStart { emit(emptyList()) }
 
-        combine(loggedIn, pinned, liked, recent) { isLoggedIn, p, l, r ->
-            AggregateFeedMerger.selectSourcePlan(
-                isLoggedIn = isLoggedIn,
+        combine(accountUid, pinned, liked, recent) { uid, p, l, r ->
+            uid to AggregateFeedMerger.selectSourcePlan(
+                isLoggedIn = uid > 0L,
                 pinned = p,
                 liked = l,
                 recent = r,
             )
-        }.distinctUntilChanged { old, new -> old.sourceKey() == new.sourceKey() }
+        }
+            .distinctUntilChanged { old, new -> old.first == new.first && old.second.sourceKey() == new.second.sourceKey() }
+            .catch { emit(-1L to AggregateFeedMerger.SourcePlan.GuestEmpty) }
     }
 
     init {
         viewModelScope.launch {
-            planFlow.collect { plan ->
+            planWithUidFlow.collect { (uid, plan) ->
+                latestAccountUid = uid
+                val previousKey = _uiState.value.sourcePlan.sourceKey()
                 _uiState.update { it.copy(sourcePlan = plan) }
+                val key = plan.sourceKey()
                 if (plan.forums.isEmpty()) {
                     lastAutoRefreshedPlanKey = null
-                    // Only cancel auto-refresh jobs when plan becomes empty.
+                    // Invalidate in-flight refresh so its `finally` cannot touch state, then cancel.
+                    ++refreshGeneration
                     refreshJob?.cancel()
+                    loadMoreJob?.cancel()
                     cursors = emptyMap()
+                    // GuestEmpty renders its own guide card; logged-in empty sources are truly empty.
+                    val guestEmpty = plan is AggregateFeedMerger.SourcePlan.GuestEmpty
                     _uiState.update {
                         it.copy(
                             data = emptyList(),
                             isRefreshing = false,
-                            hasMore = false,
+                            isInitialLoading = false,
+                            hasMore = if (guestEmpty) it.hasMore else false,
                             error = null,
                         )
                     }
-                } else {
-                    val key = plan.sourceKey()
-                    val alreadyLoadingSamePlan = refreshJob?.isActive == true && _uiState.value.isRefreshing
-                    if (key != lastAutoRefreshedPlanKey && !alreadyLoadingSamePlan) {
-                        lastAutoRefreshedPlanKey = key
-                        val silent = _uiState.value.data.isNotEmpty()
-                        refresh(forceReload = true, silent = silent)
-                    }
+                } else if (key != lastAutoRefreshedPlanKey) {
+                    lastAutoRefreshedPlanKey = key
+                    val silent = _uiState.value.data.isNotEmpty() && previousKey == key
+                    startRefresh(
+                        silent = silent,
+                        allowAutoRetry = true,
+                        expectedUidHint = uid.takeIf { it > 0L },
+                    )
                 }
             }
         }
@@ -266,60 +283,127 @@ class AggregateFeedViewModel @Inject constructor(
      * Never skips because `isRefreshing == true`: cancels the old job and starts a new page-1 fetch.
      */
     fun refresh(forceReload: Boolean = true, silent: Boolean = false) {
+        // forceReload is kept for call-site compatibility; page-1 refresh always fetches forceNew = true.
+        startRefresh(
+            silent = silent,
+            allowAutoRetry = false,
+            expectedUidHint = latestAccountUid.takeIf { it > 0L },
+        )
+    }
+
+    private fun startRefresh(
+        silent: Boolean,
+        allowAutoRetry: Boolean,
+        expectedUidHint: Long?,
+    ) {
         refreshJob?.cancel()
         loadMoreJob?.cancel()
         val gen = ++refreshGeneration
 
         val job = viewModelScope.launch {
-            // If the plan collector has not published a non-empty plan yet, await the first
-            // deterministic emission from planFlow instead of dropping the refresh request.
-            val plan = _uiState.value.sourcePlan.takeIf { it.forums.isNotEmpty() } ?: planFlow.first()
-            if (refreshGeneration != gen) return@launch
-            lastAutoRefreshedPlanKey = plan.sourceKey()
-            if (plan.forums.isEmpty()) {
-                cursors = emptyMap()
-                _uiState.update {
-                    it.copy(data = emptyList(), isRefreshing = false, hasMore = false, error = null)
-                }
-                return@launch
-            }
-
-            val planKey = plan.sourceKey()
             try {
-                if (!silent) {
-                    _uiState.update { it.copy(isRefreshing = true, error = null) }
+                val currentPlan = _uiState.value.sourcePlan.takeIf { it.forums.isNotEmpty() }
+                val resolvedPair = currentPlan?.let {
+                    (expectedUidHint ?: latestAccountUid.takeIf { u -> u > 0L } ?: 0L) to it
+                } ?: withTimeoutOrNull(PLAN_AWAIT_TIMEOUT_MS) {
+                    planWithUidFlow.first { (_, p) -> p.forums.isNotEmpty() }
                 }
-                executeRefreshIntoState(plan, forceReload, planKey, gen)
+
+                if (refreshGeneration != gen) return@launch
+                if (resolvedPair == null) {
+                    // Sources never arrived (e.g. slow cold DB read): do not pretend success or empty.
+                    _uiState.update {
+                        it.copy(
+                            isRefreshing = false,
+                            isInitialLoading = false,
+                            error = if (it.data.isEmpty()) NoConnectivityException("加载超时，请重试") else null,
+                        )
+                    }
+                    return@launch
+                }
+
+                val (resolvedUid, plan) = resolvedPair
+                val planKey = plan.sourceKey()
+                lastAutoRefreshedPlanKey = planKey
+                val showLoading = !silent || _uiState.value.data.isEmpty()
+                _uiState.update {
+                    it.copy(
+                        sourcePlan = plan,
+                        isRefreshing = showLoading,
+                        isInitialLoading = it.data.isEmpty(),
+                        error = null,
+                    )
+                }
+
+                // Ensure the session's currentAccount SharedFlow has loaded the account row
+                // (BDUSS / stoken / tbs) for this uid before firing concurrent frsPage requests.
+                awaitSessionReady(expectedUid = expectedUidHint ?: resolvedUid.takeIf { it > 0L })
+                if (refreshGeneration != gen) return@launch
+
+                var outcome = executeRefreshOnce(plan, planKey, gen) ?: return@launch
+                if (
+                    allowAutoRetry &&
+                    outcome.error != null &&
+                    _uiState.value.data.isEmpty() &&
+                    refreshGeneration == gen
+                ) {
+                    // One restrained retry for transient cold-start network / credential / client-sync races.
+                    delay(AUTO_RETRY_DELAY_MS)
+                    if (refreshGeneration != gen) return@launch
+                    outcome = executeRefreshOnce(plan, planKey, gen) ?: return@launch
+                }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
                 if (refreshGeneration == gen) {
                     _uiState.update {
-                        it.copy(error = if (it.data.isEmpty()) t else null)
+                        it.copy(error = if (it.data.isEmpty()) t else it.error)
                     }
                 }
             } finally {
                 if (refreshGeneration == gen) {
-                    _uiState.update { it.copy(isRefreshing = false) }
+                    _uiState.update { it.copy(isRefreshing = false, isInitialLoading = false) }
                 }
             }
         }
         refreshJob = job
     }
 
-    private suspend fun executeRefreshIntoState(
+    private suspend fun awaitSessionReady(expectedUid: Long?) {
+        val sm = sessionManager
+        if (sm.currentAccount.replayCache.isNotEmpty()) {
+            val current = sm.currentAccount.replayCache.firstOrNull()
+            // Already resolved to the right account (or guest logged out): nothing to wait for.
+            if (current?.uid == expectedUid || (expectedUid == null && current == null)) return
+        }
+        withTimeoutOrNull(SESSION_READY_TIMEOUT_MS) {
+            if (expectedUid != null && expectedUid > 0L) {
+                // Wait until currentAccount has emitted the account row for this uid (or emitted null
+                // so we never deadlock if the account row is absent from Room).
+                val cached = sm.currentAccount.replayCache.firstOrNull()
+                if (cached != null && cached.uid == expectedUid) return@withTimeoutOrNull
+                sm.currentAccount.first { account ->
+                    account == null || account.uid == expectedUid
+                }
+            } else {
+                // Guest: just ensure session has emitted once so isLoggedIn() reflects current state.
+                sm.currentAccount.first()
+            }
+        }
+    }
+
+    private suspend fun executeRefreshOnce(
         plan: AggregateFeedMerger.SourcePlan,
-        forceReload: Boolean,
         planKey: String,
         gen: Long,
-    ) {
+    ): AggregateRefreshEngine.RefreshOutcome? {
         val fetchResults = fetchPages(
             forums = plan.forums,
             pageProvider = { 1 },
             forceNetwork = true,
         )
-        if (refreshGeneration != gen) return
-        if (_uiState.value.sourcePlan.sourceKey() != planKey) return
+        if (refreshGeneration != gen) return null
+        if (_uiState.value.sourcePlan.sourceKey() != planKey) return null
 
         val previous = _uiState.value.data
         val outcome = withContext(defaultDispatcher) {
@@ -330,6 +414,7 @@ class AggregateFeedViewModel @Inject constructor(
                 fallbackToExistingOnAllFailed = true,
             )
         }
+        if (refreshGeneration != gen) return null
         cursors = outcome.cursors
         _uiState.update {
             it.copy(
@@ -339,6 +424,7 @@ class AggregateFeedViewModel @Inject constructor(
                 refreshTimestamp = it.refreshTimestamp + 1,
             )
         }
+        return outcome
     }
 
     fun loadMore() {
@@ -384,6 +470,12 @@ class AggregateFeedViewModel @Inject constructor(
                 _uiState.update { it.copy(isLoadingMore = false) }
             }
         }
+    }
+
+    companion object {
+        private const val SESSION_READY_TIMEOUT_MS = 5_000L
+        private const val PLAN_AWAIT_TIMEOUT_MS = 8_000L
+        private const val AUTO_RETRY_DELAY_MS = 1_500L
     }
 
     private suspend fun fetchPages(
