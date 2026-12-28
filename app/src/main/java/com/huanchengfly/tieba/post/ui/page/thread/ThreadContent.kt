@@ -305,8 +305,9 @@ internal fun StateScreenScope.ThreadContent(
     val immersiveMode = viewModel.isImmersiveMode
     val hideReply = LocalHabitSettings.current.hideReply
     val hideLike = LocalHabitSettings.current.hideLike
-    val clickListeners = remember(viewModel, navigator, localUid, collectPid, hideReply, hideLike) {
-        createPostClickListeners(viewModel, navigator, localUid, collectPid, hideReply, hideLike)
+    val heroCoordinator = com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator.current
+    val clickListeners = remember(viewModel, navigator, localUid, collectPid, hideReply, hideLike, heroCoordinator) {
+        createPostClickListeners(viewModel, navigator, localUid, collectPid, hideReply, hideLike, heroCoordinator)
     }
 
     val onSwipeUpRefresh: (() -> Unit)? = viewModel::requestLoadLatestPosts.takeIf {
@@ -527,11 +528,14 @@ private fun createPostClickListeners(
     collectPid: Long,
     hideReply: Boolean,
     hideLike: Boolean,
+    heroCoordinator: com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionCoordinator?,
 ): PostClickListeners {
     val loggedIn = localUid != null
     val onUserClickedListener: (PostData) -> Unit = {
         if (it.author.id > 0) {
-            navigator.navigate(UserProfile(user = it.author, transitionKey = it.id.toString()))
+            val transitionKey = com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.postUser(it.id, it.author.id)
+            heroCoordinator?.activateUser(transitionKey)
+            navigator.navigate(UserProfile(user = it.author, transitionKey = transitionKey))
         }
     }
 

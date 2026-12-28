@@ -11,9 +11,11 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.snapshotFlow
 import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
-import com.huanchengfly.tieba.post.core.ui.animation.localSharedAvatarElement
+import com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys
+import com.huanchengfly.tieba.post.core.ui.animation.LocalFeedHeroScope
+import com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator
 import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
-import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
+import com.huanchengfly.tieba.post.ui.sharedForumAvatar
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -133,7 +135,7 @@ private const val InitialPillsHeightEstimateDp = 164f
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AggregateHomePage(
-    onForumClicked: (LikedForum) -> Unit,
+    onForumClicked: (LikedForum, transitionKey: String) -> Unit,
     onNavigate: (Destination) -> Unit,
     onGoToForums: () -> Unit,
     onLoginClicked: () -> Unit,
@@ -295,8 +297,15 @@ fun AggregateHomePage(
         }
     }
 
-    val threadClickListeners: ThreadClickListeners = remember(onNavigate) {
-        createThreadClickListeners(onNavigate)
+    val heroCoordinator = LocalHeroTransitionCoordinator.current
+    val tabClickListeners = remember(onNavigate, heroCoordinator) {
+        tabs.associateWith { tab ->
+            createThreadClickListeners(
+                onNavigate = onNavigate,
+                heroScope = "home_${tab.name.lowercase()}",
+                heroCoordinator = heroCoordinator,
+            )
+        }
     }
 
     // Unified canvas across status bar, pinned pill tray, tab strip, and feed container:
@@ -406,8 +415,13 @@ fun AggregateHomePage(
                 ) { index ->
                     val listContentPadding = PaddingValues(bottom = dockClearance + 8.dp)
                     val gridState = gridStates[index]
+                    val currentTab = tabs[index]
+                    val tabHeroScope = "home_${currentTab.name.lowercase()}"
+                    val threadClickListeners = tabClickListeners[currentTab]
+                        ?: createThreadClickListeners(onNavigate, tabHeroScope, heroCoordinator)
 
-                    when (tabs[index]) {
+                    CompositionLocalProvider(LocalFeedHeroScope provides tabHeroScope) {
+                    when (currentTab) {
                         AggregateTab.Concern -> {
                             if (loggedIn) {
                                 ConcernPage(
@@ -440,6 +454,7 @@ fun AggregateHomePage(
                             onNavigateHotTopic = { topic -> onNavigate(topic) },
                             onHideFab = {},
                         )
+                    }
                     }
                 }
             }
@@ -487,10 +502,11 @@ private fun PinnedPillFlowRow(
     collapseFraction: () -> Float,
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
-    onForumClick: (LikedForum) -> Unit,
+    onForumClick: (LikedForum, transitionKey: String) -> Unit,
     onGuideClick: () -> Unit,
     onLoginClick: () -> Unit,
 ) {
+    val heroCoordinator = LocalHeroTransitionCoordinator.current
     FlowRow(
         modifier = modifier
             .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -506,10 +522,15 @@ private fun PinnedPillFlowRow(
         when {
             displayForums.isNotEmpty() -> {
                 displayForums.forEachIndexed { index, forum ->
+                    val transitionKey = HeroTransitionKeys.pinnedForum(forum.id, forum.name)
                     PinnedForumPill(
                         forum = forum,
+                        transitionKey = transitionKey,
                         modifier = Modifier.staggeredPillCollapse(index, collapseFraction, reduceMotion),
-                        onClick = { onForumClick(forum) },
+                        onClick = {
+                            heroCoordinator?.activateForum(transitionKey)
+                            onForumClick(forum, transitionKey)
+                        },
                     )
                 }
             }
@@ -525,10 +546,15 @@ private fun PinnedPillFlowRow(
                     onClick = onGuideClick,
                 )
                 suggestedForums.take(5).forEachIndexed { index, forum ->
+                    val transitionKey = HeroTransitionKeys.pinnedForum(forum.id, forum.name)
                     PinnedForumPill(
                         forum = forum,
+                        transitionKey = transitionKey,
                         modifier = Modifier.staggeredPillCollapse(index + 1, collapseFraction, reduceMotion),
-                        onClick = { onForumClick(forum) },
+                        onClick = {
+                            heroCoordinator?.activateForum(transitionKey)
+                            onForumClick(forum, transitionKey)
+                        },
                     )
                 }
             }
@@ -613,6 +639,7 @@ private fun PinnedGuidePill(
 @Composable
 private fun PinnedForumPill(
     forum: LikedForum,
+    transitionKey: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -644,7 +671,7 @@ private fun PinnedForumPill(
             Avatar(
                 data = forum.avatar,
                 size = 24.dp,
-                modifier = Modifier.localSharedAvatarElement(ForumAvatarSharedBoundsKey(forum.name, null)),
+                modifier = Modifier.sharedForumAvatar(transitionKey),
             )
             Text(
                 text = forum.name,

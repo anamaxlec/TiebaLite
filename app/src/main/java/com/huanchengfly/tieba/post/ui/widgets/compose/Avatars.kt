@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
@@ -18,8 +19,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.request.error
+import com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator
 
 object Sizes {
     val Tiny = 24.dp
@@ -45,31 +48,61 @@ fun Avatar(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     shape: Shape = CircleShape,
+    placeholderMemoryCacheKey: MemoryCache.Key? = null,
 ) {
     if (!data.isNullOrEmpty()) {
-        Avatar(data = data, modifier = modifier.size(size), contentDescription, shape)
+        Avatar(
+            data = data,
+            modifier = modifier.size(size),
+            contentDescription = contentDescription,
+            shape = shape,
+            placeholderMemoryCacheKey = placeholderMemoryCacheKey,
+        )
     } else {
         Avatar(data = DefaultErrorResource, size, modifier, contentDescription, shape)
     }
 }
 
 @Composable
-@NonRestartableComposable
 fun Avatar(
     data: Any?,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
-    shape: Shape = CircleShape
+    shape: Shape = CircleShape,
+    placeholderMemoryCacheKey: MemoryCache.Key? = null,
 ) {
     val context = LocalContext.current
+    val coordinator = LocalHeroTransitionCoordinator.current
+    val urlKey = data as? String
+    val resolvedPlaceholderKey = remember(placeholderMemoryCacheKey, urlKey, coordinator) {
+        placeholderMemoryCacheKey ?: coordinator?.lookupAvatarCacheKey(urlKey)
+    }
+    val model = remember(context, data, resolvedPlaceholderKey) {
+        ImageRequest.Builder(context)
+            .data(data)
+            .apply {
+                if (resolvedPlaceholderKey != null) {
+                    placeholderMemoryCacheKey(resolvedPlaceholderKey)
+                }
+            }
+            .error(DefaultErrorResource)
+            .build()
+    }
+    val placeholderPainter = if (resolvedPlaceholderKey == null) {
+        ColorPainter(MaterialTheme.colorScheme.outline)
+    } else {
+        null
+    }
     Box(modifier = modifier.clip(shape)) {
         AsyncImage(
-            model = ImageRequest.Builder(context)
-                .data(data)
-                .error(DefaultErrorResource)
-                .build(),
+            model = model,
             contentDescription = contentDescription,
-            placeholder = ColorPainter(MaterialTheme.colorScheme.outline),
+            placeholder = placeholderPainter,
+            onSuccess = { state ->
+                if (!urlKey.isNullOrEmpty()) {
+                    coordinator?.recordAvatarCacheKey(urlKey, state.result.memoryCacheKey)
+                }
+            },
             modifier = Modifier.matchParentSize(),
             contentScale = ContentScale.Crop,
         )

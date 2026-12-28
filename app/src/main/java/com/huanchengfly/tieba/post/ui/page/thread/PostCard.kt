@@ -267,6 +267,9 @@ private fun PostAuthorRow(
     val author = post.author
     val levelColor = Color(com.huanchengfly.tieba.post.utils.ColorUtils.getIconColorByLevel(author.levelId))
     val isOp = post.floor == 1
+    val userTransitionKey = remember(post.id, author.id) {
+        com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.postUser(post.id, author.id)
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -275,7 +278,7 @@ private fun PostAuthorRow(
         Avatar(
             modifier = Modifier
                 .size(ThreadAvatarSize)
-                .sharedUserAvatar(uid = author.id, extraKey = post.id)
+                .sharedUserAvatar(userTransitionKey)
                 .clickableNoIndication(onClick = onUserClick),
             data = author.avatarUrl.ifEmpty { StringUtil.getAvatarUrl(author.portrait) },
             contentDescription = author.nameShow.ifEmpty { author.name },

@@ -86,6 +86,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.mediaQuery
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -733,12 +735,36 @@ private fun UserAvatar(modifier: Modifier = Modifier, avatar: String?, uid: Long
         Box(modifier = modifier.placeholder(shape = CircleShape))
     } else {
         val context = LocalContext.current
+        val photoViewer = com.huanchengfly.tieba.post.core.ui.photoview.LocalPhotoViewerController.current
+        var boundsInWindow by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+        val sourceKey = remember(uid, avatar) { "user_avatar_${uid}_${avatar.hashCode()}" }
+        val isHiddenByViewer = photoViewer?.activeSourceKey == sourceKey
         Avatar(
             modifier = modifier
-                .clickableNoIndication {
-                    PhotoViewActivity.launchSinglePhoto(context, url = avatar)
+                .onGloballyPositioned { coords ->
+                    if (coords.isAttached) boundsInWindow = coords.boundsInWindow()
                 }
-                .onNotNull(avatar) { sharedUserAvatar(uid = uid, extraKey = transitionKey) },
+                .graphicsLayer { alpha = if (isHiddenByViewer) 0f else 1f }
+                .clickableNoIndication {
+                    if (photoViewer != null) {
+                        photoViewer.openSinglePhoto(
+                            url = avatar,
+                            picId = com.huanchengfly.tieba.post.utils.ImageUtil.getPicId(avatar),
+                            source = boundsInWindow?.let {
+                                com.huanchengfly.tieba.post.core.ui.photoview.PhotoLaunchSource(
+                                    boundsInWindow = it,
+                                    isCircle = true,
+                                    thumbnailUrl = avatar,
+                                    aspectRatio = 1f,
+                                    sourceKey = sourceKey,
+                                )
+                            },
+                        )
+                    } else {
+                        PhotoViewActivity.launchSinglePhoto(context, url = avatar)
+                    }
+                }
+                .sharedUserAvatar(transitionKey),
             data = avatar
         )
     }

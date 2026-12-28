@@ -182,7 +182,7 @@ private fun SharedTransitionUserAvatar(
         size = size,
         modifier = modifier
             .onNotNull(onClick) {
-                sharedUserAvatar(uid, extraKey)
+                sharedUserAvatar(extraKey?.toString())
                 .clickableNoIndication(onClick = it)
             },
     )

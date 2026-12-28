@@ -54,6 +54,8 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.activities.VideoViewActivity
 import com.huanchengfly.tieba.post.core.media.VideoThumbnail
 import com.huanchengfly.tieba.post.core.network.model.SearchThreadBean
+import com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys
+import com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.ui.models.search.SearchMedia
 import com.huanchengfly.tieba.post.ui.models.search.SearchThreadInfo
@@ -131,14 +133,24 @@ fun SearchThreadItem(
     onQuotePostClick: () -> Unit = {},
     onMainPostClick: () -> Unit = {},
 ) {
+    val heroCoordinator = LocalHeroTransitionCoordinator.current
+    val userTransitionKey = remember(item.lazyListKey, item.author.id) {
+        HeroTransitionKeys.searchThreadUser(item.lazyListKey, item.author.id)
+    }
+    val forumTransitionKey = remember(item.lazyListKey, item.forumInfo.forumName) {
+        HeroTransitionKeys.searchThreadForum(item.lazyListKey, item.forumInfo.forumName)
+    }
     Card(
         modifier = modifier,
         header = {
             SharedTransitionUserHeader(
                 user = item.author,
-                extraKey = item.lazyListKey,
+                extraKey = userTransitionKey,
                 desc = item.timeDesc,
-                onClick = onValidUserClick.takeUnless { item.author.id == -1L }
+                onClick = if (item.author.id == -1L) null else ({
+                    heroCoordinator?.activateUser(userTransitionKey)
+                    onValidUserClick()
+                })
             )
         },
         content = {
@@ -191,8 +203,10 @@ fun SearchThreadItem(
                 ForumInfoChip(
                     forumName = item.forumInfo.forumName,
                     avatarUrl = item.forumInfo.avatar,
+                    transitionKey = forumTransitionKey,
                 ) {
-                    onForumClick(item.forumInfo, item.pid.toString())
+                    heroCoordinator?.activateForum(forumTransitionKey)
+                    onForumClick(item.forumInfo, forumTransitionKey)
                 }
             }
         },
@@ -241,6 +255,19 @@ private fun SearchPhoto(modifier: Modifier = Modifier, pics: List<SearchMedia.Pi
                         .fillMaxHeight()
                         .weight(1f),
                     imageUrl = pics[i].url,
+                    photoViewDataProvider = {
+                        com.huanchengfly.tieba.post.core.data.model.PhotoViewData(
+                            data = null,
+                            picItems = pics.mapIndexed { idx, pic ->
+                                com.huanchengfly.tieba.post.core.data.model.PicItem(
+                                    picId = com.huanchengfly.tieba.post.utils.ImageUtil.getPicId(pic.url),
+                                    picIndex = idx + 1,
+                                    originUrl = pic.url,
+                                )
+                            },
+                            index = i,
+                        )
+                    },
                 )
             }
         }

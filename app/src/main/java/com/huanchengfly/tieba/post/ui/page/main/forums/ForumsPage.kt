@@ -110,8 +110,6 @@ import com.huanchengfly.tieba.post.core.ui.layout.isWindowHeightCompact
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
-import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
-import com.huanchengfly.tieba.post.ui.ForumTitleSharedBoundsKey
 import com.huanchengfly.tieba.post.ui.models.LikedForum
 import com.huanchengfly.tieba.post.ui.page.main.MainDestination
 import com.huanchengfly.tieba.post.ui.page.main.OnMainNavigationScrollTopEvent
@@ -369,7 +367,6 @@ private fun ForumItemContent(
         headlineContent = {
             Text(
                 text = forum.name,
-                modifier = Modifier.localSharedBounds(key = ForumTitleSharedBoundsKey(forum.name, null)),
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1,
                 style = MaterialTheme.typography.titleSmall,

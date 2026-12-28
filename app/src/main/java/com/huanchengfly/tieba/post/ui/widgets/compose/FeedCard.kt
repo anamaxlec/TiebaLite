@@ -95,9 +95,10 @@ import com.huanchengfly.tieba.post.core.network.model.protos.Media
 import com.huanchengfly.tieba.post.core.network.model.protos.OriginThreadInfo
 import com.huanchengfly.tieba.post.core.network.model.protos.VideoInfo
 import com.huanchengfly.tieba.post.core.ui.ProvideContentColorTextStyle
-import com.huanchengfly.tieba.post.core.ui.animation.localSharedAvatarElement
+import com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys
+import com.huanchengfly.tieba.post.core.ui.animation.LocalFeedHeroScope
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
-import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
+import com.huanchengfly.tieba.post.ui.sharedForumAvatar
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowWidthCompact
 import com.huanchengfly.tieba.post.core.ui.modifier.block
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
@@ -334,7 +335,7 @@ fun ForumInfoChip(
                 modifier = Modifier
                     .fillMaxHeight()
                     .aspectRatio(1f)
-                    .localSharedAvatarElement(ForumAvatarSharedBoundsKey(forumName, transitionKey)),
+                    .sharedForumAvatar(transitionKey),
                 shape = CircleShape
             )
         }
@@ -570,6 +571,13 @@ fun FeedCard(
 ) {
     val context = LocalContext.current
     val (forumId, forumName, forumAvatar) = thread.simpleForum
+    val feedHeroScope = LocalFeedHeroScope.current
+    val userTransitionKey = remember(feedHeroScope, thread.id, thread.author.id) {
+        HeroTransitionKeys.feedUser(feedHeroScope, thread.id, thread.author.id)
+    }
+    val forumTransitionKey = remember(feedHeroScope, thread.id, forumName) {
+        HeroTransitionKeys.feedForum(feedHeroScope, thread.id, forumName)
+    }
 
     val indentContent = !com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.fullWidthContent
     val contentIndent = if (indentContent) {
@@ -580,7 +588,7 @@ fun FeedCard(
         header = {
             SharedTransitionUserHeader(
                 user = thread.author,
-                extraKey = thread.id,
+                extraKey = userTransitionKey,
                 desc = remember(thread.lastTimeMill) { DateTimeUtils.getRelativeTimeString(context, thread.lastTimeMill) },
                 onClick = { onClickUser(thread) },
                 content = {
@@ -644,7 +652,7 @@ fun FeedCard(
                         ForumInfoChip(
                             forumName = forumName,
                             avatarUrl = forumAvatar,
-                            transitionKey = thread.id.toString(),
+                            transitionKey = forumTransitionKey,
                             onClick = { onClickForum(thread) }
                         )
                     }

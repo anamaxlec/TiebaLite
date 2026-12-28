@@ -1,0 +1,124 @@
+package com.huanchengfly.tieba.post.core.ui.animation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import coil3.memory.MemoryCache
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Pure, deterministic, instance-unique transition key builders for shared Hero avatar transitions.
+ *
+ * Every source node in the app must use one of these instance-scoped keys rather than a bare
+ * `forumName` or `uid`, guaranteeing that even when the same forum or user appears multiple times
+ * on screen (e.g. a pinned pill + 4 feed cards for the same forum), keys never collide.
+ */
+object HeroTransitionKeys {
+    fun pinnedForum(forumId: Long, forumName: String): String =
+        "pinned_forum_${forumId}_${forumName}"
+
+    fun feedForum(scope: String, threadId: Long, forumName: String): String =
+        "${scope}_feed_${threadId}_forum_${forumName}"
+
+    fun feedUser(scope: String, threadId: Long, uid: Long): String =
+        "${scope}_feed_${threadId}_user_${uid}"
+
+    fun postUser(postId: Long, uid: Long): String =
+        "post_${postId}_user_${uid}"
+
+    fun subPostUser(subPostId: Long, uid: Long): String =
+        "subpost_${subPostId}_user_${uid}"
+
+    fun threadForum(threadId: Long, forumName: String): String =
+        "thread_${threadId}_forum_${forumName}"
+
+    fun searchForum(scope: String, forumId: Long, index: Int = 0): String =
+        "search_${scope}_forum_${forumId}_${index}"
+
+    fun searchThreadForum(listKey: Any, forumName: String): String =
+        "search_thread_${listKey}_forum_${forumName}"
+
+    fun searchThreadUser(listKey: Any, uid: Long): String =
+        "search_thread_${listKey}_user_${uid}"
+
+    fun searchUser(uid: Long, index: Int = 0): String =
+        "search_user_${uid}_${index}"
+
+    fun historyForum(id: Long, index: Int = 0): String =
+        "history_forum_${id}_${index}"
+
+    fun historyUser(uid: Long, index: Int = 0): String =
+        "history_user_${uid}_${index}"
+}
+
+/**
+ * Coordinates which single source/target Hero avatar key is allowed to attach
+ * `Modifier.sharedElement` at any given moment.
+ *
+ * Invariant: at most ONE forum key and ONE user key are active simultaneously, and every source
+ * key is instance-unique. Non-matching items never attach `sharedElement`, making duplicate-key
+ * return flickering structurally impossible.
+ */
+@Stable
+class HeroTransitionCoordinator {
+    var activeForumKey: String? by mutableStateOf(null)
+        private set
+
+    var activeUserKey: String? by mutableStateOf(null)
+        private set
+
+    private val avatarCacheKeys = ConcurrentHashMap<String, MemoryCache.Key>()
+
+    fun activateForum(key: String?, sourceCacheKey: MemoryCache.Key? = null) {
+        if (!key.isNullOrEmpty() && sourceCacheKey != null) {
+            avatarCacheKeys[key] = sourceCacheKey
+        }
+        activeForumKey = key?.takeIf { it.isNotEmpty() }
+    }
+
+    fun activateUser(key: String?, sourceCacheKey: MemoryCache.Key? = null) {
+        if (!key.isNullOrEmpty() && sourceCacheKey != null) {
+            avatarCacheKeys[key] = sourceCacheKey
+        }
+        activeUserKey = key?.takeIf { it.isNotEmpty() }
+    }
+
+    fun isForumActive(key: String?): Boolean = !key.isNullOrEmpty() && activeForumKey == key
+
+    fun isUserActive(key: String?): Boolean = !key.isNullOrEmpty() && activeUserKey == key
+
+    fun recordAvatarCacheKey(url: String?, cacheKey: MemoryCache.Key?) {
+        if (!url.isNullOrEmpty() && cacheKey != null) {
+            avatarCacheKeys[url] = cacheKey
+        }
+    }
+
+    fun lookupAvatarCacheKey(keyOrUrl: String?): MemoryCache.Key? =
+        if (keyOrUrl.isNullOrEmpty()) null else avatarCacheKeys[keyOrUrl]
+
+    fun clearForumIfIdle(currentForumKey: String?) {
+        activeForumKey = currentForumKey?.takeIf { it.isNotEmpty() }
+    }
+
+    fun clearUserIfIdle(currentUserKey: String?) {
+        activeUserKey = currentUserKey?.takeIf { it.isNotEmpty() }
+    }
+}
+
+val LocalHeroTransitionCoordinator = staticCompositionLocalOf<HeroTransitionCoordinator?> { null }
+
+/**
+ * Scope prefix distinguishing feed lists that may display the same thread simultaneously
+ * (e.g. inside `HorizontalPager` tabs on Home or Explore).
+ */
+val LocalFeedHeroScope = compositionLocalOf { "feed" }
+
+@Composable
+fun rememberHeroTransitionCoordinator(): HeroTransitionCoordinator = remember {
+    HeroTransitionCoordinator()
+}

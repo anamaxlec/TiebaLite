@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
@@ -57,6 +58,10 @@ import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.T
 import com.huanchengfly.tieba.post.core.designsystem.util.isTranslucent
 import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.network.model.protos.OriginThreadInfo
+import com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionCoordinator
+import com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys
+import com.huanchengfly.tieba.post.core.ui.animation.LocalFeedHeroScope
+import com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator
 import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
 import com.huanchengfly.tieba.post.core.ui.component.ActionItem
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowHeightCompact
@@ -104,7 +109,9 @@ class ThreadClickListeners(
 )
 
 fun createThreadClickListeners(
-    onNavigate: (Destination) -> Unit
+    onNavigate: (Destination) -> Unit,
+    heroScope: String = "feed",
+    heroCoordinator: HeroTransitionCoordinator? = null,
 ) = ThreadClickListeners(
     onClicked = { thread ->
         val (forumId, _, _) = thread.simpleForum
@@ -115,15 +122,16 @@ fun createThreadClickListeners(
         onNavigate(Destination.Thread(threadId = thread.id, forumId, scrollToReply = true))
     },
     onAuthorClicked = { thread ->
-        val navKey = thread.run {
-            Destination.UserProfile(user = author, transitionKey = this.id.toString())
-        }
+        val transitionKey = HeroTransitionKeys.feedUser(heroScope, thread.id, thread.author.id)
+        heroCoordinator?.activateUser(transitionKey)
+        val navKey = Destination.UserProfile(user = thread.author, transitionKey = transitionKey)
         onNavigate(navKey)
     },
     onForumClicked = { thread ->
         val (_, forumName, forumAvatar) = thread.simpleForum
-        val extraKey = thread.id.toString()
-        onNavigate(Destination.Forum(forumName, forumAvatar, extraKey))
+        val transitionKey = HeroTransitionKeys.feedForum(heroScope, thread.id, forumName)
+        heroCoordinator?.activateForum(transitionKey)
+        onNavigate(Destination.Forum(forumName, forumAvatar, transitionKey))
     },
     onOriginThreadClicked = {
         val navKey = Destination.Thread(threadId = it.tid.toLong(), forumId = it.fid)
@@ -191,8 +199,15 @@ fun AnimatedContentScope.ExplorePage(
     // FAB visibility of each page
     var fabHideStates by remember(pages) { mutableStateOf(BooleanBitSet()) }
 
-    val threadClickListeners = remember(navigator) {
-        createThreadClickListeners(onNavigate = navigator::navigate)
+    val heroCoordinator = LocalHeroTransitionCoordinator.current
+    val tabClickListeners = remember(navigator, heroCoordinator, pages) {
+        pages.associateWith { type ->
+            createThreadClickListeners(
+                onNavigate = navigator::navigate,
+                heroScope = "explore_${type.name.lowercase()}",
+                heroCoordinator = heroCoordinator,
+            )
+        }
     }
 
     // Like event from explorePages
@@ -279,7 +294,13 @@ fun AnimatedContentScope.ExplorePage(
                     fabHideStates = fabHideStates.set(index, hideFab)
                 }
 
-                when (pages[index]) {
+                val currentType = pages[index]
+                val tabHeroScope = "explore_${currentType.name.lowercase()}"
+                val threadClickListeners = tabClickListeners[currentType]
+                    ?: createThreadClickListeners(navigator::navigate, tabHeroScope, heroCoordinator)
+
+                CompositionLocalProvider(LocalFeedHeroScope provides tabHeroScope) {
+                when (currentType) {
                     ExploreType.CONCERN -> ConcernPage(
                         modifier = modifier,
                         contentPadding = contentPadding,
@@ -304,6 +325,7 @@ fun AnimatedContentScope.ExplorePage(
                         onNavigateHotTopic = { navigator.navigate(key = it) },
                         onHideFab = onHideFab,
                     )
+                }
                 }
             }
         }

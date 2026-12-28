@@ -44,8 +44,14 @@ fun EntryProviderScope<NavKey>.mainEntry(
         floatingDockClearance = floatingDockClearance,
     ) {
         AggregateHomePage(
-            onForumClicked = { forum ->
-                navigator.navigate(key = Destination.Forum(forumName = forum.name, avatar = forum.avatar))
+            onForumClicked = { forum, transitionKey ->
+                navigator.navigate(
+                    key = Destination.Forum(
+                        forumName = forum.name,
+                        avatar = forum.avatar,
+                        transitionKey = transitionKey,
+                    )
+                )
             },
             onNavigate = { dest -> navigator.navigate(key = dest) },
             onGoToForums = { navigator.navigate(key = MainDestination.Forums) },

@@ -20,9 +20,10 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import com.huanchengfly.tieba.post.core.designsystem.component.M3EDualIslandActionFab
 import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
-import com.huanchengfly.tieba.post.core.ui.animation.localSharedAvatarElement
+import com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys
+import com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator
 import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
-import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
+import com.huanchengfly.tieba.post.ui.sharedForumAvatar
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -463,8 +464,19 @@ fun ThreadPage(
                 modifier = Modifier,
                 title = {
                     state.forum?.let { forum ->
-                        ForumTitleChip(forum = forum) {
-                            navigator.navigate(Destination.Forum(forumName = forum.second))
+                        val heroCoordinator = LocalHeroTransitionCoordinator.current
+                        val forumTransitionKey = remember(threadId, forum.second) {
+                            HeroTransitionKeys.threadForum(threadId, forum.second)
+                        }
+                        ForumTitleChip(forum = forum, transitionKey = forumTransitionKey) {
+                            heroCoordinator?.activateForum(forumTransitionKey)
+                            navigator.navigate(
+                                Destination.Forum(
+                                    forumName = forum.second,
+                                    avatar = forum.third,
+                                    transitionKey = forumTransitionKey,
+                                )
+                            )
                         }
                     }
                 },
@@ -1177,7 +1189,7 @@ fun ThreadPage(
 }
 
 @Composable
-private fun ForumTitleChip(forum: SimpleForum, onForumClick: () -> Unit) {
+private fun ForumTitleChip(forum: SimpleForum, transitionKey: String, onForumClick: () -> Unit) {
     Surface(
         onClick = onForumClick,
         modifier = Modifier
@@ -1199,7 +1211,7 @@ private fun ForumTitleChip(forum: SimpleForum, onForumClick: () -> Unit) {
                 modifier = Modifier
                     .fillMaxHeight()
                     .aspectRatio(1f)
-                    .localSharedAvatarElement(ForumAvatarSharedBoundsKey(forum.second, null))
+                    .sharedForumAvatar(transitionKey)
             )
 
             val forumStyle = MaterialTheme.typography.titleMedium

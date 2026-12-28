@@ -49,13 +49,16 @@ private val CircleOverlayClip: SharedTransitionScope.OverlayClip =
 
 /**
  * Expressive Hero transition reserved strictly for circular avatars & forum badges.
+ * Only attaches `Modifier.sharedElement` when [isActive] is true and [key] is non-null,
+ * ensuring at most one source node and one target node can ever share a key simultaneously.
  * Automatically degrades to no-op when reduceMotion is active.
  */
 fun Modifier.localSharedAvatarElement(
-    key: Any,
+    key: Any?,
+    isActive: Boolean = key != null,
     zIndexInOverlay: Float = 2f,
 ): Modifier = composed {
-    if (rememberM3EReduceMotion()) return@composed Modifier
+    if (key == null || !isActive || rememberM3EReduceMotion()) return@composed Modifier
     val sharedTransitionScope = LocalSharedTransitionScope.current ?: return@composed Modifier
     with(sharedTransitionScope) {
         Modifier.sharedElement(

@@ -327,6 +327,17 @@ fun MainPage(
                 NavTransitions.SlideTransitions
             }
             LookaheadScope {
+                val heroCoordinator = com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator.current
+                val currentKey = navigationState.currentKey
+                val transitionActive = this@SharedTransitionLayout.isTransitionActive
+                LaunchedEffect(currentKey, transitionActive, heroCoordinator) {
+                    if (!transitionActive && heroCoordinator != null) {
+                        val forumKey = (currentKey as? Destination.Forum)?.transitionKey
+                        val userKey = (currentKey as? Destination.UserProfile)?.transitionKey
+                        heroCoordinator.clearForumIfIdle(forumKey)
+                        heroCoordinator.clearUserIfIdle(userKey)
+                    }
+                }
                 NavDisplay(
                     entries = navigationState.toEntries(
                         entryProvider = entryProvider {

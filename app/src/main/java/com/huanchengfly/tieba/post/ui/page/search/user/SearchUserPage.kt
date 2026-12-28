@@ -84,8 +84,9 @@ fun SearchUserPage(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
         ) {
-            val onUserClickedListener: (SearchUser) -> Unit = { user ->
-                val transitionKey = user.id.toString()
+            val heroCoordinator = com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator.current
+            val onUserClickedListener: (SearchUser, String) -> Unit = { user, transitionKey ->
+                heroCoordinator?.activateUser(transitionKey)
                 onNavigateUser(user.run { UserProfile(id, avatar, nickname, username, transitionKey) })
             }
 
@@ -118,9 +119,11 @@ fun SearchUserPage(
 
                     item(key = exactMatchUser.id) {
                         val shape = m3eGroupedShape(M3EGroupPosition.Single)
+                        val transitionKey = com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.searchUser(exactMatchUser.id, -1)
                         SearchUserItem(
                             user = exactMatchUser,
-                            onClick = onUserClickedListener,
+                            transitionKey = transitionKey,
+                            onClick = { onUserClickedListener(it, transitionKey) },
                             modifier = Modifier
                                 .animateItem()
                                 .clip(shape)
@@ -142,9 +145,11 @@ fun SearchUserPage(
                     }
                     itemsIndexed(fuzzyMatchUsers, key = { _, it -> it.id }) { index, user ->
                         val shape = m3eGroupedShape(M3EGroupPosition.of(index, fuzzyMatchUsers.size))
+                        val transitionKey = com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.searchUser(user.id, index)
                         SearchUserItem(
                             user = user,
-                            onClick = onUserClickedListener,
+                            transitionKey = transitionKey,
+                            onClick = { onUserClickedListener(it, transitionKey) },
                             modifier = Modifier
                                 .animateItem()
                                 .padding(bottom = if (index < fuzzyMatchUsers.lastIndex) M3ESpacing.GroupItemGap else 0.dp)
@@ -164,6 +169,7 @@ fun SearchUserPage(
 @Composable
 private fun SearchUserItem(
     user: SearchUser,
+    transitionKey: String,
     onClick: (SearchUser) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -179,9 +185,9 @@ private fun SearchUserItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Lg),
     ) {
-        val extraKey = user.id
+        val extraKey = transitionKey
         Avatar(
-            modifier = Modifier.sharedUserAvatar(uid = user.id, extraKey = extraKey),
+            modifier = Modifier.sharedUserAvatar(transitionKey),
             data = user.avatar,
             size = Sizes.Medium
         )

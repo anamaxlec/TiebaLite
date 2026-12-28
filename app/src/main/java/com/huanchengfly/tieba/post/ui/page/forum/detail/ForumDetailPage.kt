@@ -23,9 +23,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -151,6 +155,12 @@ private fun ForumDetailContent(
     postCount: Int
 ) {
     val context = LocalContext.current
+    val photoViewer = com.huanchengfly.tieba.post.core.ui.photoview.LocalPhotoViewerController.current
+    var avatarBounds by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+    }
+    val sourceKey = androidx.compose.runtime.remember(name, avatar) { "forum_detail_avatar_${name}_${avatar.hashCode()}" }
+    val isHiddenByViewer = photoViewer?.activeSourceKey == sourceKey
     Row(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -158,9 +168,30 @@ private fun ForumDetailContent(
         Avatar(
             data = avatar,
             size = Sizes.Medium,
-            modifier = Modifier.clickableNoIndication {
-                PhotoViewActivity.launchSinglePhoto(context, url = avatar)
-            },
+            modifier = Modifier
+                .onGloballyPositioned { coords ->
+                    if (coords.isAttached) avatarBounds = coords.boundsInWindow()
+                }
+                .graphicsLayer { alpha = if (isHiddenByViewer) 0f else 1f }
+                .clickableNoIndication {
+                    if (photoViewer != null) {
+                        photoViewer.openSinglePhoto(
+                            url = avatar,
+                            picId = com.huanchengfly.tieba.post.utils.ImageUtil.getPicId(avatar),
+                            source = avatarBounds?.let {
+                                com.huanchengfly.tieba.post.core.ui.photoview.PhotoLaunchSource(
+                                    boundsInWindow = it,
+                                    isCircle = true,
+                                    thumbnailUrl = avatar,
+                                    aspectRatio = 1f,
+                                    sourceKey = sourceKey,
+                                )
+                            },
+                        )
+                    } else {
+                        PhotoViewActivity.launchSinglePhoto(context, url = avatar)
+                    }
+                },
         )
         Text(
             text = stringResource(id = R.string.title_forum, name),

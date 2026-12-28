@@ -20,8 +20,14 @@ import androidx.compose.runtime.mutableStateMapOf
 import com.huanchengfly.tieba.post.core.data.model.settings.ForumSortType
 import com.huanchengfly.tieba.post.core.designsystem.component.M3EDualIslandActionFab
 import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
-import com.huanchengfly.tieba.post.core.ui.animation.localSharedAvatarElement
+import com.huanchengfly.tieba.post.core.ui.photoview.LocalPhotoViewerController
+import com.huanchengfly.tieba.post.core.ui.photoview.PhotoLaunchSource
 import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
+import com.huanchengfly.tieba.post.ui.sharedForumAvatar
+import com.huanchengfly.tieba.post.utils.ImageUtil
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -125,8 +131,6 @@ import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.core.ui.util.isListDetail
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
-import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
-import com.huanchengfly.tieba.post.ui.ForumTitleSharedBoundsKey
 import com.huanchengfly.tieba.post.ui.models.forum.ForumData
 import com.huanchengfly.tieba.post.ui.models.forum.GoodClassify
 import com.huanchengfly.tieba.post.ui.page.Destination
@@ -196,14 +200,38 @@ private fun ForumAvatar(
         Box(modifier = modifier.placeholder(shape = CircleShape))
     } else {
         val context = LocalContext.current
+        val photoViewer = LocalPhotoViewerController.current
+        var boundsInWindow by remember { mutableStateOf<Rect?>(null) }
+        val sourceKey = remember(forum, avatar) { "forum_avatar_${forum}_${avatar.hashCode()}" }
+        val isHiddenByViewer = photoViewer?.activeSourceKey == sourceKey
         Avatar(
             data = avatar,
             modifier = modifier
+                .onGloballyPositioned { coords ->
+                    if (coords.isAttached) boundsInWindow = coords.boundsInWindow()
+                }
+                .graphicsLayer { alpha = if (isHiddenByViewer) 0f else 1f }
                 .clickable {
-                    PhotoViewActivity.launchSinglePhoto(context, url = avatar)
+                    if (photoViewer != null) {
+                        photoViewer.openSinglePhoto(
+                            url = avatar,
+                            picId = ImageUtil.getPicId(avatar),
+                            source = boundsInWindow?.let {
+                                PhotoLaunchSource(
+                                    boundsInWindow = it,
+                                    isCircle = true,
+                                    thumbnailUrl = avatar,
+                                    aspectRatio = 1f,
+                                    sourceKey = sourceKey,
+                                )
+                            },
+                        )
+                    } else {
+                        PhotoViewActivity.launchSinglePhoto(context, url = avatar)
+                    }
                 }
                 .onCase(!isListDetail()) {
-                    localSharedAvatarElement(ForumAvatarSharedBoundsKey(forum, transitionKey))
+                    sharedForumAvatar(transitionKey)
                 },
         )
     }

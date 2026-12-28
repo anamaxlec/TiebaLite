@@ -35,10 +35,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -64,6 +68,8 @@ import com.huanchengfly.tieba.post.core.ui.context.LocalUISettings
 import com.huanchengfly.tieba.post.core.ui.modifier.block
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
+import com.huanchengfly.tieba.post.core.ui.photoview.LocalPhotoViewerController
+import com.huanchengfly.tieba.post.core.ui.photoview.PhotoLaunchSource
 import com.huanchengfly.tieba.post.core.ui.util.CoilUtil
 import com.huanchengfly.tieba.post.core.ui.util.DisplayUtil.aspectRatio
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
@@ -221,8 +227,12 @@ fun NetworkImage(
 
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val photoViewer = LocalPhotoViewerController.current
     val darkenImage = LocalUISettings.current.darkenImage && LocalExtendedColorScheme.current.darkTheme
     var isLongPressing by remember { mutableStateOf(false) }
+    var boundsInWindow by remember { mutableStateOf<Rect?>(null) }
+    val sourceKey = remember(imageUrl) { "img_${imageUrl.hashCode()}_${System.nanoTime()}" }
+    val picId = remember(imageUrl) { ImageUtil.getPicId(imageUrl) }
 
     val sizeResolver = rememberConstraintsSizeResolver()
     // Remember the ImageRequest so recompositions never allocate a new builder/request chain.
@@ -238,12 +248,40 @@ fun NetworkImage(
         model = request,
         contentScale = contentScale,
     )
+    val state by painter.state.collectAsState()
+    val successCacheKey = (state as? AsyncImagePainter.State.Success)?.result?.memoryCacheKey
+
+    // Keep live thumbnail geometry registered so multi-image swipe-then-dismiss zooms back to the matching tile.
+    DisposableEffect(photoViewer, picId, boundsInWindow, successCacheKey) {
+        val rect = boundsInWindow
+        if (photoViewer != null && rect != null && photoViewDataProvider != null) {
+            photoViewer.registerThumbnailSource(
+                picId,
+                PhotoLaunchSource(
+                    boundsInWindow = rect,
+                    cornerRadiusDp = 12.dp,
+                    thumbnailUrl = imageUrl,
+                    memoryCacheKey = successCacheKey,
+                    aspectRatio = dimensions?.aspectRatio ?: (rect.width / rect.height).takeIf { rect.height > 0f },
+                    sourceKey = sourceKey,
+                ),
+            )
+        }
+        onDispose {
+            photoViewer?.unregisterThumbnailSource(picId)
+        }
+    }
+
+    val isHiddenByViewer = photoViewer?.activeSourceKey == sourceKey
 
     Box(
         modifier = modifier
             .then(sizeResolver)
+            .onGloballyPositioned { coords ->
+                if (coords.isAttached) boundsInWindow = coords.boundsInWindow()
+            }
             .onNotNull(photoViewDataProvider) { dataProvider ->
-                pointerInput(Unit) {
+                pointerInput(photoViewer, boundsInWindow, successCacheKey) {
                     detectTapGestures(
                         onLongPress = {
                             if ((dimensions?.aspectRatio ?: 1f) <= 0.1f) {
@@ -260,20 +298,32 @@ fun NetworkImage(
                             val photoViewData = dataProvider().let {
                                 if (it?.data?.forumName.isNullOrEmpty()) {
                                     // Subpost photo without forum info
-                                    val picId = ImageUtil.getPicId(imageUrl)
                                     PhotoViewData(null, listOf(PicItem(picId, originUrl = imageUrl)))
                                 } else {
                                     it
                                 }
                             }
-                            coroutineScope.emitGlobalEvent(GlobalEvent.ThreadPhotoViewForResult(photoViewData))
+                            if (photoViewer != null) {
+                                val launchSource = boundsInWindow?.let { rect ->
+                                    PhotoLaunchSource(
+                                        boundsInWindow = rect,
+                                        cornerRadiusDp = 12.dp,
+                                        thumbnailUrl = imageUrl,
+                                        memoryCacheKey = successCacheKey,
+                                        aspectRatio = dimensions?.aspectRatio ?: (rect.width / rect.height).takeIf { rect.height > 0f },
+                                        sourceKey = sourceKey,
+                                    )
+                                }
+                                photoViewer.open(photoViewData, launchSource)
+                            } else {
+                                coroutineScope.emitGlobalEvent(GlobalEvent.ThreadPhotoViewForResult(photoViewData))
+                            }
                         }
                     )
                 }
             },
         contentAlignment = Alignment.Center,
     ) {
-        val state by painter.state.collectAsState()
         when (state) {
             is AsyncImagePainter.State.Empty,
             is AsyncImagePainter.State.Loading -> {
@@ -288,7 +338,9 @@ fun NetworkImage(
                 Image(
                     painter = painter,
                     contentDescription = contentDescription,
-                    modifier = Modifier.matchParentSize(),
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer { alpha = if (isHiddenByViewer) 0f else 1f },
                     contentScale = contentScale,
                     colorFilter = if (darkenImage) CoilUtil.DarkFilter else null,
                 )

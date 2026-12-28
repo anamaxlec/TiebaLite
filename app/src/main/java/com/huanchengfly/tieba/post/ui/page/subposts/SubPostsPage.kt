@@ -212,6 +212,7 @@ fun SubPostsPage(
 //        )
 //    }
 
+    val heroCoordinator = com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator.current
     val topAppBarScrollBehavior = if (useStickyHeader) {
         TopAppBarDefaults.pinnedScrollBehavior()
     } else {
@@ -392,7 +393,8 @@ fun SubPostsPage(
                         position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, uiState.subPosts.size),
                         modifier = Modifier.padding(horizontal = 0.dp, vertical = 0.dp),
                         onUserClick = { user ->
-                            val transitionKey = item.id.toString()
+                            val transitionKey = com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.subPostUser(item.id, user.id)
+                            heroCoordinator?.activateUser(transitionKey)
                             navigator.navigate(key = Destination.UserProfile(user, transitionKey))
                         },
                         onAgree = viewModel::onSubPostLikeClicked,
@@ -646,12 +648,15 @@ private fun SubPostItem(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val subUserKey = remember(item.id, author.id) {
+                            com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.subPostUser(item.id, author.id)
+                        }
                         Avatar(
                             data = author.avatarUrl,
                             size = ThreadAvatarSize,
                             modifier = Modifier
                                 .size(ThreadAvatarSize)
-                                .sharedUserAvatar(uid = author.id, extraKey = item.id)
+                                .sharedUserAvatar(subUserKey)
                                 .clickableNoIndication(onClick = { onUserClick(author) })
                         )
                         Spacer(modifier = Modifier.width(10.dp))

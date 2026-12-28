@@ -105,8 +105,7 @@ import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.core.ui.modifier.withNonNull
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.repository.UserHistory
-import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
-import com.huanchengfly.tieba.post.ui.ForumTitleSharedBoundsKey
+import com.huanchengfly.tieba.post.ui.sharedForumAvatar
 import com.huanchengfly.tieba.post.ui.models.DESC_SEPARATOR
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadFrom
@@ -152,6 +151,7 @@ fun HistoryPage(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = rememberSnackbarHostState()
     val sharedTransitionScope = LocalSharedTransitionScope.current
+    val heroCoordinator = com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator.current
     val scaffoldContentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp + ExtendedFabHeight)
 
     val onHistoryClicked: (History) -> Unit = {
@@ -160,15 +160,21 @@ fun HistoryPage(
                 Destination.Thread(threadId = it.id, postId = it.pid, seeLz = it.isSeeLz, from = ThreadFrom.History)
             }
 
-            is ForumHistory -> Destination.Forum(forumName = it.name, avatar = it.avatar)
+            is ForumHistory -> {
+                val key = com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.historyForum(it.id, 0)
+                heroCoordinator?.activateForum(key)
+                Destination.Forum(forumName = it.name, avatar = it.avatar, transitionKey = key)
+            }
 
             is UserHistory -> {
+                val key = com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.historyUser(it.id, 0)
+                heroCoordinator?.activateUser(key)
                 Destination.UserProfile(
                     uid = it.id,
                     avatar = it.avatar,
                     nickname = it.name,
                     username = it.username,
-                    transitionKey = it.id.toString(), // Avoid duplicate nickname
+                    transitionKey = key,
                     recordHistory = false
                 )
             }
@@ -507,14 +513,13 @@ private fun ForumItem(modifier: Modifier = Modifier, item: ForumHistory, selecte
             Avatar(
                 modifier = Modifier
                     .matchParentSize()
-                    .localSharedBounds(key = ForumAvatarSharedBoundsKey(item.name, null)),
+                    .sharedForumAvatar(com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.historyForum(item.id, 0)),
                 data = item.avatar,
             )
         },
         name = {
             Text(
                 text = stringResource(R.string.title_forum, item.name),
-                modifier = Modifier.localSharedBounds(key = ForumTitleSharedBoundsKey(item.name, null)),
                 maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis,
             )
@@ -607,7 +612,9 @@ private fun UserItem(modifier: Modifier = Modifier, item: UserHistory, selected:
         selected = selected,
         avatar = {
             Avatar(
-                modifier = Modifier.matchParentSize().sharedUserAvatar(uid = item.id, extraKey),
+                modifier = Modifier.matchParentSize().sharedUserAvatar(
+                    com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.historyUser(item.id, 0)
+                ),
                 data = item.avatar,
             )
         },

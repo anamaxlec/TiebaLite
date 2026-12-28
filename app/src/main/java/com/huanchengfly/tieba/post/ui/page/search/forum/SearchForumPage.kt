@@ -32,10 +32,10 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedItemContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eGroupedShape
-import com.huanchengfly.tieba.post.core.ui.animation.localSharedBounds
+import com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys
+import com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator
 import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
-import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
-import com.huanchengfly.tieba.post.ui.ForumTitleSharedBoundsKey
+import com.huanchengfly.tieba.post.ui.sharedForumAvatar
 import com.huanchengfly.tieba.post.ui.models.search.SearchForum
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.Destination.Forum
@@ -77,8 +77,10 @@ fun SearchForumPage(
         ) {
             val headerContentType = Integer.MAX_VALUE
 
-            val onForumClickedListener: (SearchForum) -> Unit = {
-                onNavigateForum(Forum(forumName = it.name, avatar = it.avatar))
+            val heroCoordinator = LocalHeroTransitionCoordinator.current
+            val onForumClickedListener: (SearchForum, String) -> Unit = { forum, key ->
+                heroCoordinator?.activateForum(key)
+                onNavigateForum(Forum(forumName = forum.name, avatar = forum.avatar, transitionKey = key))
             }
 
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -110,9 +112,11 @@ fun SearchForumPage(
                     }
                     item(key = exactMatchForum.id) {
                         val shape = m3eGroupedShape(M3EGroupPosition.Single)
+                        val key = HeroTransitionKeys.searchForum("exact", exactMatchForum.id, 0)
                         SearchForumItem(
                             forum = exactMatchForum,
-                            onClick = onForumClickedListener,
+                            transitionKey = key,
+                            onClick = { onForumClickedListener(it, key) },
                             modifier = Modifier
                                 .animateItem()
                                 .clip(shape)
@@ -131,9 +135,11 @@ fun SearchForumPage(
                     }
                     itemsIndexed(fuzzyMatchForums, key = { _, it -> it.id }) { index, forum ->
                         val shape = m3eGroupedShape(M3EGroupPosition.of(index, fuzzyMatchForums.size))
+                        val key = HeroTransitionKeys.searchForum("fuzzy", forum.id, index)
                         SearchForumItem(
                             forum = forum,
-                            onClick = onForumClickedListener,
+                            transitionKey = key,
+                            onClick = { onForumClickedListener(it, key) },
                             modifier = Modifier
                                 .animateItem()
                                 .padding(bottom = if (index < fuzzyMatchForums.lastIndex) M3ESpacing.GroupItemGap else 0.dp)
@@ -178,9 +184,7 @@ fun SearchForumItem(
         Avatar(
             data = forum.avatar,
             size = Sizes.Medium,
-            modifier = Modifier.localSharedBounds(
-                key = ForumAvatarSharedBoundsKey(forumName = forum.name, extraKey = transitionKey)
-            )
+            modifier = Modifier.sharedForumAvatar(transitionKey)
         )
 
         Column(
@@ -189,9 +193,6 @@ fun SearchForumItem(
         ) {
             Text(
                 text = stringResource(id = R.string.title_forum, forum.name),
-                modifier = Modifier.localSharedBounds(
-                    key = ForumTitleSharedBoundsKey(forumName = forum.name, extraKey = transitionKey)
-                ),
                 maxLines = 1,
                 style = MaterialTheme.typography.titleMedium,
             )

@@ -57,7 +57,13 @@ import com.huanchengfly.tieba.post.components.ShortcutInitializer
 import com.huanchengfly.tieba.post.components.TbDeepLinkMatcher
 import com.huanchengfly.tieba.post.components.TbDeepLinkMatcher.isTbLiteDeepLink
 import com.huanchengfly.tieba.post.core.data.di.settingRepository
+import com.huanchengfly.tieba.post.core.data.repository.PhotoRepository
 import com.huanchengfly.tieba.post.core.data.session.ClientConfigManager
+import com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator
+import com.huanchengfly.tieba.post.core.ui.animation.rememberHeroTransitionCoordinator
+import com.huanchengfly.tieba.post.core.ui.photoview.LocalPhotoViewerController
+import com.huanchengfly.tieba.post.core.ui.photoview.rememberPhotoViewerController
+import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewerOverlay
 import com.huanchengfly.tieba.post.core.designsystem.layout.LocalWindowAdaptiveInfo
 import com.huanchengfly.tieba.post.core.designsystem.theme.ExtendedColorScheme
 import com.huanchengfly.tieba.post.core.designsystem.theme.LocalExtendedColorScheme
@@ -119,6 +125,8 @@ class MainActivityV2 : AppCompatActivity() {
     }
 
     @Inject lateinit var clientConfig: ClientConfigManager
+
+    @Inject lateinit var photoRepository: PhotoRepository
 
     /** Used to control the initial welcome screen state in Macrobenchmark */
     private var welcomeScreen: Boolean? = null
@@ -211,6 +219,8 @@ class MainActivityV2 : AppCompatActivity() {
             startKey = if (setupFinished) MainDestination.Home else Destination.Welcome,
             topLevelKeys = rememberTopNavKeys()
         )
+        val heroTransitionCoordinator = rememberHeroTransitionCoordinator()
+        val photoViewerController = rememberPhotoViewerController()
         CompositionLocalProvider(
             LocalExtendedColorScheme provides uiState.themeColor,
             LocalWindowAdaptiveInfo provides currentWindowAdaptiveInfoV2(),
@@ -222,29 +232,48 @@ class MainActivityV2 : AppCompatActivity() {
             LocalPbInlineContentCache provides rememberPbInlineContentCache(),
             LocalVideoPreviewState provides videoPreviewState,
             LocalVoicePlaybackStateState provides viewModel.voicePlaybackState,
+            LocalHeroTransitionCoordinator provides heroTransitionCoordinator,
+            LocalPhotoViewerController provides photoViewerController,
         ) {
             MaterialExpressiveTheme(
                 colorScheme = colorScheme,
                 shapes = M3EShapes,
                 motionScheme = if (!uiSettings.reduceMotion) MotionScheme.expressive() else MotionScheme.standard(),
             ) {
-                MainPage(navigator, settingsRepo = viewModel.settingsRepository)
+                androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
+                    MainPage(navigator, settingsRepo = viewModel.settingsRepository)
 
-                if (setupFinished) {
-                    LaunchedDeepLinkEffect(navigator)
+                    if (setupFinished) {
+                        LaunchedDeepLinkEffect(navigator)
 
-                    StrongBox {
-                        val preview by viewModel.previewInfoFlow.collectAsStateWithLifecycle()
-                        ClipBoardDetectDialog(preview, viewModel::onClipBoardDetectDialogDismiss) {
-                            val navKey: Destination = it.clipBoardLink.toRoute(avatarUrl = it.icon?.url)
-                            navigator.navigate(navKey)
+                        StrongBox {
+                            val preview by viewModel.previewInfoFlow.collectAsStateWithLifecycle()
+                            ClipBoardDetectDialog(preview, viewModel::onClipBoardDetectDialogDismiss) {
+                                val navKey: Destination = it.clipBoardLink.toRoute(avatarUrl = it.icon?.url)
+                                navigator.navigate(navKey)
+                            }
+                            if (uiState.autoSignRestricted) {
+                                BatteryOpDialog(onOpenSettings = ::requestIgnoreBatteryOptimizations)
+                            }
+
+                            ThreadPhotoViewEventListener(navigator, photoViewerController)
                         }
-                        if (uiState.autoSignRestricted) {
-                            BatteryOpDialog(onOpenSettings = ::requestIgnoreBatteryOptimizations)
-                        }
-
-                        ThreadPhotoViewEventListener(navigator)
                     }
+
+                    // In-window Google Photos / Telegram style zoom viewer (zero Activity launch flash).
+                    PhotoViewerOverlay(
+                        controller = photoViewerController,
+                        photoRepository = photoRepository,
+                        restoreLightStatusBars = ThemeUtil.isStatusBarFontDark(colorScheme),
+                        onOpenThread = { threadId, postId ->
+                            val currentKey = navigator.state.currentKey
+                            if (currentKey is Destination.Thread && currentKey.threadId == threadId) {
+                                lifecycleScope.emitGlobalEvent(GlobalEvent.ThreadFloor(threadId, postId))
+                            } else {
+                                navigator.navigate(Destination.Thread(threadId, postId = postId, scrollToReply = true))
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -308,20 +337,12 @@ class MainActivityV2 : AppCompatActivity() {
     }
 
     @Composable
-    private fun ThreadPhotoViewEventListener(navigator: Navigator) {
-        val threadPhotoViewLauncher = rememberLauncherForActivityResult(ThreadPhotoViewContract()) {
-            val (threadId, postId) = it ?: return@rememberLauncherForActivityResult
-            val currentKey = navigator.state.currentKey
-            // Thread is visible, scroll to floor
-            if (currentKey is Destination.Thread && currentKey.threadId == threadId) {
-                lifecycleScope.emitGlobalEvent(GlobalEvent.ThreadFloor(threadId, postId))
-            } else {
-                navigator.navigate(Destination.Thread(threadId, postId = postId, scrollToReply = true))
-            }
-        }
-
+    private fun ThreadPhotoViewEventListener(
+        navigator: Navigator,
+        photoViewerController: com.huanchengfly.tieba.post.core.ui.photoview.PhotoViewerController,
+    ) {
         onGlobalEvent<GlobalEvent.ThreadPhotoViewForResult> {
-            threadPhotoViewLauncher.launch(it.data)
+            photoViewerController.open(it.data, source = null)
         }
     }
 

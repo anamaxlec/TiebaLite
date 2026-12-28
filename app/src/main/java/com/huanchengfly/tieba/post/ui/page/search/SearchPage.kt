@@ -204,6 +204,7 @@ fun SearchPage(
     }
 
     var inputKeyword by rememberSaveable { mutableStateOf("") }
+    val heroCoordinator = com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator.current
 
     // Callback for HistoryList, SearchBox and SuggestionList
     val onKeywordSubmit: (String) -> Unit = {
@@ -320,7 +321,8 @@ fun SearchPage(
                     onForumClick = { f ->
                         keyboardController?.hide()
                         focusManager.clearFocus(force = true)
-                        val transitionKey = f.id.toString() // use forum ID as transition animation key
+                        val transitionKey = com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.searchForum("sug", f.id, 0)
+                        heroCoordinator?.activateForum(transitionKey)
                         navigator.navigate(Destination.Forum(forumName = f.name, avatar = f.avatar, transitionKey))
                     },
                     onItemClick = onKeywordSubmit
@@ -363,7 +365,7 @@ private fun SearchSuggestionList(
                 com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedSection(title = null) {
                     SearchForumItem(
                         forum = forum,
-                        transitionKey = forum.id.toString(),
+                        transitionKey = com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.searchForum("sug", forum.id, 0),
                         onClick = onForumClick,
                         modifier = Modifier.animateItem(),
                     )

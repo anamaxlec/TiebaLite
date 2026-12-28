@@ -117,7 +117,10 @@ fun SearchThreadPage(
                                 onNavigateThread(Destination.Thread(threadId = it.tid))
                             },
                             onValidUserClick = {
-                                val transitionKey = item.lazyListKey.toString()
+                                val transitionKey = com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.searchThreadUser(
+                                    item.lazyListKey,
+                                    item.author.id,
+                                )
                                 onNavigateUser(Destination.UserProfile(user = item.author, transitionKey))
                             },
                             onForumClick = { (forumName, forumAvatar), transitionKey ->
