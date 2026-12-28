@@ -297,7 +297,7 @@ private fun PostAuthorRow(
                 Text(
                     text = author.userShowBothName ?: author.nameShow,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),

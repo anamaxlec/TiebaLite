@@ -369,7 +369,7 @@ private fun ForumItemContent(
                 text = forum.name,
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             )
         },
         trailingContent = {

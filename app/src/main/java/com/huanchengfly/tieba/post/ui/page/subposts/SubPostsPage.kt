@@ -671,7 +671,7 @@ private fun SubPostItem(
                                 Text(
                                     text = item.author.userShowBothName ?: item.author.nameShow,
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false),

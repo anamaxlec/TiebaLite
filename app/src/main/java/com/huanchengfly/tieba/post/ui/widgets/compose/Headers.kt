@@ -92,7 +92,10 @@ fun UserHeader(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
-            ProvideTextStyle(value = MaterialTheme.typography.labelLarge, content = name)
+            ProvideTextStyle(
+                value = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                content = name,
+            )
 
             if (desc != null) {
                 ProvideContentColorTextStyle(

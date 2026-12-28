@@ -68,6 +68,7 @@ import com.huanchengfly.tieba.post.core.designsystem.layout.LocalWindowAdaptiveI
 import com.huanchengfly.tieba.post.core.designsystem.theme.ExtendedColorScheme
 import com.huanchengfly.tieba.post.core.designsystem.theme.LocalExtendedColorScheme
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3EShapes
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3ETypography
 import com.huanchengfly.tieba.post.core.media.state.LocalVideoPreviewState
 import com.huanchengfly.tieba.post.core.media.state.LocalVoicePlaybackStateState
 import com.huanchengfly.tieba.post.core.media.state.rememberVideoPreviewState
@@ -238,6 +239,7 @@ class MainActivityV2 : AppCompatActivity() {
             MaterialExpressiveTheme(
                 colorScheme = colorScheme,
                 shapes = M3EShapes,
+                typography = M3ETypography,
                 motionScheme = if (!uiSettings.reduceMotion) MotionScheme.expressive() else MotionScheme.standard(),
             ) {
                 androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {

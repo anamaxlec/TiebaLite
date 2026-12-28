@@ -688,14 +688,19 @@ private fun PinnedForumPill(
                 color = levelBg,
                 shadowElevation = 0.dp,
             ) {
-                Text(
-                    text = forum.level.ifBlank { "Lv.$levelNum" },
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = levelFg,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = forum.level.ifBlank { "Lv.$levelNum" },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = levelFg,
+                        maxLines = 1,
+                    )
+                }
             }
             }
         }

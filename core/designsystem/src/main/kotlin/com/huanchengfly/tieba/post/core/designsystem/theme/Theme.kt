@@ -36,7 +36,7 @@ fun TiebaLiteTheme(
     colorSchemeExt: ExtendedColorScheme = if (isSystemInDarkTheme()) DefaultDarkColors else DefaultColors,
     motionScheme: MotionScheme = MotionScheme.expressive(),
     shapes: Shapes = M3EShapes,
-    typography: Typography = MaterialTheme.typography,
+    typography: Typography = M3ETypography,
     content: @Composable () -> Unit
 ) {
     CompositionLocalProvider(

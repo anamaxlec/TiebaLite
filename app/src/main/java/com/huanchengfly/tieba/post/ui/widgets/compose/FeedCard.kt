@@ -321,21 +321,19 @@ fun ForumInfoChip(
 ) {
     Row(
         modifier = modifier
-            .height(IntrinsicSize.Min)
+            .heightIn(min = 24.dp)
             .clip(CircleShape)
             .background(color = MaterialTheme.colorScheme.secondaryContainer)
             .clickable(onClick = onClick)
-            .padding(start = 3.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+            .padding(start = 3.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(ButtonDefaults.IconSpacing),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         avatarUrl?.let {
             Avatar(
                 data = avatarUrl,
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .aspectRatio(1f)
-                    .sharedForumAvatar(transitionKey),
+                size = 18.dp,
+                modifier = Modifier.sharedForumAvatar(transitionKey),
                 shape = CircleShape
             )
         }
@@ -343,7 +341,10 @@ fun ForumInfoChip(
             text = stringResource(id = R.string.title_forum_name, forumName),
             color = MaterialTheme.colorScheme.onSecondaryContainer,
             maxLines = 1,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+            ),
         )
     }
 }
