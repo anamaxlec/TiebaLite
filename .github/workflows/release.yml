@@ -3,6 +3,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (optional, defaults to current ref name)'
+        required: false
+        type: string
 
 jobs:
   build:
@@ -22,12 +28,34 @@ jobs:
           java-version-file: .github/.java-version
 
       - name: Generate keystore
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          echo ${{ secrets.KEYSTORE }} | /usr/bin/base64 --decode > key.jks
-          echo KEYSTORE_FILE="key.jks" > signing.properties
-          echo KEYSTORE_PASSWORD="${{ secrets.KEYSTORE_PASSWORD }}" >> signing.properties
-          echo KEY_ALIAS="${{ secrets.RELEASE_KEY_ALIAS }}" >> signing.properties
-          echo KEY_PASSWORD="${{ secrets.RELEASE_KEY_PASSWORD }}" >> signing.properties
+          set -euo pipefail
+          for var in KEYSTORE KEYSTORE_PASSWORD RELEASE_KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!var:-}" ]; then
+              echo "::error::Missing required secret: $var"
+              exit 1
+            fi
+          done
+          printf '%s' "$KEYSTORE" | tr -d '[:space:]' | /usr/bin/base64 --decode > key.jks
+          if [ ! -s key.jks ]; then
+            echo "::error::Decoded key.jks is empty"
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os
+          def esc(v: str) -> str:
+              return v.replace("\\", "\\\\").replace("\r", "").replace("\n", "")
+          with open("signing.properties", "w", encoding="utf-8") as f:
+              f.write("KEYSTORE_FILE=key.jks\n")
+              f.write(f"KEYSTORE_PASSWORD={esc(os.environ['KEYSTORE_PASSWORD'])}\n")
+              f.write(f"KEY_ALIAS={esc(os.environ['RELEASE_KEY_ALIAS'])}\n")
+              f.write(f"KEY_PASSWORD={esc(os.environ['KEY_PASSWORD'])}\n")
+          PY
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
@@ -39,11 +67,15 @@ jobs:
         run: ./gradlew assembleRelease
 
       - name: Rename release apk
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          sha=`echo ${{ github.sha }} | cut -c1-8`
-          version_code=`jq -r ".elements[0].versionCode" app/build/outputs/apk/release/output-metadata.json`
-          version="TiebaLite-${{ github.ref_name }}+${sha}.$version_code"
-          mv app/build/outputs/apk/release/app-release.apk "$version.apk"
+          set -euo pipefail
+          sha="$(printf '%s' "${{ github.sha }}" | cut -c1-8)"
+          version_code="$(jq -r '.elements[0].versionCode' app/build/outputs/apk/release/output-metadata.json)"
+          version="TiebaLite-${RELEASE_TAG}+${sha}.${version_code}"
+          test -f app/build/outputs/apk/release/app-release.apk
+          mv app/build/outputs/apk/release/app-release.apk "${version}.apk"
 
       - name: Upload mapping
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -60,6 +92,7 @@ jobs:
 
   release:
     name: Create Release
+    if: github.repository == 'anamaxlec/TiebaLite'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -82,8 +115,8 @@ jobs:
       - name: Github Release
         uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v3.0.2
         with:
-          tag_name: ${{ github.ref_name }}
-          draft: true
-          prerelease: ${{ contains(github.ref_name, 'beta') }}
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          draft: false
+          prerelease: ${{ contains(inputs.tag || github.ref_name, 'beta') }}
           generate_release_notes: true
           files: 'out/TiebaLite-*.apk'
