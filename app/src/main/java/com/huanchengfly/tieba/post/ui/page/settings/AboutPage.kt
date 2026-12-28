@@ -63,7 +63,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private const val URL_PROJECT_GITHUB = "https://github.com/anamaxlec/TiebaLite-M3E"
+private const val URL_PROJECT_GITHUB = "https://github.com/anamaxlec/TiebaLite"
 private const val URL_UPSTREAM_GITHUB = "https://github.com/0ranko0P/TiebaLite"
 
 @Composable
@@ -181,7 +181,7 @@ private fun AboutHeroCard(
             Spacer(modifier = Modifier.height(M3ESpacing.Xs))
 
             Text(
-                text = "TiebaLite M3E",
+                text = "TiebaLite",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
