@@ -62,6 +62,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEachIndexed
@@ -84,6 +86,10 @@ import com.huanchengfly.tieba.post.core.network.model.protos.PollOption
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.core.ui.ProvideContentColor
 import com.huanchengfly.tieba.post.core.ui.component.OutlinedIconTextButton
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.heightIn
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
 import com.huanchengfly.tieba.post.ui.models.PostData
@@ -91,6 +97,7 @@ import com.huanchengfly.tieba.post.ui.models.ThreadPollInfo
 import com.huanchengfly.tieba.post.ui.page.Destination.CopyText
 import com.huanchengfly.tieba.post.ui.page.Destination.Thread
 import com.huanchengfly.tieba.post.ui.page.Destination.UserProfile
+import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.OriginThreadCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
@@ -294,6 +301,8 @@ internal fun StateScreenScope.ThreadContent(
     topAppBarScrollBehavior: TopAppBarScrollBehavior,
     useStickyHeader: Boolean, // Bug: StickyHeader doesn't respect content padding
     highlightedPostId: Long? = null,
+    preview: com.huanchengfly.tieba.post.ui.page.ThreadPreview? = null,
+    showPreviewPlaceholder: Boolean = false,
 ) {
     val navigator = LocalNavigator.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -315,6 +324,50 @@ internal fun StateScreenScope.ThreadContent(
     }
 
     run {
+        if (showPreviewPlaceholder && preview != null && state.firstPost == null) {
+            // Frame-0 instant 1L main post from tap-time ThreadPreview:
+            // - Uses a plain vertical Column with the EXACT same top offset as SwipeUpLazyLoadColumn
+            //   (`contentPadding.calculateTopPadding() + 4.dp`), working cleanly in both M3 Scaffold
+            //   (where top padding = statusBars + TopAppBar) and MD2 translucent Scaffold (where top
+            //   padding = Dp.Hairline and body starts below TopAppBar).
+            // - When network data arrives and firstPost != null, ThreadContent switches to the real
+            //   LazyColumn whose Type.FirstPost lands at the exact same Y position.
+            // - NO centered ContainedLoadingIndicator: only restrained reply skeleton bars BELOW 1L.
+            Column(
+                modifier = modifier
+                    .fillMaxSize()
+                    .padding(top = contentPadding.calculateTopPadding() + 4.dp),
+                verticalArrangement = Arrangement.spacedBy(com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap),
+            ) {
+                ThreadPreviewFirstPostCard(
+                    preview = preview,
+                    threadId = viewModel.navKey.threadId,
+                )
+                if (state.error != null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.error_tip),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { viewModel.requestLoad(page = 0, postId = viewModel.navKey.postId) },
+                        ) {
+                            Text(text = stringResource(R.string.btn_refresh))
+                        }
+                    }
+                } else {
+                    ThreadReplyPreviewSkeleton()
+                }
+            }
+            return@run
+        }
         SwipeUpLazyLoadColumn(
             modifier = modifier
                 .fillMaxSize()
@@ -671,4 +724,190 @@ private fun ThreadPollPreview() = TiebaLiteTheme {
             polledValue = listOf(0, 2),
         ),
     )
+}
+
+
+/**
+ * Frame-0 rich 1L main post card rendered directly from [com.huanchengfly.tieba.post.ui.page.ThreadPreview]
+ * while the network first packet is still in flight. Mirrors `PostCard(isOp = true)` geometry
+ * (4.dp horizontal margin, 12.dp rounded surface, 12.dp inner padding, headlineSmall bold title,
+ * 36.dp avatar + bold name + 楼主 tag + time meta, 1L marker, cached first image, forum chip).
+ */
+@Composable
+private fun ThreadPreviewFirstPostCard(
+    preview: com.huanchengfly.tieba.post.ui.page.ThreadPreview,
+    threadId: Long,
+    showCardBounds: Boolean = true,
+) {
+    val context = LocalContext.current
+    val avatarSize = 36.dp
+    Surface(
+        modifier = Modifier
+            .padding(horizontal = 4.dp)
+            .fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.m3eCardContainer,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (!preview.title.isNullOrBlank()) {
+                Text(
+                    text = preview.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 29.sp,
+                    letterSpacing = 0.1.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val heroCoord = com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator.current
+                val cachedKey = remember(preview.avatarUrl, heroCoord) {
+                    heroCoord?.lookupAvatarCacheKey(preview.avatarUrl)
+                }
+                Avatar(
+                    data = preview.avatarUrl,
+                    size = avatarSize,
+                    placeholderMemoryCacheKey = cachedKey,
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = preview.authorName.orEmpty(),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Text(
+                            text = stringResource(R.string.tip_lz),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier
+                                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(4.dp))
+                                .padding(horizontal = 4.dp, vertical = 1.dp),
+                        )
+                    }
+                    Text(
+                        text = preview.replyTime.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "1L",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.3.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                )
+            }
+
+            if (!preview.abstractText.isNullOrBlank()) {
+                Text(
+                    text = preview.abstractText,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontSize = 16.sp,
+                    lineHeight = 25.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            if (!preview.firstImageUrl.isNullOrBlank()) {
+                val imageModifier = Modifier
+                    .clip(MaterialTheme.shapes.small)
+                    .fillMaxWidth(
+                        fraction = when {
+                            com.huanchengfly.tieba.post.core.ui.util.isListDetail() -> 0.9f
+                            com.huanchengfly.tieba.post.core.ui.layout.isWindowWidthCompact() -> 1.0f
+                            else -> 0.5f
+                        }
+                    )
+                    .heightIn(max = 260.dp)
+                    .aspectRatio(
+                        ratio = if (preview.firstImageWidth > 0 && preview.firstImageHeight > 0) {
+                            (preview.firstImageWidth.toFloat() / preview.firstImageHeight.toFloat()).coerceIn(0.6f, 2.2f)
+                        } else 1.6f,
+                        matchHeightConstraintsFirst = false,
+                    )
+                coil3.compose.AsyncImage(
+                    model = preview.firstImageUrl,
+                    contentDescription = preview.title,
+                    modifier = imageModifier,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Restrained reply-area skeleton BELOW the 1L preview card (never a centered loading spinner).
+ */
+@Composable
+private fun ThreadReplyPreviewSkeleton() {
+    val barColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.title_thread_header, "…"),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        repeat(2) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.m3eCardContainer)
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .background(barColor, CircleShape)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .width(96.dp)
+                            .height(10.dp)
+                            .background(barColor, RoundedCornerShape(4.dp))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.82f)
+                            .height(11.dp)
+                            .background(barColor, RoundedCornerShape(4.dp))
+                    )
+                }
+            }
+        }
+    }
 }

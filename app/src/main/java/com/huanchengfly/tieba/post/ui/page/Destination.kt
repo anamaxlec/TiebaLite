@@ -87,6 +87,7 @@ sealed interface Destination: NavKey {
         val sortType: Int = 0,
         val from: ThreadFrom? = null,
         val scrollToReply: Boolean = false,
+        val preview: ThreadPreview? = null,
     ): Destination
 
     @Serializable

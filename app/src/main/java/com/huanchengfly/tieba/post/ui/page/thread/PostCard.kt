@@ -279,6 +279,7 @@ private fun PostAuthorRow(
             modifier = Modifier
                 .size(ThreadAvatarSize)
                 .sharedUserAvatar(userTransitionKey)
+
                 .clickableNoIndication(onClick = onUserClick),
             data = author.avatarUrl.ifEmpty { StringUtil.getAvatarUrl(author.portrait) },
             contentDescription = author.nameShow.ifEmpty { author.name },

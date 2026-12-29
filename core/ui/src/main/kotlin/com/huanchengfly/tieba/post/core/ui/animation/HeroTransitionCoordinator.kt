@@ -54,6 +54,10 @@ object HeroTransitionKeys {
 
     fun historyUser(uid: Long, index: Int = 0): String =
         "history_user_${uid}_${index}"
+
+    fun threadCardContainer(threadId: Long): String = "thread_card_container_$threadId"
+
+    fun threadCardAvatar(cardKey: String): String = "${cardKey}_avatar"
 }
 
 /**
@@ -79,6 +83,8 @@ class HeroTransitionCoordinator {
             avatarCacheKeys[key] = sourceCacheKey
         }
         activeForumKey = key?.takeIf { it.isNotEmpty() }
+        activeThreadCardKey = null
+        activeThreadAvatarKey = null
     }
 
     fun activateUser(key: String?, sourceCacheKey: MemoryCache.Key? = null) {
@@ -86,6 +92,8 @@ class HeroTransitionCoordinator {
             avatarCacheKeys[key] = sourceCacheKey
         }
         activeUserKey = key?.takeIf { it.isNotEmpty() }
+        activeThreadCardKey = null
+        activeThreadAvatarKey = null
     }
 
     fun isForumActive(key: String?): Boolean = !key.isNullOrEmpty() && activeForumKey == key
@@ -107,6 +115,30 @@ class HeroTransitionCoordinator {
 
     fun clearUserIfIdle(currentUserKey: String?) {
         activeUserKey = currentUserKey?.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * Single instance gate for the official sharedBounds thread container transition:
+     * at most ONE source FeedCard key and ONE target avatar key are active simultaneously.
+     */
+    var activeThreadCardKey: String? by mutableStateOf(null)
+        private set
+
+    var activeThreadAvatarKey: String? by mutableStateOf(null)
+        private set
+
+    fun activateThread(cardKey: String?, avatarKey: String?) {
+        activeThreadCardKey = cardKey?.takeIf { it.isNotEmpty() }
+        activeThreadAvatarKey = avatarKey?.takeIf { it.isNotEmpty() }
+    }
+
+    fun isThreadCardActive(key: String?): Boolean = !key.isNullOrEmpty() && activeThreadCardKey == key
+
+    fun isThreadAvatarActive(key: String?): Boolean = !key.isNullOrEmpty() && activeThreadAvatarKey == key
+
+    fun clearThreadIfIdle(currentCardKey: String?, currentAvatarKey: String?) {
+        activeThreadCardKey = currentCardKey?.takeIf { it.isNotEmpty() }
+        activeThreadAvatarKey = currentAvatarKey?.takeIf { it.isNotEmpty() }
     }
 }
 

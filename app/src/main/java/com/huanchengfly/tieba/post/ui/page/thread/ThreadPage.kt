@@ -169,6 +169,7 @@ import com.huanchengfly.tieba.post.core.navigation.popUpNavigate
 import com.huanchengfly.tieba.post.core.ui.ProvideContentColor
 import com.huanchengfly.tieba.post.core.ui.animation.FadedVisibility
 import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
+import com.huanchengfly.tieba.post.ui.common.threadPageTargetSharedBounds
 import com.huanchengfly.tieba.post.core.ui.animation.animateEnterExit
 import com.huanchengfly.tieba.post.core.ui.animation.defaultVerticalEnterTransition
 import com.huanchengfly.tieba.post.core.ui.animation.defaultVerticalExitTransition
@@ -456,14 +457,42 @@ fun ThreadPage(
     // so Android 14-16 Predictive Back finger-tracking pop remains active on every Thread visit.
     BackHandler(enabled = bottomSheetState.isVisible, onBack = onBackPressedCallback)
 
+    val preview = navKey.preview
+    val hasPreviewData = preview != null
+    // Keep preview 1L card on screen for the ENTIRE duration until real firstPost arrives — never swap it
+    // mid-flight for a blank grey screen, a centered spinner, or a full-screen error page.
+    val showPreviewPlaceholder = hasPreviewData && state.firstPost == null
+    val resolvedSharedCardKey = preview?.cardKey?.takeIf {
+        it == com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.threadCardContainer(threadId)
+    } ?: com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.threadCardContainer(threadId)
+    val pageBackgroundColor = MaterialTheme.colorScheme.m3ePageCanvas
+    // When official sharedBounds container transition is possible, apply sharedBounds at the ThreadPage
+    // root (covering top bar + content + bottom dock, so the WHOLE page is the shared container) and let
+    // its own OverlayClip draw the solid surface; do NOT paint an extra full-screen background outside it.
+    val rootModifier = Modifier
+        .fillMaxSize()
+        .then(modifier)
+        .then(
+            if (!rememberM3EReduceMotion() && LocalSharedTransitionScope.current != null) {
+                Modifier.threadPageTargetSharedBounds(candidateCardKey = resolvedSharedCardKey)
+            } else {
+                Modifier.background(pageBackgroundColor)
+            }
+        )
+
+
     MyScaffold(
-        modifier = Modifier.background(MaterialTheme.colorScheme.m3ePageCanvas) then modifier,
+        modifier = rootModifier,
         useMD2Layout = MaterialTheme.colorScheme.isTranslucent,
         topBar = {
             CenterAlignedTopAppBar(
                 modifier = Modifier,
                 title = {
-                    state.forum?.let { forum ->
+                    val displayForum: SimpleForum? = state.forum ?: navKey.preview?.let { pv ->
+                        if (pv.forumName.isNullOrBlank()) null
+                        else SimpleForum(navKey.forumId ?: 0L, pv.forumName, pv.forumAvatarUrl)
+                    }
+                    displayForum?.let { forum ->
                         val heroCoordinator = LocalHeroTransitionCoordinator.current
                         val forumTransitionKey = remember(threadId, forum.second) {
                             HeroTransitionKeys.threadForum(threadId, forum.second)
@@ -512,7 +541,7 @@ fun ThreadPage(
                 ),
                 scrollBehavior = topAppBarScrollBehavior
             ) {
-                if (useStickyHeaderWorkaround && state.thread?.replyNum != null) {
+                if (useStickyHeaderWorkaround && !showPreviewPlaceholder && state.thread?.replyNum != null) {
                     AdaptiveThreadContainer {
                         StickyHeaderOverlay(state = lazyListState) {
                             ThreadHeader(
@@ -540,11 +569,14 @@ fun ThreadPage(
         },
         backgroundColor = MaterialTheme.colorScheme.m3ePageCanvas,
     ) { padding ->
+        val effectiveIsLoading = if (showPreviewPlaceholder) false else state.isRefreshing
+        val effectiveIsEmpty = if (showPreviewPlaceholder) false else isEmpty
+        val effectiveError = if (showPreviewPlaceholder) null else state.error
         StateScreen(
             modifier = Modifier.fillMaxSize(),
-            isEmpty = isEmpty,
-            isLoading = state.isRefreshing,
-            error = state.error,
+            isEmpty = effectiveIsEmpty,
+            isLoading = effectiveIsLoading,
+            error = effectiveError,
             onReload = onRefreshClicked,
             screenPadding = padding,
         ) {
@@ -589,7 +621,8 @@ fun ThreadPage(
 
                 val pullRefreshState = rememberPullToRefreshState()
                 PullToRefreshBox(
-                    isRefreshing = state.isRefreshing || (state.pageData.hasPrevious && state.isLoadingMore),
+                    isRefreshing = if (showPreviewPlaceholder) false else (state.isRefreshing || (state.pageData.hasPrevious && state.isLoadingMore)),
+                    enabled = !showPreviewPlaceholder,
                     onRefresh = {
                         if (state.pageData.hasPrevious) {
                             val firstPostOffset = lazyListState.layoutInfo.visibleItemsInfo
@@ -623,6 +656,8 @@ fun ThreadPage(
                         topAppBarScrollBehavior = topAppBarScrollBehavior,
                         useStickyHeader = useStickyHeader && !useStickyHeaderWorkaround,
                         highlightedPostId = highlightedPostId,
+                        preview = preview,
+                        showPreviewPlaceholder = showPreviewPlaceholder,
                     )
                     }
                 }

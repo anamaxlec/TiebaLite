@@ -304,6 +304,7 @@ fun AggregateHomePage(
                 onNavigate = onNavigate,
                 heroScope = "home_${tab.name.lowercase()}",
                 heroCoordinator = heroCoordinator,
+                context = context,
             )
         }
     }
@@ -418,7 +419,7 @@ fun AggregateHomePage(
                     val currentTab = tabs[index]
                     val tabHeroScope = "home_${currentTab.name.lowercase()}"
                     val threadClickListeners = tabClickListeners[currentTab]
-                        ?: createThreadClickListeners(onNavigate, tabHeroScope, heroCoordinator)
+                        ?: createThreadClickListeners(onNavigate, tabHeroScope, heroCoordinator, context)
 
                     CompositionLocalProvider(LocalFeedHeroScope provides tabHeroScope) {
                     when (currentTab) {

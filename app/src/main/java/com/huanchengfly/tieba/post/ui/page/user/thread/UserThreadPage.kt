@@ -64,7 +64,15 @@ fun UserThreadPage(
     viewModel: UserThreadViewModel = hiltViewModel<UserThreadViewModel, UserThreadVmFactory> { it.create(uid) },
 ) {
     val context = LocalContext.current
-    val threadClickListeners = remember { createThreadClickListeners(onNavigate) }
+    val heroCoordinator = com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator.current
+    val threadClickListeners = remember(onNavigate, context, heroCoordinator, uid) {
+        createThreadClickListeners(
+            onNavigate = onNavigate,
+            heroScope = "user_${uid}",
+            heroCoordinator = heroCoordinator,
+            context = context,
+        )
+    }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     onGlobalEvent<ThreadLikeUiEvent> {

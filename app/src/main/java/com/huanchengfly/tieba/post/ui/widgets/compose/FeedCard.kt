@@ -56,8 +56,6 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -99,7 +97,7 @@ import com.huanchengfly.tieba.post.core.network.model.protos.VideoInfo
 import com.huanchengfly.tieba.post.core.ui.ProvideContentColorTextStyle
 import com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys
 import com.huanchengfly.tieba.post.core.ui.animation.LocalFeedHeroScope
-import com.huanchengfly.tieba.post.ui.common.ThreadTransitionAnchorStore
+import com.huanchengfly.tieba.post.ui.common.threadContainerSharedBounds
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.ui.sharedForumAvatar
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowWidthCompact
@@ -571,6 +569,7 @@ fun FeedCard(
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
     cardDivider: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    sharedBoundsKey: String? = null,
     dislikeAction: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -582,6 +581,7 @@ fun FeedCard(
     val forumTransitionKey = remember(feedHeroScope, thread.id, forumName) {
         HeroTransitionKeys.feedForum(feedHeroScope, thread.id, forumName)
     }
+    val resolvedCardBoundsKey = sharedBoundsKey ?: HeroTransitionKeys.threadCardContainer(thread.id)
 
     val indentContent = !com.huanchengfly.tieba.post.core.ui.context.LocalUISettings.current.fullWidthContent
     val contentIndent = if (indentContent) {
@@ -683,20 +683,9 @@ fun FeedCard(
         onClick = { onClick(thread) },
         onLongClick = onLongClick,
         modifier = modifier
-            .onGloballyPositioned { coords ->
-                if (coords.isAttached) {
-                    val rect = coords.boundsInWindow()
-                    if (rect.width > 0f && rect.height > 0f) {
-                        ThreadTransitionAnchorStore.record(
-                            threadId = thread.id,
-                            left = rect.left,
-                            top = rect.top,
-                            right = rect.right,
-                            bottom = rect.bottom,
-                        )
-                    }
-                }
-            }
+            // Official Jetpack Compose sharedBounds: attached ONLY to the single FeedCard matching
+            // the active card key in HeroTransitionCoordinator (never on duplicate/unrelated cards).
+            .threadContainerSharedBounds(candidateCardKey = resolvedCardBoundsKey)
             .onCase(cardDivider) { cardBottomDivider(DividerDefaults.color) },
     )
 }

@@ -343,8 +343,14 @@ fun ForumPage(
         )
     }
 
-    val threadClickListeners = remember(navigator) {
-        createThreadClickListeners(onNavigate = navigator::navigate)
+    val heroCoordinator = com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator.current
+    val threadClickListeners = remember(navigator, context, heroCoordinator, forumName) {
+        createThreadClickListeners(
+            onNavigate = navigator::navigate,
+            heroScope = "forum_${forumName}",
+            heroCoordinator = heroCoordinator,
+            context = context,
+        )
     }
     val forumThreadPages = remember(threadClickListeners) {
         ForumType.entries.map { forumType ->

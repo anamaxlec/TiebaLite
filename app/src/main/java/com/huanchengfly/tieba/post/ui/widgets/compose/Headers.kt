@@ -143,6 +143,7 @@ fun SharedTransitionUserHeader(
     onClick: (() -> Unit)?,
     content: (@Composable RowScope.() -> Unit)? = null,
     avatarSize: Dp = 32.dp,
+    avatarExtraModifier: Modifier = Modifier,
 ) {
     UserHeader(
         modifier = modifier,
@@ -152,7 +153,8 @@ fun SharedTransitionUserHeader(
                 avatar = user.avatarUrl,
                 extraKey = extraKey,
                 size = avatarSize,
-                onClick = onClick
+                onClick = onClick,
+                avatarExtraModifier = avatarExtraModifier,
             )
         },
         name = {
@@ -179,11 +181,13 @@ private fun SharedTransitionUserAvatar(
     extraKey: Any? = null,
     size: Dp = Sizes.Small,
     onClick: (() -> Unit)? = null,
+    avatarExtraModifier: Modifier = Modifier,
 ) {
     Avatar(
         data = avatar,
         size = size,
         modifier = modifier
+            .then(avatarExtraModifier)
             .onNotNull(onClick) {
                 sharedUserAvatar(extraKey?.toString())
                 .clickableNoIndication(onClick = it)

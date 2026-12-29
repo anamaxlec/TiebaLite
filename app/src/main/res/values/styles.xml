@@ -38,4 +38,27 @@
         <item name="postSplashScreenTheme">@style/Theme.Transparent.NewAppTheme</item>
     </style>
 
+
+    <!-- Main single-Activity opaque theme: unlocks predictive back app-progress generation
+         (windowIsTranslucent=false -> mAppProgressGenerationAllowed=true). -->
+    <style name="Theme.MainOpaque" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsTranslucent">false</item>
+        <item name="android:windowBackground">@color/colorSplashBg</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="dialogCornerRadius">@dimen/radius</item>
+    </style>
+
+    <style name="Theme.Splash.MainOpaque" parent="Theme.SplashScreen">
+        <item name="android:windowIsTranslucent">false</item>
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="windowSplashScreenBackground">@color/colorSplashBg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+        <item name="windowSplashScreenAnimationDuration">1000</item>
+        <item name="postSplashScreenTheme">@style/Theme.MainOpaque</item>
+    </style>
 </resources>

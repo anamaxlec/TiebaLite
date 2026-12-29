@@ -70,6 +70,8 @@ import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.models.explore.ExploreType
 import com.huanchengfly.tieba.post.ui.page.Destination
+import com.huanchengfly.tieba.post.ui.page.ThreadPreview
+import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.ui.page.main.MainDestination
 import com.huanchengfly.tieba.post.ui.page.main.OnMainNavigationScrollTopEvent
 import com.huanchengfly.tieba.post.ui.page.main.bottomNavigationPlaceholder
@@ -112,10 +114,25 @@ fun createThreadClickListeners(
     onNavigate: (Destination) -> Unit,
     heroScope: String = "feed",
     heroCoordinator: HeroTransitionCoordinator? = null,
+    context: android.content.Context? = null,
 ) = ThreadClickListeners(
     onClicked = { thread ->
         val (forumId, _, _) = thread.simpleForum
-        onNavigate(Destination.Thread(threadId = thread.id, forumId))
+        val cardKey = HeroTransitionKeys.threadCardContainer(thread.id)
+        val avatarKey = HeroTransitionKeys.threadCardAvatar(cardKey)
+        heroCoordinator?.activateThread(cardKey, avatarKey)
+        val preview = ThreadPreview.fromThread(
+            thread = thread,
+            replyTime = context?.let { DateTimeUtils.getRelativeTimeString(it, thread.lastTimeMill) },
+            cardKey = cardKey,
+        )
+        onNavigate(
+            Destination.Thread(
+                threadId = thread.id,
+                forumId = forumId,
+                preview = preview,
+            )
+        )
     },
     onReplyClicked = { thread ->
         val (forumId, _, _) = thread.simpleForum
@@ -206,6 +223,7 @@ fun AnimatedContentScope.ExplorePage(
                 onNavigate = navigator::navigate,
                 heroScope = "explore_${type.name.lowercase()}",
                 heroCoordinator = heroCoordinator,
+                context = context,
             )
         }
     }
@@ -297,7 +315,7 @@ fun AnimatedContentScope.ExplorePage(
                 val currentType = pages[index]
                 val tabHeroScope = "explore_${currentType.name.lowercase()}"
                 val threadClickListeners = tabClickListeners[currentType]
-                    ?: createThreadClickListeners(navigator::navigate, tabHeroScope, heroCoordinator)
+                    ?: createThreadClickListeners(navigator::navigate, tabHeroScope, heroCoordinator, context)
 
                 CompositionLocalProvider(LocalFeedHeroScope provides tabHeroScope) {
                 when (currentType) {
