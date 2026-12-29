@@ -243,23 +243,10 @@ fun EntryProviderScope<NavKey>.appEntry(
             }
         } + NavDisplay.popTransitionSpec {
             if (reduceMotion) {
-                NavTransitions.DefaultTransitions.popTransitionSpec
+                NavTransitions.SlideTransitions.popTransitionSpec
             } else {
-                ContentTransform(
-                    // Feed underneath returns cleanly (slight scale restore + slide back) with NO fade-in text overlap
-                    targetContentEnter = androidx.compose.animation.slideInHorizontally(
-                        androidx.compose.animation.core.tween(durationMillis = 300, easing = FastOutSlowInEasing),
-                        initialOffsetX = { -it / 20 },
-                    ),
-                    // Outgoing scene shell: transparent placeholder; the real page content is already
-                    // flying in the sharedBounds overlay. Keep exit brief & opaque-free to avoid cross-fading text.
-                    initialContentExit = androidx.compose.animation.fadeOut(
-                        androidx.compose.animation.core.tween(durationMillis = 60, easing = LinearEasing),
-                        targetAlpha = 0f,
-                    ),
-                    targetContentZIndex = -1f,
-                    sizeTransform = null,
-                )
+                // Consistent, solid M3E Shared Axis X return across unloaded, fully loaded, and scrolled states.
+                NavTransitions.DefaultTransitions.popTransitionSpec
             }
         } + NavDisplay.predictivePopTransitionSpec { swipeEdge ->
             NavTransitions.predictivePopContentTransform(swipeEdge)

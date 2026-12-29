@@ -302,6 +302,24 @@ fun MainPage(
         remember(portrait) { portrait?.takeIf { it.isNotBlank() }?.let { StringUtil.getAvatarUrl(it) } }
     }
 
+    // Hoisted so the outer M3EFloatingNavDock stays hidden until predictive-back / sharedBounds
+    // return transitions have fully settled (never overlapping a retreating ThreadPage card).
+    val predictiveBackVisualState = rememberPredictiveBackVisualState()
+    var isSharedTransitionActive by remember { mutableStateOf(false) }
+    var wasOnMainDestination by remember { mutableStateOf(navigationState.currentKey is MainDestination) }
+    var isReturningToMainSettling by remember { mutableStateOf(false) }
+    LaunchedEffect(navigationState.currentKey) {
+        val nowOnMain = navigationState.currentKey is MainDestination
+        if (nowOnMain && !wasOnMainDestination) {
+            isReturningToMainSettling = true
+            kotlinx.coroutines.delay(220)
+            isReturningToMainSettling = false
+        } else if (!nowOnMain) {
+            isReturningToMainSettling = false
+        }
+        wasOnMainDestination = nowOnMain
+    }
+
     val mainContent: @Composable () -> Unit = {
         SharedTransitionLayout(
             // Scroll-hide floating dock only when the user setting hideBottomNavOnScroll is enabled.
@@ -332,34 +350,28 @@ fun MainPage(
                 val heroCoordinator = com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator.current
                 val currentKey = navigationState.currentKey
                 val transitionActive = this@SharedTransitionLayout.isTransitionActive
+                LaunchedEffect(transitionActive) {
+                    isSharedTransitionActive = transitionActive
+                }
+                LaunchedEffect(currentKey) {
+                    // Any navigation away from ThreadPage immediately clears the thread card key so
+                    // pop returns (whether unloaded <1.5s, fully loaded >=4s, or scrolled down) never
+                    // trigger a reverse FeedCard-over-ThreadPage sharedBounds collision.
+                    if (heroCoordinator != null && currentKey !is Destination.Thread) {
+                        heroCoordinator.clearThreadIfIdle(null, null)
+                    }
+                }
                 LaunchedEffect(currentKey, transitionActive, heroCoordinator) {
                     if (heroCoordinator != null && !transitionActive) {
                         val forumKey = (currentKey as? Destination.Forum)?.transitionKey
                         val userKey = (currentKey as? Destination.UserProfile)?.transitionKey
                         heroCoordinator.clearForumIfIdle(forumKey)
                         heroCoordinator.clearUserIfIdle(userKey)
-
-                        if (currentKey is Destination.Thread) {
-                            // Keep only this Thread's own preview cardKey active while settled on ThreadPage
-                            // so any later back/pop has the right source card ready.
-                            val expected = currentKey.preview?.cardKey
-                            if (heroCoordinator.activeThreadCardKey != expected) {
-                                heroCoordinator.clearThreadIfIdle(expected, expected?.let {
-                                    com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.threadCardAvatar(it)
-                                })
-                            }
-                        } else {
-                            // Returned to a non-Thread destination. Keep activeThreadCardKey alive briefly so
-                            // the sharedBounds return flight (and predictive pop settle) can complete cleanly,
-                            // then clear it once everything has fully settled. Re-checks currentKey after delay.
-                            kotlinx.coroutines.delay(750)
-                            if (!this@SharedTransitionLayout.isTransitionActive && navigationState.currentKey !is Destination.Thread) {
-                                heroCoordinator.clearThreadIfIdle(null, null)
-                            }
-                        }
+                        // Once the card-to-page open expansion has settled (or we are on any other page),
+                        // release activeThreadCardKey so subsequent returns use consistent M3E pop / predictive-back.
+                        heroCoordinator.clearThreadIfIdle(null, null)
                     }
                 }
-                val predictiveBackVisualState = rememberPredictiveBackVisualState()
                 CompositionLocalProvider(LocalPredictiveBackVisualState provides predictiveBackVisualState) {
                 NavDisplay(
                     entries = navigationState.toEntries(
@@ -464,10 +476,15 @@ fun MainPage(
                 val dockContainerColor = extendedColorScheme.colorScheme.m3eFloatingContainer
 
                 // Hide floating dock instantly (alpha=0) while a non-top-level destination such as ThreadPage
-                // is entering or settled on top, so the dock never floats above the sharedBounds container flight
-                // or lingers over ThreadPage's own contextual capsule bar. Its internal spring state stays intact
-                // for smooth restoration when returning to a MainDestination.
+                // is entering, settled, OR still retreating via predictive-back / sharedBounds pop, so the
+                // dock never floats above the sharedBounds flight or collides with ThreadPage's bottom capsule.
                 val isOnMainDestination = navigationState.currentKey is MainDestination
+                val showFloatingDockNow = com.huanchengfly.tieba.post.ui.common.ThreadSharedContainerGeometry.shouldShowMainFloatingDock(
+                    isOnMainDestination = isOnMainDestination,
+                    isPredictiveBackActive = predictiveBackVisualState.activeEdge != null,
+                    isSharedTransitionActive = isSharedTransitionActive,
+                    isReturnSettling = isReturningToMainSettling,
+                )
                 M3EFloatingNavDock(
                     items = dockItems,
                     selectedKey = if (currentTopLevel == MainDestination.Explore) {
@@ -486,10 +503,10 @@ fun MainPage(
                     },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .graphicsLayer { alpha = if (isOnMainDestination) 1f else 0f },
+                        .graphicsLayer { alpha = if (showFloatingDockNow) 1f else 0f },
                     showLabels = !isWindowHeightCompact() && uiSettings.bottomNavLabel != NavigationLabel.NONE,
                     showLabelOnlyWhenSelected = uiSettings.bottomNavLabel == NavigationLabel.SELECTED,
-                    visible = isDockVisible,
+                    visible = isDockVisible && showFloatingDockNow,
                     dockState = floatingDockState,
                     contextualAction = contextualAction,
                     containerColor = dockContainerColor,

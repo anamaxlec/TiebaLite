@@ -160,6 +160,14 @@ class NavTransitions(
                 durationMillis = durationMillis,
                 easing = LinearEasing,
             )
+            // Keep the floating card 100% opaque throughout active finger drag (0..72%),
+            // then dissolve smoothly during the final release-commit tail (72..100%) so the
+            // card never hard-cuts from full opacity to gone in a single frame.
+            val commitTailFadeSpec: FiniteAnimationSpec<Float> = tween(
+                durationMillis = durationMillis * 28 / 100,
+                delayMillis = durationMillis * 72 / 100,
+                easing = LinearEasing,
+            )
             return ContentTransform(
                 targetContentEnter = slideInHorizontally(
                     animationSpec = offsetSpec,
@@ -180,6 +188,9 @@ class NavTransitions(
                     targetOffsetX = {
                         (PredictiveBackGeometry.outgoingTargetOffsetFraction(swipeEdge) * it).toInt()
                     },
+                ) + fadeOut(
+                    animationSpec = commitTailFadeSpec,
+                    targetAlpha = 0f,
                 ),
                 targetContentZIndex = -1f,
                 sizeTransform = null,

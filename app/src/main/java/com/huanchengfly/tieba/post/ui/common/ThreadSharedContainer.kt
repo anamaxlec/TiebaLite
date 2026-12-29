@@ -39,7 +39,34 @@ object ThreadSharedContainerGeometry {
     const val BOUNDS_SPRING_DAMPING: Float = 0.84f
     const val BOUNDS_SPRING_STIFFNESS: Float = 360f
     const val CONTAINER_Z_INDEX_IN_OVERLAY: Float = 4f
+    const val PAGE_Z_INDEX_IN_OVERLAY: Float = 5f
     const val AVATAR_Z_INDEX_IN_OVERLAY: Float = 6f
+
+    /**
+     * Gate for keeping MainPage's outer floating bottom dock hidden while a detail page
+     * (such as ThreadPage) is still animating out via predictive back or sharedBounds pop.
+     */
+    fun shouldShowMainFloatingDock(
+        isOnMainDestination: Boolean,
+        isPredictiveBackActive: Boolean,
+        isSharedTransitionActive: Boolean,
+        isReturnSettling: Boolean = false,
+    ): Boolean {
+        if (!isOnMainDestination) return false
+        if (isPredictiveBackActive || isSharedTransitionActive || isReturnSettling) return false
+        return true
+    }
+
+    /**
+     * Thread sharedBounds is strictly forward-open (FeedCard -> ThreadPage).
+     * Once the open flight settles or the user navigates away from ThreadPage, the active
+     * thread card key must be cleared so every return (unloaded, fully loaded, or scrolled)
+     * uses consistent solid M3E pop / predictive-back transitions with zero double-stacking.
+     */
+    fun shouldKeepThreadSharedKey(
+        isOnThreadDestination: Boolean,
+        isSharedTransitionActive: Boolean,
+    ): Boolean = isOnThreadDestination && isSharedTransitionActive
 
     /**
      * Single-instance gate: returns the sharedBounds key ONLY for the one card matching
@@ -199,7 +226,7 @@ fun Modifier.threadPageTargetSharedBounds(
             ),
             placeholderSize = PlaceholderSize.ContentSize,
             renderInOverlayDuringTransition = true,
-            zIndexInOverlay = ThreadSharedContainerGeometry.CONTAINER_Z_INDEX_IN_OVERLAY,
+            zIndexInOverlay = ThreadSharedContainerGeometry.PAGE_Z_INDEX_IN_OVERLAY,
             clipInOverlayDuringTransition = ThreadSharedContainerGeometry.CardToPageOverlayClip,
         )
             // Target page backing inside sharedBounds so the expanding/collapsing page surface is solid

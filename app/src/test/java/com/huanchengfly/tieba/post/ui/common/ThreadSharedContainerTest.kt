@@ -182,5 +182,78 @@ class ThreadSharedContainerTest {
         ) as androidx.compose.animation.core.SpringSpec
         assertEquals(0.84f, spec.dampingRatio, 1e-4f)
         assertEquals(360f, spec.stiffness, 1e-4f)
+        assertTrue(ThreadSharedContainerGeometry.PAGE_Z_INDEX_IN_OVERLAY > ThreadSharedContainerGeometry.CONTAINER_Z_INDEX_IN_OVERLAY)
+    }
+
+    @Test
+    fun mainFloatingDockHidesDuringDetailPopAndPredictiveBackReturn() {
+        assertTrue(
+            ThreadSharedContainerGeometry.shouldShowMainFloatingDock(
+                isOnMainDestination = true,
+                isPredictiveBackActive = false,
+                isSharedTransitionActive = false,
+                isReturnSettling = false,
+            )
+        )
+        assertFalse(
+            ThreadSharedContainerGeometry.shouldShowMainFloatingDock(
+                isOnMainDestination = false,
+                isPredictiveBackActive = false,
+                isSharedTransitionActive = false,
+                isReturnSettling = false,
+            )
+        )
+        assertFalse(
+            ThreadSharedContainerGeometry.shouldShowMainFloatingDock(
+                isOnMainDestination = true,
+                isPredictiveBackActive = true,
+                isSharedTransitionActive = false,
+                isReturnSettling = false,
+            )
+        )
+        assertFalse(
+            ThreadSharedContainerGeometry.shouldShowMainFloatingDock(
+                isOnMainDestination = true,
+                isPredictiveBackActive = false,
+                isSharedTransitionActive = true,
+                isReturnSettling = false,
+            )
+        )
+        assertFalse(
+            ThreadSharedContainerGeometry.shouldShowMainFloatingDock(
+                isOnMainDestination = true,
+                isPredictiveBackActive = false,
+                isSharedTransitionActive = false,
+                isReturnSettling = true,
+            )
+        )
+    }
+
+    @Test
+    fun threadSharedKeyOnlyStaysActiveDuringForwardOpenFlight() {
+        assertTrue(
+            ThreadSharedContainerGeometry.shouldKeepThreadSharedKey(
+                isOnThreadDestination = true,
+                isSharedTransitionActive = true,
+            )
+        )
+        assertFalse(
+            ThreadSharedContainerGeometry.shouldKeepThreadSharedKey(
+                isOnThreadDestination = true,
+                isSharedTransitionActive = false,
+            )
+        )
+        assertFalse(
+            ThreadSharedContainerGeometry.shouldKeepThreadSharedKey(
+                isOnThreadDestination = false,
+                isSharedTransitionActive = true,
+            )
+        )
+        assertFalse(
+            ThreadSharedContainerGeometry.shouldKeepThreadSharedKey(
+                isOnThreadDestination = false,
+                isSharedTransitionActive = false,
+            )
+        )
     }
 }
