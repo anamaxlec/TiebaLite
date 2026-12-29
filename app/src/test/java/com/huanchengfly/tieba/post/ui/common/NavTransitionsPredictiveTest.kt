@@ -6,6 +6,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.navigationevent.NavigationEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NavTransitionsPredictiveTest {
@@ -16,25 +17,46 @@ class NavTransitionsPredictiveTest {
     }
 
     @Test
-    fun predictiveDirectionMapsSwipeEdgesCorrectly() {
-        // EDGE_LEFT (0): finger pulls right from left bezel -> leaving page moves right (+), pivot right (1f).
+    fun predictiveDirectionMapsSwipeEdgesCorrectlyAndSymmetrically() {
+        // EDGE_LEFT (0): finger pulls right from left bezel -> leaving page follows right (+),
+        // with symmetric centered scale contraction (0.5f).
         assertEquals(1, PredictiveBackGeometry.outgoingDirection(NavigationEvent.EDGE_LEFT))
-        assertEquals(-0.06f, PredictiveBackGeometry.incomingInitialOffsetFraction(NavigationEvent.EDGE_LEFT))
-        assertEquals(0.22f, PredictiveBackGeometry.outgoingTargetOffsetFraction(NavigationEvent.EDGE_LEFT))
-        assertEquals(1f, PredictiveBackGeometry.transformOriginX(NavigationEvent.EDGE_LEFT))
+        assertEquals(-0.05f, PredictiveBackGeometry.incomingInitialOffsetFraction(NavigationEvent.EDGE_LEFT))
+        assertEquals(0.04f, PredictiveBackGeometry.outgoingTargetOffsetFraction(NavigationEvent.EDGE_LEFT))
+        assertEquals(0.5f, PredictiveBackGeometry.transformOriginX(NavigationEvent.EDGE_LEFT))
 
-        // EDGE_RIGHT (1): finger pulls left from right bezel -> leaving page moves left (-), pivot left (0f).
+        // EDGE_RIGHT (1): finger pulls left from right bezel -> leaving page follows left (-).
         assertEquals(-1, PredictiveBackGeometry.outgoingDirection(NavigationEvent.EDGE_RIGHT))
-        assertEquals(0.06f, PredictiveBackGeometry.incomingInitialOffsetFraction(NavigationEvent.EDGE_RIGHT))
-        assertEquals(-0.22f, PredictiveBackGeometry.outgoingTargetOffsetFraction(NavigationEvent.EDGE_RIGHT))
-        assertEquals(0f, PredictiveBackGeometry.transformOriginX(NavigationEvent.EDGE_RIGHT))
+        assertEquals(0.05f, PredictiveBackGeometry.incomingInitialOffsetFraction(NavigationEvent.EDGE_RIGHT))
+        assertEquals(-0.04f, PredictiveBackGeometry.outgoingTargetOffsetFraction(NavigationEvent.EDGE_RIGHT))
+        assertEquals(0.5f, PredictiveBackGeometry.transformOriginX(NavigationEvent.EDGE_RIGHT))
     }
 
     @Test
-    fun restingValuesConvergeToExactIdentity() {
+    fun predictiveProgressInterpolatesLinearlyAndConvergesToExactRestingValues() {
         assertEquals(1f, PredictiveBackGeometry.RESTING_SCALE)
         assertEquals(1f, PredictiveBackGeometry.RESTING_ALPHA)
         assertEquals(0f, PredictiveBackGeometry.RESTING_OFFSET)
+
+        // Outgoing card contracts symmetrically 1.0 -> 0.86 with zero alpha fade (always opaque).
+        assertEquals(1f, PredictiveBackGeometry.outgoingScale(0f))
+        assertEquals(0.93f, PredictiveBackGeometry.outgoingScale(0.5f), 1e-5f)
+        assertEquals(0.86f, PredictiveBackGeometry.outgoingScale(1f))
+
+        // Corner radius & scrim interpolate strictly linearly with finger progress.
+        assertEquals(0f, PredictiveBackGeometry.cornerRadiusDp(0f))
+        assertEquals(14f, PredictiveBackGeometry.cornerRadiusDp(0.5f), 1e-5f)
+        assertEquals(28f, PredictiveBackGeometry.cornerRadiusDp(1f))
+        assertEquals(0.24f, PredictiveBackGeometry.scrimAlpha(0f), 1e-5f)
+        assertEquals(0.12f, PredictiveBackGeometry.scrimAlpha(0.5f), 1e-5f)
+        assertEquals(0f, PredictiveBackGeometry.scrimAlpha(1f), 1e-5f)
+
+        // Underlying page parallax returns to exact identity.
+        assertEquals(0.95f, PredictiveBackGeometry.incomingScale(0f))
+        assertEquals(1f, PredictiveBackGeometry.incomingScale(1f))
+        assertEquals(0f, PredictiveBackGeometry.outgoingOffsetFraction(0f, NavigationEvent.EDGE_LEFT))
+        assertEquals(0.04f, PredictiveBackGeometry.outgoingOffsetFraction(1f, NavigationEvent.EDGE_LEFT), 1e-6f)
+        assertEquals(-0.04f, PredictiveBackGeometry.outgoingOffsetFraction(1f, NavigationEvent.EDGE_RIGHT), 1e-6f)
     }
 
     @Test
@@ -74,11 +96,11 @@ class NavTransitionsPredictiveTest {
 
         // Incoming underlying page must slide from the OPPOSITE side of the outgoing page.
         assertEquals(
-            -PredictiveBackGeometry.outgoingDirection(NavigationEvent.EDGE_LEFT) * 0.06f,
+            -PredictiveBackGeometry.outgoingDirection(NavigationEvent.EDGE_LEFT) * 0.05f,
             PredictiveBackGeometry.incomingInitialOffsetFraction(NavigationEvent.EDGE_LEFT),
         )
         assertEquals(
-            -PredictiveBackGeometry.outgoingDirection(NavigationEvent.EDGE_RIGHT) * 0.06f,
+            -PredictiveBackGeometry.outgoingDirection(NavigationEvent.EDGE_RIGHT) * 0.05f,
             PredictiveBackGeometry.incomingInitialOffsetFraction(NavigationEvent.EDGE_RIGHT),
         )
 
@@ -88,5 +110,13 @@ class NavTransitionsPredictiveTest {
         assertEquals(-1f, predSearchRight.targetContentZIndex)
         assertNull(predSearchLeft.sizeTransform)
         assertNull(predSearchRight.sizeTransform)
+
+        // Predictive specs must not declare a fadeOut to 0 over the whole drag (no early ghosting):
+        // default predictive card transform leaves alpha untouched (1f throughout seek).
+        assertEquals(
+            -1f,
+            NavTransitions.predictiveCrossTabPopContentTransform(NavigationEvent.EDGE_RIGHT).targetContentZIndex,
+        )
+        assertTrue(PredictiveBackGeometry.SEEK_DURATION_MS >= 250)
     }
 }

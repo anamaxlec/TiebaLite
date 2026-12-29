@@ -1,10 +1,14 @@
 package com.huanchengfly.tieba.post.ui.scenes
 
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.navigation3.scene.OverlayScene
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SceneDecoratorStrategy
 import androidx.navigation3.scene.SceneDecoratorStrategyScope
@@ -13,6 +17,9 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.LocalExtendedColorSch
 import com.huanchengfly.tieba.post.core.designsystem.util.isTranslucent
 import com.huanchengfly.tieba.post.core.navigation.LocalBackButtonState
 import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
+import com.huanchengfly.tieba.post.ui.common.LocalPredictiveBackVisualState
+import com.huanchengfly.tieba.post.ui.common.PREDICTIVE_CARD_CLIP_DISABLED_METADATA_KEY
+import com.huanchengfly.tieba.post.ui.common.predictiveBackCardModifier
 
 // TODO: Move to core:ui
 data class TbThemeScene<T : Any>(
@@ -39,6 +46,11 @@ data class TbThemeScene<T : Any>(
             )
         }
 
+        val predictiveVisualState = LocalPredictiveBackVisualState.current
+        val cardClipOptOut = scene is OverlayScene ||
+                scene.metadata[PREDICTIVE_CARD_CLIP_DISABLED_METADATA_KEY] == true ||
+                uiSettings.reduceMotion
+
         CompositionLocalProvider(
             LocalBackButtonState provides !isListDetail,
             LocalExtendedColorScheme provides colorSchemeExt,
@@ -47,8 +59,15 @@ data class TbThemeScene<T : Any>(
             // disabled automatically when reduceMotion is active).
             LocalSharedTransitionScope provides if (!uiSettings.reduceMotion) sharedTransitionScope else null,
             LocalUISettings provides uiSettings,
-            content = scene.content
-        )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .predictiveBackCardModifier(predictiveVisualState, cardClipOptOut)
+            ) {
+                scene.content()
+            }
+        }
     }
 }
 

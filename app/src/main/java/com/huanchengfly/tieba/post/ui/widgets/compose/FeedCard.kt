@@ -56,6 +56,8 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -97,6 +99,7 @@ import com.huanchengfly.tieba.post.core.network.model.protos.VideoInfo
 import com.huanchengfly.tieba.post.core.ui.ProvideContentColorTextStyle
 import com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys
 import com.huanchengfly.tieba.post.core.ui.animation.LocalFeedHeroScope
+import com.huanchengfly.tieba.post.ui.common.ThreadTransitionAnchorStore
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.ui.sharedForumAvatar
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowWidthCompact
@@ -680,6 +683,20 @@ fun FeedCard(
         onClick = { onClick(thread) },
         onLongClick = onLongClick,
         modifier = modifier
+            .onGloballyPositioned { coords ->
+                if (coords.isAttached) {
+                    val rect = coords.boundsInWindow()
+                    if (rect.width > 0f && rect.height > 0f) {
+                        ThreadTransitionAnchorStore.record(
+                            threadId = thread.id,
+                            left = rect.left,
+                            top = rect.top,
+                            right = rect.right,
+                            bottom = rect.bottom,
+                        )
+                    }
+                }
+            }
             .onCase(cardDivider) { cardBottomDivider(DividerDefaults.color) },
     )
 }

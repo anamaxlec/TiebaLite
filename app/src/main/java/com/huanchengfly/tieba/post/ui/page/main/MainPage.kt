@@ -165,7 +165,9 @@ import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.core.ui.modifier.withNonNull
 import com.huanchengfly.tieba.post.core.ui.scenes.rememberDetailPaneBackHandlerSceneDecoratorStrategy
 import com.huanchengfly.tieba.post.core.ui.util.scrollToTop
+import com.huanchengfly.tieba.post.ui.common.LocalPredictiveBackVisualState
 import com.huanchengfly.tieba.post.ui.common.NavTransitions
+import com.huanchengfly.tieba.post.ui.common.rememberPredictiveBackVisualState
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.appEntry
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsDestination
@@ -338,12 +340,14 @@ fun MainPage(
                         heroCoordinator.clearUserIfIdle(userKey)
                     }
                 }
+                val predictiveBackVisualState = rememberPredictiveBackVisualState()
+                CompositionLocalProvider(LocalPredictiveBackVisualState provides predictiveBackVisualState) {
                 NavDisplay(
                     entries = navigationState.toEntries(
                         entryProvider = entryProvider {
                             mainEntry(navigator, hazeState, scaffoldState, floatingDockState, dockClearance)
 
-                            appEntry(isListDetail, navigator)
+                            appEntry(isListDetail, navigator, reduceMotion = uiSettings.reduceMotion)
 
                             settingsEntry(navigator, settingsRepo)
                         }
@@ -373,9 +377,16 @@ fun MainPage(
                                 ContentTransform(
                                     targetContentEnter = MAIN_TAB_FADE_IN,
                                     initialContentExit = slideOutHorizontally(
-                    animationSpec = androidx.compose.animation.core.tween(220),
-                    targetOffsetX = { it / 8 },
-                ) + fadeOut(androidx.compose.animation.core.tween(200), targetAlpha = 0f),
+                                        animationSpec = androidx.compose.animation.core.tween(260),
+                                        targetOffsetX = { it / 5 },
+                                    ) + fadeOut(
+                                        animationSpec = androidx.compose.animation.core.tween(
+                                            durationMillis = 90,
+                                            delayMillis = 170,
+                                            easing = androidx.compose.animation.core.LinearEasing,
+                                        ),
+                                        targetAlpha = 0f,
+                                    ),
                                     targetContentZIndex = -1f,
                                     sizeTransform = null,
                                 )
@@ -387,6 +398,7 @@ fun MainPage(
                     predictivePopTransitionSpec = predictiveTransition(scaffoldState, navTransitions, mainDestContentKeys),
                     onBack = onBack,
                 )
+                }
             }
         }
 
@@ -915,33 +927,9 @@ private fun predictiveTransition(
         initialKey != null && isSearchContentKey(initialKey) ->
             NavTransitions.predictiveSearchPopContentTransform(swipeEdge)
 
-        // Cross-tab predictive back: pure horizontal Shared Axis X + clean alpha convergence,
-        // never scale distortion, with outgoing on the higher Z layer fading completely to 0f.
+        // Cross-tab predictive back: linear finger-tracking horizontal axis with tail-only fade.
         returningToTopLevel && !leavingTopLevel ->
-            ContentTransform(
-                targetContentEnter = slideInHorizontally(
-                    animationSpec = androidx.compose.animation.core.spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMedium,
-                    ),
-                    initialOffsetX = {
-                        val dir = com.huanchengfly.tieba.post.ui.common.PredictiveBackGeometry.outgoingDirection(swipeEdge)
-                        -dir * it * 6 / 100
-                    },
-                ) + fadeIn(androidx.compose.animation.core.tween(200), initialAlpha = 0.6f),
-                initialContentExit = slideOutHorizontally(
-                    animationSpec = androidx.compose.animation.core.spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMedium,
-                    ),
-                    targetOffsetX = {
-                        val dir = com.huanchengfly.tieba.post.ui.common.PredictiveBackGeometry.outgoingDirection(swipeEdge)
-                        dir * it * 22 / 100
-                    },
-                ) + fadeOut(androidx.compose.animation.core.tween(200), targetAlpha = 0f),
-                targetContentZIndex = -1f,
-                sizeTransform = null,
-            )
+            NavTransitions.predictiveCrossTabPopContentTransform(swipeEdge)
 
         else -> NavTransitions.predictivePopContentTransform(swipeEdge)
     }

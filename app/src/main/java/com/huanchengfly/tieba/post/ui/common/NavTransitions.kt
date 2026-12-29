@@ -4,6 +4,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
@@ -15,8 +16,10 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.unveilIn
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
 import androidx.navigationevent.NavigationEvent
@@ -29,10 +32,16 @@ import com.huanchengfly.tieba.post.core.common.ktx.unsafeLazy
  * Z-ordering contract (`targetContentZIndex` is the incoming target's layer; outgoing initial stays at `0f`):
  * - Push: `targetContentZIndex = 1f` -> new page enters above the outgoing page.
  * - Pop: `targetContentZIndex = -1f` -> outgoing page stays on the higher Z layer while sliding out
- *   and fading cleanly to `0f`, and the underlying previous page returns below it.
+ *   cleanly on top of the previous page.
  *
- * All specs settle at exact resting values (`offset = 0`, `scale = 1f`, `alpha = 1f` for incoming;
- * `alpha = 0f` at end for outgoing) with `sizeTransform = null`, leaving zero residue after finish/cancel.
+ * Note on NavDisplay 1.2.2: `NavDisplay` overrides `ContentTransform.targetContentZIndex` with its own
+ * internal `MutableObjectFloatMap` (`zIndices`) at render time; for any pop/predictive target it assigns
+ * `min(existing) - 1f` (so the leaving page stays above the returning page) and prunes stale entries once
+ * `transition.isRunning == false`. We still declare consistent `targetContentZIndex` values here for
+ * non-NavDisplay callers and documentation clarity.
+ *
+ * All specs settle at exact resting values (`offset = 0`, `scale = 1f`, `alpha = 1f` for incoming) with
+ * `sizeTransform = null`, leaving zero residue after finish/cancel.
  */
 @Immutable
 class NavTransitions(
@@ -67,18 +76,12 @@ class NavTransitions(
         private val effectsSpec: FiniteAnimationSpec<Float>
             get() = MotionScheme.expressive().defaultEffectsSpec()
 
-        private val predictiveOffsetSpec: FiniteAnimationSpec<IntOffset>
-            get() = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMedium,
-                visibilityThreshold = IntOffset.VisibilityThreshold,
-            )
-
-        private val predictiveEffectsSpec: FiniteAnimationSpec<Float>
-            get() = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMediumLow,
-            )
+        /**
+         * Predictive back scrim tint (`0.24` alpha at rest under the finger -> `0` at full return).
+         * Rendered via [unveilIn] which draws a scrim OVER the incoming page without touching the
+         * incoming page's own alpha, avoiding cross-fade ghosting.
+         */
+        val PredictiveScrimColor: Color = Color.Black.copy(alpha = PredictiveBackGeometry.SCRIM_MAX_ALPHA)
 
         @Suppress("UNCHECKED_CAST")
         fun <T> defaultAnimationSpec(): FiniteAnimationSpec<T> {
@@ -97,52 +100,120 @@ class NavTransitions(
                     animationSpec = spatialSpec,
                     targetOffsetX = { -it * 8 / 100 },
                 ) + fadeOut(animationSpec = effectsSpec, targetAlpha = 0f),
-                // Pop: underlying previous page returns from the left (-8% -> 0) with fade-in below.
+                // Pop: underlying previous page returns from the left (-8% -> 0) with a quick fade-in
+                // while the leaving page slides out above it.
                 popEnterTransition = slideInHorizontally(
                     animationSpec = spatialSpec,
                     initialOffsetX = { -it * 8 / 100 },
-                ) + fadeIn(animationSpec = effectsSpec, initialAlpha = 0f),
-                // Pop outgoing: leaving page slides right (0 -> +22%) and fades completely to 0f on top.
+                ) + fadeIn(animationSpec = tween(durationMillis = 180), initialAlpha = 0.45f),
+                // Pop outgoing: leaving page slides right (0 -> +22%) on the higher Z layer and stays
+                // opaque for the first 65% of the motion, fading only in the final tail so that even
+                // non-seek fallback paths (OneUI / WMShell non-animator path) never cross-expose text.
                 popExitTransition = slideOutHorizontally(
                     animationSpec = spatialSpec,
                     targetOffsetX = { it * 22 / 100 },
-                ) + fadeOut(animationSpec = effectsSpec, targetAlpha = 0f),
+                ) + fadeOut(
+                    animationSpec = tween(durationMillis = 130, delayMillis = 175, easing = LinearEasing),
+                    targetAlpha = 0f,
+                ),
                 targetContentZIndex = 1f,
                 popTargetContentZIndex = -1f,
             )
         }
 
         /**
-         * Predictive back transition driven by [swipeEdge]:
-         * - EDGE_LEFT (0, finger pulls right from left edge): leaving page moves right (+offsetX),
-         *   scales toward TransformOrigin(1f, 0.5f), fading cleanly; previous page returns from -6% -> 0.
-         * - EDGE_RIGHT (1, finger pulls left from right edge): leaving page moves left (-offsetX),
-         *   scales toward TransformOrigin(0f, 0.5f), fading cleanly; previous page returns from +6% -> 0.
+         * Predictive back transition driven by [swipeEdge].
+         *
+         * Why linear `tween` with `LinearEasing` instead of springs:
+         * During an active edge drag, `NavDisplay` calls `SeekableTransitionState.seekTo(progress, previous)`
+         * which maps finger `progress` to `playTime = fraction * transition.totalDurationNanos` and evaluates
+         * every animation through `TargetBasedAnimation.getValueFromNanos(playTime)`. With a spring spec,
+         * `getValueFromNanos` follows the non-linear spring curve (reaching ~0.85 at 50% play time and
+         * overshooting), so finger tracking feels jumpy and fades complete way too early.
+         * With `tween(320, easing = LinearEasing)` and `sizeTransform = null`, `totalDurationNanos` is
+         * deterministic (320ms) and seeked values are exact linear interpolations of finger progress,
+         * making release-commit and release-cancel smooth linear continuation of the finger position.
+         *
+         * Geometry during predictive drag:
+         * - Outgoing (leaving) page: stays **fully opaque (`alpha = 1f`)**, scales symmetrically around
+         *   its center (`TransformOrigin(0.5f, 0.5f)`) from `1f -> 0.88f` with a slight swipe-direction
+         *   horizontal drift (`0 -> ±22%`), while [PredictiveBackSceneDecorator] adds rounded corners
+         *   (`0 -> 28dp`) and soft elevation shadow — a crisp floating card above the previous page.
+         * - Incoming (underlying) page: subtle parallax offset (`-5%` left / `+5%` right -> `0`) and
+         *   scale (`0.96f -> 1f`) with **no alpha fade** (`alpha = 1f`), and a dim scrim that fades out
+         *   via [unveilIn] from `0.24` alpha to transparent.
          */
         fun predictivePopContentTransform(
             @NavigationEvent.SwipeEdge swipeEdge: Int,
+            durationMillis: Int = PredictiveBackGeometry.SEEK_DURATION_MS,
         ): ContentTransform {
             val offsetDirection = PredictiveBackGeometry.outgoingDirection(swipeEdge)
-            val transformOrigin = TransformOrigin(
-                PredictiveBackGeometry.transformOriginX(swipeEdge),
-                0.5f,
+            val offsetSpec: FiniteAnimationSpec<IntOffset> = tween(
+                durationMillis = durationMillis,
+                easing = LinearEasing,
+            )
+            val scaleSpec: FiniteAnimationSpec<Float> = tween(
+                durationMillis = durationMillis,
+                easing = LinearEasing,
+            )
+            val colorSpec: FiniteAnimationSpec<Color> = tween(
+                durationMillis = durationMillis,
+                easing = LinearEasing,
             )
             return ContentTransform(
                 targetContentEnter = slideInHorizontally(
-                    animationSpec = predictiveOffsetSpec,
-                    initialOffsetX = { -offsetDirection * it * 6 / 100 },
-                ) + fadeIn(animationSpec = predictiveEffectsSpec, initialAlpha = 0.7f),
+                    animationSpec = offsetSpec,
+                    initialOffsetX = { (PredictiveBackGeometry.incomingInitialOffsetFraction(swipeEdge) * it).toInt() },
+                ) + scaleIn(
+                    animationSpec = scaleSpec,
+                    initialScale = PredictiveBackGeometry.INCOMING_INITIAL_SCALE,
+                ) + unveilIn(
+                    animationSpec = colorSpec,
+                    initialColor = PredictiveScrimColor,
+                ),
                 initialContentExit = scaleOut(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                    targetScale = 0.90f,
-                    transformOrigin = transformOrigin,
+                    animationSpec = scaleSpec,
+                    targetScale = PredictiveBackGeometry.OUTGOING_TARGET_SCALE,
+                    transformOrigin = TransformOrigin(PredictiveBackGeometry.outgoingTransformOriginX(), 0.5f),
                 ) + slideOutHorizontally(
-                    animationSpec = predictiveOffsetSpec,
-                    targetOffsetX = { offsetDirection * it * 22 / 100 },
-                ) + fadeOut(animationSpec = predictiveEffectsSpec, targetAlpha = 0f),
+                    animationSpec = offsetSpec,
+                    targetOffsetX = {
+                        (PredictiveBackGeometry.outgoingTargetOffsetFraction(swipeEdge) * it).toInt()
+                    },
+                ),
+                targetContentZIndex = -1f,
+                sizeTransform = null,
+            )
+        }
+
+        /**
+         * Cross-tab predictive back (leaving a detail page back to a top-level tab): clean horizontal
+         * axis + late tail fade on outgoing only, with linear specs for exact finger tracking.
+         */
+        fun predictiveCrossTabPopContentTransform(
+            @NavigationEvent.SwipeEdge swipeEdge: Int,
+        ): ContentTransform {
+            val dir = PredictiveBackGeometry.outgoingDirection(swipeEdge)
+            val offsetSpec: FiniteAnimationSpec<IntOffset> = tween(
+                durationMillis = PredictiveBackGeometry.SEEK_DURATION_MS,
+                easing = LinearEasing,
+            )
+            return ContentTransform(
+                targetContentEnter = slideInHorizontally(
+                    animationSpec = offsetSpec,
+                    initialOffsetX = { -dir * it * 6 / 100 },
+                ),
+                initialContentExit = slideOutHorizontally(
+                    animationSpec = offsetSpec,
+                    targetOffsetX = { dir * it * 28 / 100 },
+                ) + fadeOut(
+                    animationSpec = tween(
+                        durationMillis = PredictiveBackGeometry.SEEK_DURATION_MS * 35 / 100,
+                        delayMillis = PredictiveBackGeometry.SEEK_DURATION_MS * 65 / 100,
+                        easing = LinearEasing,
+                    ),
+                    targetAlpha = 0f,
+                ),
                 targetContentZIndex = -1f,
                 sizeTransform = null,
             )
@@ -178,25 +249,32 @@ class NavTransitions(
         }
 
         /**
-         * Predictive back transition for Search: swipeEdge-aware subtle horizontal fade without
-         * corner-scale distortion; [SearchPage]'s bottom search capsule scrubs reversibly back
-         * toward the 52dp right-anchored circle via the live seekable nav transition.
+         * Predictive back transition for Search: swipeEdge-aware subtle horizontal offset with linear
+         * seek specs so the bottom search capsule scrubs reversibly back toward the 52dp right-anchored
+         * circle via the live seekable nav transition. Search is excluded from rounded card clipping.
          */
         fun predictiveSearchPopContentTransform(
             @NavigationEvent.SwipeEdge swipeEdge: Int,
         ): ContentTransform {
             val offsetDirection = PredictiveBackGeometry.outgoingDirection(swipeEdge)
-            val offsetSpec = spring<IntOffset>(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMedium,
-                visibilityThreshold = IntOffset.VisibilityThreshold,
+            val offsetSpec: FiniteAnimationSpec<IntOffset> = tween(
+                durationMillis = PredictiveBackGeometry.SEEK_DURATION_MS,
+                easing = LinearEasing,
+            )
+            val fadeSpec: FiniteAnimationSpec<Float> = tween(
+                durationMillis = PredictiveBackGeometry.SEEK_DURATION_MS * 45 / 100,
+                delayMillis = PredictiveBackGeometry.SEEK_DURATION_MS * 55 / 100,
+                easing = LinearEasing,
             )
             return ContentTransform(
                 targetContentEnter = slideInHorizontally(
                     animationSpec = offsetSpec,
                     initialOffsetX = { -offsetDirection * it * 4 / 100 },
-                ) + fadeIn(animationSpec = predictiveEffectsSpec, initialAlpha = 0.65f),
-                initialContentExit = fadeOut(animationSpec = predictiveEffectsSpec, targetAlpha = 0f),
+                ),
+                initialContentExit = slideOutHorizontally(
+                    animationSpec = offsetSpec,
+                    targetOffsetX = { offsetDirection * it * 18 / 100 },
+                ) + fadeOut(animationSpec = fadeSpec, targetAlpha = 0f),
                 targetContentZIndex = -1f,
                 sizeTransform = null,
             )
@@ -231,10 +309,28 @@ class NavTransitions(
 }
 
 /**
- * Pure horizontal predictive back preview offset factor (`-0.06..0` for incoming, `0..0.22` for outgoing)
- * exposed for unit tests verifying left/right edge direction mapping and resting convergence.
+ * Pure geometry & interpolation constants for predictive back preview, exposed for unit tests verifying
+ * linear progress mapping, symmetric edge offsets, and exact resting convergence.
  */
 object PredictiveBackGeometry {
+    /** Duration used by linear seek specs so `fraction` maps 1:1 onto interpolated geometry. */
+    const val SEEK_DURATION_MS: Int = 320
+
+    /** Symmetric outgoing card contraction target (`1f -> 0.90f`, ~5% margin on left & right edges). */
+    const val OUTGOING_TARGET_SCALE: Float = 0.86f
+
+    /** Gentle horizontal follow of the finger at full drag (`±4%` of width), keeping both rounded edges on-screen. */
+    const val OUTGOING_DRIFT_FRACTION: Float = 0.04f
+
+    /** Parallax scale on the underlying page (`0.96f -> 1f`). */
+    const val INCOMING_INITIAL_SCALE: Float = 0.95f
+
+    /** Maximum scrim alpha drawn on top of the underlying page at `fraction = 0`. */
+    const val SCRIM_MAX_ALPHA: Float = 0.24f
+
+    /** Floating card corner radius at full drag (in dp). */
+    const val CARD_MAX_CORNER_DP: Float = 28f
+
     /**
      * Direction of the LEAVING (outgoing) page offset:
      * - EDGE_LEFT (0, swipe right from left edge): +1 (moves right).
@@ -245,17 +341,36 @@ object PredictiveBackGeometry {
         if (swipeEdge == NavigationEvent.EDGE_RIGHT) -1 else 1
 
     /**
-     * Horizontal pivot of the leaving page's scale-to-edge contraction:
-     * EDGE_LEFT -> 1f (right side contracts/left side pulls away from left bezel), EDGE_RIGHT -> 0f.
+     * Horizontal pivot of the leaving page's scale: symmetric centered contraction (`0.5f`) so both
+     * left and right margins pull in equally rather than pulling only from one edge.
      */
-    fun transformOriginX(@NavigationEvent.SwipeEdge swipeEdge: Int): Float =
-        if (swipeEdge == NavigationEvent.EDGE_RIGHT) 0f else 1f
+    fun transformOriginX(@NavigationEvent.SwipeEdge swipeEdge: Int): Float = 0.5f
+
+    fun outgoingTransformOriginX(): Float = 0.5f
 
     fun incomingInitialOffsetFraction(swipeEdge: Int): Float =
-        -outgoingDirection(swipeEdge) * 0.06f
+        -outgoingDirection(swipeEdge) * 0.05f
 
     fun outgoingTargetOffsetFraction(swipeEdge: Int): Float =
-        outgoingDirection(swipeEdge) * 0.22f
+        outgoingDirection(swipeEdge) * OUTGOING_DRIFT_FRACTION
+
+    fun lerp(start: Float, end: Float, progress: Float): Float =
+        start + (end - start) * progress.coerceIn(0f, 1f)
+
+    fun outgoingScale(progress: Float): Float =
+        lerp(RESTING_SCALE, OUTGOING_TARGET_SCALE, progress)
+
+    fun outgoingOffsetFraction(progress: Float, swipeEdge: Int): Float =
+        lerp(RESTING_OFFSET, outgoingTargetOffsetFraction(swipeEdge), progress)
+
+    fun incomingScale(progress: Float): Float =
+        lerp(INCOMING_INITIAL_SCALE, RESTING_SCALE, progress)
+
+    fun cornerRadiusDp(progress: Float, maxCornerDp: Float = CARD_MAX_CORNER_DP): Float =
+        lerp(0f, maxCornerDp, progress)
+
+    fun scrimAlpha(progress: Float, maxAlpha: Float = SCRIM_MAX_ALPHA): Float =
+        lerp(maxAlpha, 0f, progress)
 
     const val RESTING_SCALE = 1f
     const val RESTING_ALPHA = 1f

@@ -1,18 +1,27 @@
 package com.huanchengfly.tieba.post.ui.page
 
 import androidx.compose.animation.animateBounds
+import androidx.compose.animation.ContentTransform
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LookaheadScope
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.window.DialogProperties
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.DialogSceneStrategy
+import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import com.huanchengfly.tieba.post.ui.common.NavTransitions
+import com.huanchengfly.tieba.post.ui.common.PREDICTIVE_CARD_CLIP_DISABLED_METADATA_KEY
+import com.huanchengfly.tieba.post.ui.common.ThreadContainerTransitionGeometry
+import com.huanchengfly.tieba.post.ui.common.ThreadContainerTransitions
+import com.huanchengfly.tieba.post.ui.common.ThreadTransitionAnchorStore
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.data.model.NotificationsType
 import com.huanchengfly.tieba.post.core.designsystem.component.PainterDetailPlaceholder
@@ -52,12 +61,15 @@ import com.huanchengfly.tieba.post.ui.page.user.post.UserPostPage
 import com.huanchengfly.tieba.post.ui.page.webview.WebViewPage
 import com.huanchengfly.tieba.post.ui.page.welcome.WelcomeScreen
 
+@Composable
 context(lookaheadScope: LookaheadScope)
 fun EntryProviderScope<NavKey>.appEntry(
     isListDetail: Boolean,
     navigator: Navigator,
+    reduceMotion: Boolean = false,
 ) {
     val onBack: () -> Unit = navigator::navigateUp
+    val viewportSize: IntSize = LocalWindowInfo.current.containerSize
     val detailPaneMetadata = ListDetailSceneStrategy.detailPane() +
             DetailPaneBackHandlerSceneDecoratorStrategy.backHandler()
 
@@ -118,7 +130,7 @@ fun EntryProviderScope<NavKey>.appEntry(
             NavDisplay.popTransitionSpec { NavTransitions.searchPopContentTransform() } +
             NavDisplay.predictivePopTransitionSpec { swipeEdge ->
                 NavTransitions.predictiveSearchPopContentTransform(swipeEdge)
-            },
+            } + mapOf(PREDICTIVE_CARD_CLIP_DISABLED_METADATA_KEY to true),
     ) { navKey ->
         ForumSearchPostPage(
             forumName = navKey.forumName,
@@ -192,7 +204,7 @@ fun EntryProviderScope<NavKey>.appEntry(
             NavDisplay.popTransitionSpec { NavTransitions.searchPopContentTransform() } +
             NavDisplay.predictivePopTransitionSpec { swipeEdge ->
                 NavTransitions.predictiveSearchPopContentTransform(swipeEdge)
-            },
+            } + mapOf(PREDICTIVE_CARD_CLIP_DISABLED_METADATA_KEY to true),
     ) {
         SearchPage(navigator)
     }
@@ -203,12 +215,47 @@ fun EntryProviderScope<NavKey>.appEntry(
         SubPostsPage(navKey, navigator)
     }
 
+    val threadEnterTransform: (androidx.compose.animation.AnimatedContentTransitionScope<Scene<*>>) -> ContentTransform = { scope ->
+        if (reduceMotion) {
+            NavTransitions.DefaultTransitions.transitionSpec
+        } else {
+            val navKey = scope.targetState.key as? Destination.Thread
+            val origin = ThreadContainerTransitionGeometry.resolveOrigin(
+                anchor = navKey?.let { ThreadTransitionAnchorStore.snapshotFor(it.threadId) },
+                threadId = navKey?.threadId ?: 0L,
+                screenWidth = viewportSize.width.toFloat(),
+                screenHeight = viewportSize.height.toFloat(),
+                nowMillis = System.currentTimeMillis(),
+            )
+            ThreadContainerTransitions.enterSpec(origin)
+        }
+    }
+    val threadPopTransform: (androidx.compose.animation.AnimatedContentTransitionScope<Scene<*>>) -> ContentTransform = { scope ->
+        if (reduceMotion) {
+            NavTransitions.DefaultTransitions.popTransitionSpec
+        } else {
+            val navKey = scope.initialState.key as? Destination.Thread
+            val origin = ThreadContainerTransitionGeometry.resolveOrigin(
+                anchor = navKey?.let { ThreadTransitionAnchorStore.snapshotFor(it.threadId) },
+                threadId = navKey?.threadId ?: 0L,
+                screenWidth = viewportSize.width.toFloat(),
+                screenHeight = viewportSize.height.toFloat(),
+                nowMillis = System.currentTimeMillis(),
+            )
+            ThreadContainerTransitions.popSpec(origin)
+        }
+    }
+
     entry<Destination.Thread>(
-        metadata = if (isListDetail && navigator.containsScene<Destination.Thread, Destination.SubPosts>()) {
+        metadata = (if (isListDetail && navigator.containsScene<Destination.Thread, Destination.SubPosts>()) {
             ListDetailSceneStrategy.listPane()
         } else {
             detailPaneMetadata
-        },
+        }) + NavDisplay.transitionSpec { threadEnterTransform(this) } +
+            NavDisplay.popTransitionSpec { threadPopTransform(this) } +
+            NavDisplay.predictivePopTransitionSpec { swipeEdge ->
+                NavTransitions.predictivePopContentTransform(swipeEdge)
+            },
     ) { navKey ->
         ThreadPage(
             modifier = Modifier
