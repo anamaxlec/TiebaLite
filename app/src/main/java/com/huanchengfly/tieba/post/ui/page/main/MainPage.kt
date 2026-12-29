@@ -304,24 +304,27 @@ fun MainPage(
     }
 
     // Hoisted so the outer M3EFloatingNavDock stays hidden while ThreadPage is still covering the
-    // screen or actively finger-dragged, then reveals cleanly in sync with the final landing tail
-    // (~200ms) instead of stalling 400ms after the card has already landed.
+    // screen or actively finger-dragged, and syncs its reveal into the final landing tail ONLY when
+    // returning from a shared-container ThreadPage (non-thread pops reveal immediately with zero lag).
     val predictiveBackVisualState = rememberPredictiveBackVisualState()
-    var isSharedTransitionActive by remember { mutableStateOf(false) }
-    var wasOnMainDestination by remember { mutableStateOf(navigationState.currentKey is MainDestination) }
+    val rootHeroCoordinator = com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator.current
+    var previousNavKey by remember { mutableStateOf<NavKey?>(navigationState.currentKey) }
     var isReturningToMainSettling by remember { mutableStateOf(false) }
     LaunchedEffect(navigationState.currentKey) {
-        val nowOnMain = navigationState.currentKey is MainDestination
-        if (nowOnMain && !wasOnMainDestination) {
+        val currentNavKey = navigationState.currentKey
+        val nowOnMain = currentNavKey is MainDestination
+        val cameFromSharedThread = previousNavKey is Destination.Thread &&
+            rootHeroCoordinator?.activeThreadCardKey != null
+        if (nowOnMain && cameFromSharedThread) {
             isReturningToMainSettling = true
             kotlinx.coroutines.delay(
                 com.huanchengfly.tieba.post.ui.common.ThreadSharedContainerGeometry.RETURN_DOCK_REVEAL_DELAY_MS
             )
             isReturningToMainSettling = false
-        } else if (!nowOnMain) {
+        } else {
             isReturningToMainSettling = false
         }
-        wasOnMainDestination = nowOnMain
+        previousNavKey = currentNavKey
     }
 
     val mainContent: @Composable () -> Unit = {
@@ -354,9 +357,6 @@ fun MainPage(
                 val heroCoordinator = com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator.current
                 val currentKey = navigationState.currentKey
                 val transitionActive = this@SharedTransitionLayout.isTransitionActive
-                LaunchedEffect(transitionActive) {
-                    isSharedTransitionActive = transitionActive
-                }
                 LaunchedEffect(currentKey, heroCoordinator) {
                     if (heroCoordinator == null) return@LaunchedEffect
                     if (currentKey is Destination.Thread) {
@@ -512,13 +512,12 @@ fun MainPage(
                 val dockContainerColor = extendedColorScheme.colorScheme.m3eFloatingContainer
 
                 // Hide floating dock while a non-top-level destination is active, actively finger-dragged
-                // via predictive back, or in the first ~200ms of return contraction; reveal smoothly in
-                // sync with the final ~80ms landing tail so it never lags 400ms behind the settled page.
+                // via predictive back, or in the first ~210ms of a shared thread container contraction.
+                // Let M3EFloatingNavDock's own spring choreography drive enter/exit (no harsh alpha=0 snap).
                 val isOnMainDestination = navigationState.currentKey is MainDestination
                 val showFloatingDockNow = com.huanchengfly.tieba.post.ui.common.ThreadSharedContainerGeometry.shouldShowMainFloatingDock(
                     isOnMainDestination = isOnMainDestination,
                     isPredictiveBackActive = predictiveBackVisualState.fingerDown,
-                    isSharedTransitionActive = isSharedTransitionActive && isReturningToMainSettling,
                     isReturnSettling = isReturningToMainSettling,
                 )
                 M3EFloatingNavDock(
@@ -537,9 +536,7 @@ fun MainPage(
                         val dest = item.key as MainDestination
                         coroutineScope.emitGlobalEvent(GlobalEvent.ScrollToTop(dest))
                     },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .graphicsLayer { alpha = if (showFloatingDockNow) 1f else 0f },
+                    modifier = Modifier.align(Alignment.BottomCenter),
                     showLabels = !isWindowHeightCompact() && uiSettings.bottomNavLabel != NavigationLabel.NONE,
                     showLabelOnlyWhenSelected = uiSettings.bottomNavLabel == NavigationLabel.SELECTED,
                     visible = isDockVisible && showFloatingDockNow,

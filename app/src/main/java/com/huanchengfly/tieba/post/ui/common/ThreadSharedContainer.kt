@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.common
 
 import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionScope
@@ -8,13 +9,20 @@ import androidx.compose.animation.SharedTransitionScope.OverlayClip
 import androidx.compose.animation.SharedTransitionScope.PlaceholderSize
 import androidx.compose.animation.SharedTransitionScope.ResizeMode
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -22,6 +30,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -34,69 +43,81 @@ import com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordina
 import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
 
 /**
- * Pure geometry, direct cross-dissolve timing, and lifecycle gates for the official M3E
+ * Pure geometry, solid-surface fade-through timing, and lifecycle gates for the official M3E
  * bidirectional `sharedBounds` thread container transform (`FeedCard <-> ThreadPage`).
  *
- * Design invariant (zero white blank hole, zero double-image stacking, zero status-bar overlap):
- * - Bottom `FeedCard` (`z = 4f`) ALWAYS stays 100% vivid and opaque (`alpha = 1f`), never faded to blank.
- * - Top `ThreadPage` (`z = 5f`) keeps a 100% solid `m3ePageCanvas` backing clipped by `20dp <-> 0dp`
- *   [CardToPageOverlayClip] and NEVER fades its inner content independently into a blank white shell:
- *   - Open (`FeedCard -> ThreadPage`): `ThreadPage` cross-dissolves directly `0 -> 1` in `0..100ms`
- *     (`delay = 0`) on top of the vivid `FeedCard` underneath (zero white mist wash).
- *   - Return (`ThreadPage -> FeedCard`): `ThreadPage` stays 100% vivid opaque (`alpha = 1f`) during
- *     `0..85ms` while Emphasized deceleration contracts bounds ~70% straight toward `FeedCard`'s slot
- *     (occluding `FeedCard` so it never overlaps the status bar or double-stacks), then directly
- *     cross-dissolves `1 -> 0` in `85..185ms` onto the already-vivid `FeedCard` underneath.
+ * Layering invariant (zero white void, zero double-image stacking, zero bleed-through replies,
+ * zero status-bar overlap):
+ * - **Bottom full-bounds solid shell (`ThreadPage` root, `z = 4f`, ALWAYS `alpha = 1f`)**:
+ *   Uses `EnterTransition.None` / `ExitTransition.None` and draws an opaque `m3eCardContainer`
+ *   surface filling 100% of the animated `bounds` rect (clipped to `20dp <-> 0dp`). Because it
+ *   never fades, underlying `HomePage` cards can NEVER bleed through the bottom tail of a
+ *   shrinking container even when `FeedCard` is much shorter than the animated bounds.
+ * - **Inner `ThreadPage` content (`MyScaffold` inside [ThreadSharedContainerRoot])**:
+ *   - Open (`PreEnter -> Visible`): stays `alpha = 1f` right beneath the fading `FeedCard`,
+ *     so the expanding bottom half immediately shows real content (never a blank slab).
+ *   - Return (`Visible -> PostExit`, ONLY when `sharedContentState.isMatchFound == true`):
+ *     stays `1f` until `FeedCard` (`z = 5f`) has already reached high opacity, then fades
+ *     `1 -> 0` in `85..145ms` into the solid `m3eCardContainer` shell (zero white wash AND
+ *     zero semi-transparent replies overlapping `HomePage`). Unmatched fallback slides stay `1f`.
+ * - **Top `FeedCard` (`z = 5f`, clipped by the exact same `CardToPageOverlayClip`)**:
+ *   - Open (`Visible -> PostExit`): starts `1f` on frame 0 and fades `1 -> 0` in `0..95ms`.
+ *   - Return (`PreEnter -> Visible`): waits `0..40ms` (while `ThreadPage` clears the status bar),
+ *     then fades `0 -> 1` in `40..125ms` directly over the vivid `ThreadPage` (guaranteeing
+ *     `cardAlpha + pageAlpha >= 1f` at every millisecond — zero blank white flash).
  */
 object ThreadSharedContainerGeometry {
     const val CARD_CORNER_DP: Float = 20f
     const val PAGE_CORNER_DP: Float = 0f
-    const val CONTAINER_DURATION_MS: Int = 290
+    const val CONTAINER_DURATION_MS: Int = 300
 
-    // Material 3 Emphasized deceleration curve: fast, snappy contraction (~70% by 85ms, ~93% by 185ms).
-    val CONTAINER_BOUNDS_EASING: androidx.compose.animation.core.Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    // Material 3 Emphasized deceleration curve: snappy contraction (~65% by 85ms, ~92% by 195ms).
+    val CONTAINER_BOUNDS_EASING: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-    // Forward open (FeedCard [z=4f] -> ThreadPage [z=5f]): immediate crisp cross-dissolve (zero white mist).
-    const val OPEN_PAGE_FADE_IN_DELAY_MS: Int = 0
-    const val OPEN_PAGE_FADE_IN_DURATION_MS: Int = 100
+    // Forward open (FeedCard [z=5f] -> ThreadPage [z=4f]):
+    // FeedCard fades 1 -> 0 immediately on top of vivid ThreadPage (zero white mist wash).
+    const val OPEN_CARD_FADE_OUT_DELAY_MS: Int = 0
+    const val OPEN_CARD_FADE_OUT_DURATION_MS: Int = 95
 
-    // Return collapse (ThreadPage [z=5f] -> FeedCard [z=4f]):
-    // 0..85ms: ThreadPage stays 100% vivid opaque while contracting ~70% toward FeedCard's slot.
-    // 85..185ms: Direct 100ms cross-dissolve from vivid ThreadPage onto already-vivid FeedCard underneath.
-    // 185..290ms: 100% crisp FeedCard finishes final silky deceleration pixels into its list slot.
-    const val RETURN_CROSS_DISSOLVE_DELAY_MS: Int = 85
-    const val RETURN_CROSS_DISSOLVE_DURATION_MS: Int = 100
+    // Return collapse (ThreadPage solid shell [z=4f] -> FeedCard [z=5f]):
+    // 0..40ms: Pure vivid ThreadPage contracts ~30% (top edge clears status bar cleanly).
+    // 40..125ms: FeedCard fades 0 -> 1 directly over vivid ThreadPage (card+page >= 1.0, zero white wash).
+    // 85..145ms: ThreadPage inner content fades 1 -> 0 beneath FeedCard into opaque m3eCardContainer shell.
+    // 145..300ms: 100% crisp FeedCard finishes silky deceleration into its exact feed slot.
+    const val RETURN_CARD_FADE_IN_DELAY_MS: Int = 40
+    const val RETURN_CARD_FADE_IN_DURATION_MS: Int = 85
+    const val RETURN_PAGE_CONTENT_FADE_DELAY_MS: Int = 85
+    const val RETURN_PAGE_CONTENT_FADE_DURATION_MS: Int = 60
 
-    // Reveal MainPage's outer floating dock during the final ~80ms landing tail (when FeedCard is
-    // already >95% landed and ThreadPage is alpha=0) instead of waiting 400ms after landing.
-    const val RETURN_DOCK_REVEAL_DELAY_MS: Long = 200L
+    // Reveal MainPage's outer floating dock during the final ~90ms landing tail.
+    const val RETURN_DOCK_REVEAL_DELAY_MS: Long = 210L
 
-    const val CONTAINER_Z_INDEX_IN_OVERLAY: Float = 4f
-    const val PAGE_Z_INDEX_IN_OVERLAY: Float = 5f
+    // ThreadPage root owns the full-bounds opaque solid backing (z=4f); FeedCard sits on top (z=5f).
+    const val PAGE_Z_INDEX_IN_OVERLAY: Float = 4f
+    const val CONTAINER_Z_INDEX_IN_OVERLAY: Float = 5f
     const val AVATAR_Z_INDEX_IN_OVERLAY: Float = 6f
 
     /**
      * Gate for keeping MainPage's outer floating bottom dock hidden while a detail page
-     * is still covering the screen or actively being finger-dragged via predictive back,
-     * then syncing its reveal into the final landing tail so it never lags behind.
+     * covers the screen or is actively finger-dragged via predictive back, then revealing it
+     * in sync with the final landing tail of a shared thread container return.
      */
     fun shouldShowMainFloatingDock(
         isOnMainDestination: Boolean,
         isPredictiveBackActive: Boolean,
-        isSharedTransitionActive: Boolean,
         isReturnSettling: Boolean = false,
     ): Boolean {
         if (!isOnMainDestination) return false
-        if (isPredictiveBackActive || isSharedTransitionActive || isReturnSettling) return false
+        if (isPredictiveBackActive || isReturnSettling) return false
         return true
     }
 
     /**
      * Bidirectional container transform lifecycle gate:
-     * - Keep [activeThreadCardKey] alive for the ENTIRE stay on `Destination.Thread` (whether unloaded,
-     *   fully loaded for 10s+, or scrolled down many floors) so returning always matches the originating card.
-     * - While leaving `Destination.Thread`, keep it alive until both the shared transition AND any active
-     *   predictive-back gesture have fully settled, then clear it.
+     * - Keep [activeThreadCardKey] alive for the ENTIRE stay on `Destination.Thread` (unloaded,
+     *   fully loaded for 10s+, or scrolled down) so returning always matches the originating card.
+     * - While leaving `Destination.Thread`, keep it alive until both the shared transition AND any
+     *   active predictive-back gesture have fully settled, then clear it.
      */
     fun shouldKeepThreadSharedKey(
         isOnThreadDestination: Boolean,
@@ -189,29 +210,31 @@ object ThreadSharedContainerGeometry {
         private val path = Path()
     }
 
-    fun pageOpenEnterTransition(): EnterTransition = fadeIn(
+    fun cardOpenExitTransition(): ExitTransition = fadeOut(
         animationSpec = tween(
-            durationMillis = OPEN_PAGE_FADE_IN_DURATION_MS,
-            delayMillis = OPEN_PAGE_FADE_IN_DELAY_MS,
-            easing = FastOutSlowInEasing,
-        ),
-        initialAlpha = 0f,
-    )
-
-    fun pageReturnCrossDissolveExitTransition(): ExitTransition = fadeOut(
-        animationSpec = tween(
-            durationMillis = RETURN_CROSS_DISSOLVE_DURATION_MS,
-            delayMillis = RETURN_CROSS_DISSOLVE_DELAY_MS,
+            durationMillis = OPEN_CARD_FADE_OUT_DURATION_MS,
+            delayMillis = OPEN_CARD_FADE_OUT_DELAY_MS,
             easing = FastOutSlowInEasing,
         ),
         targetAlpha = 0f,
     )
+
+    fun cardReturnEnterTransition(): EnterTransition = fadeIn(
+        animationSpec = tween(
+            durationMillis = RETURN_CARD_FADE_IN_DURATION_MS,
+            delayMillis = RETURN_CARD_FADE_IN_DELAY_MS,
+            easing = FastOutSlowInEasing,
+        ),
+        initialAlpha = 0f,
+    )
 }
 
 /**
- * Bottom shared container on [FeedCard] (`z = 4f`):
- * Always stays 100% vivid and opaque (`EnterTransition.None`, `ExitTransition.None`) with solid
- * `m3eCardContainer` backing so there is never a blank white void on either open or return.
+ * Top shared container on [FeedCard] (`z = 5f`):
+ * - Open: starts 100% vivid opaque on frame 0 and fades directly `1 -> 0` in `0..95ms`.
+ * - Return: waits `0..40ms` while the opaque `ThreadPage` clears the status bar, then
+ *   cross-dissolves `0 -> 1` in `40..125ms` directly over vivid `ThreadPage` (zero white wash).
+ * - Does NOT paint a square background outside `FeedCard`'s own rounded card shape.
  */
 @Composable
 fun Modifier.threadContainerSharedBounds(
@@ -229,8 +252,8 @@ fun Modifier.threadContainerSharedBounds(
         Modifier.sharedBounds(
             sharedContentState = rememberSharedContentState(key = resolvedKey),
             animatedVisibilityScope = LocalNavAnimatedContentScope.current,
-            enter = EnterTransition.None,
-            exit = ExitTransition.None,
+            enter = ThreadSharedContainerGeometry.cardReturnEnterTransition(),
+            exit = ThreadSharedContainerGeometry.cardOpenExitTransition(),
             boundsTransform = ThreadSharedContainerGeometry.ThreadBoundsTransform,
             resizeMode = ResizeMode.scaleToBounds(
                 contentScale = ContentScale.FillWidth,
@@ -241,48 +264,101 @@ fun Modifier.threadContainerSharedBounds(
             zIndexInOverlay = zIndexInOverlay,
             clipInOverlayDuringTransition = ThreadSharedContainerGeometry.CardToPageOverlayClip,
         )
-            .background(MaterialTheme.colorScheme.m3eCardContainer)
     }
 }
 
 /**
- * Top shared container on [ThreadPage] (`z = 5f`):
- * - Open: immediately cross-dissolves (`0..100ms`, `delay = 0`) over the vivid `FeedCard` below.
- * - Return: stays 100% vivid opaque during `0..85ms` while contracting ~70% toward `FeedCard`'s
- *   exact slot (zero status-bar overlap, zero double-image stacking), then directly cross-dissolves
- *   (`85..185ms`) onto the vivid `FeedCard` below (zero 200ms blank white void).
- * - When `activeThreadCardKey == null` (no originating card), returns plain `.background(pageCanvas)`
- *   so fallback full-width right slide stays 100% vivid opaque.
+ * Root shared container wrapper for [ThreadPage]:
+ * - Owns the 100% opaque, full-bounds `m3eCardContainer` backing at `z = 4f` with
+ *   `EnterTransition.None` / `ExitTransition.None` so NO underlying feed card or semi-transparent
+ *   reply can ever bleed through during either open or return.
+ * - Fades ONLY its inner content (`1 -> 0` over `85..145ms` on exit) when `isMatchFound == true`,
+ *   driven directly by `LocalNavAnimatedContentScope.current.transition` so both tap-back and
+ *   predictive-back `SeekableTransitionState` finger dragging stay 1:1 synchronized and reversible.
+ * - When `activeThreadCardKey == null` or `isMatchFound == false` (notifications/deep-links/off-screen
+ *   fallback), inner content stays 100% vivid opaque (`alpha = 1f`) for crisp solid right slide-out.
  */
 @Composable
-fun Modifier.threadPageTargetSharedBounds(
+fun ThreadSharedContainerRoot(
     candidateCardKey: String?,
-): Modifier = composed {
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
     val pageCanvas = MaterialTheme.colorScheme.m3ePageCanvas
-    if (rememberM3EReduceMotion()) return@composed Modifier.background(pageCanvas)
-    val coordinator = LocalHeroTransitionCoordinator.current ?: return@composed Modifier.background(pageCanvas)
-    val resolvedKey = ThreadSharedContainerGeometry.resolveSharedCardKey(
-        candidateCardKey = candidateCardKey,
-        activeThreadCardKey = coordinator.activeThreadCardKey,
-    ) ?: return@composed Modifier.background(pageCanvas)
-    val sharedTransitionScope = LocalSharedTransitionScope.current ?: return@composed Modifier.background(pageCanvas)
-    with(sharedTransitionScope) {
-        Modifier.sharedBounds(
-            sharedContentState = rememberSharedContentState(key = resolvedKey),
-            animatedVisibilityScope = LocalNavAnimatedContentScope.current,
-            enter = ThreadSharedContainerGeometry.pageOpenEnterTransition(),
-            exit = ThreadSharedContainerGeometry.pageReturnCrossDissolveExitTransition(),
-            boundsTransform = ThreadSharedContainerGeometry.ThreadBoundsTransform,
-            resizeMode = ResizeMode.scaleToBounds(
-                contentScale = ContentScale.FillWidth,
-                alignment = Alignment.TopCenter,
-            ),
-            placeholderSize = PlaceholderSize.ContentSize,
-            renderInOverlayDuringTransition = true,
-            zIndexInOverlay = ThreadSharedContainerGeometry.PAGE_Z_INDEX_IN_OVERLAY,
-            clipInOverlayDuringTransition = ThreadSharedContainerGeometry.CardToPageOverlayClip,
+    val cardContainer = MaterialTheme.colorScheme.m3eCardContainer
+    val reduceMotion = rememberM3EReduceMotion()
+    val coordinator = LocalHeroTransitionCoordinator.current
+    val resolvedKey = if (reduceMotion || coordinator == null) {
+        null
+    } else {
+        ThreadSharedContainerGeometry.resolveSharedCardKey(
+            candidateCardKey = candidateCardKey,
+            activeThreadCardKey = coordinator.activeThreadCardKey,
         )
-            .background(pageCanvas)
+    }
+    val sharedTransitionScope = LocalSharedTransitionScope.current
+    if (resolvedKey == null || sharedTransitionScope == null) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(pageCanvas),
+            content = content,
+        )
+        return
+    }
+
+    val navAnimatedScope = LocalNavAnimatedContentScope.current
+    val contentAlpha by navAnimatedScope.transition.animateFloat(
+        transitionSpec = {
+            if (targetState == EnterExitState.PostExit) {
+                tween(
+                    durationMillis = ThreadSharedContainerGeometry.RETURN_PAGE_CONTENT_FADE_DURATION_MS,
+                    delayMillis = ThreadSharedContainerGeometry.RETURN_PAGE_CONTENT_FADE_DELAY_MS,
+                    easing = FastOutSlowInEasing,
+                )
+            } else {
+                // Keep inner content crisp (1f) during open and cancel bounce-back.
+                tween(durationMillis = 0)
+            }
+        },
+        label = "ThreadSharedContentAlpha",
+    ) { state ->
+        if (state == EnterExitState.PostExit) 0f else 1f
+    }
+
+    with(sharedTransitionScope) {
+        val sharedContentState = rememberSharedContentState(key = resolvedKey)
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .sharedBounds(
+                    sharedContentState = sharedContentState,
+                    animatedVisibilityScope = navAnimatedScope,
+                    enter = EnterTransition.None,
+                    exit = ExitTransition.None,
+                    boundsTransform = ThreadSharedContainerGeometry.ThreadBoundsTransform,
+                    resizeMode = ResizeMode.scaleToBounds(
+                        contentScale = ContentScale.FillWidth,
+                        alignment = Alignment.TopCenter,
+                    ),
+                    placeholderSize = PlaceholderSize.ContentSize,
+                    renderInOverlayDuringTransition = true,
+                    zIndexInOverlay = ThreadSharedContainerGeometry.PAGE_Z_INDEX_IN_OVERLAY,
+                    clipInOverlayDuringTransition = ThreadSharedContainerGeometry.CardToPageOverlayClip,
+                )
+                .background(cardContainer),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        // Only fade inner content when an actual FeedCard match exists on screen.
+                        // Unmatched fallback slides (deep-link/notification) remain 100% vivid opaque.
+                        alpha = if (sharedContentState.isMatchFound) contentAlpha else 1f
+                    },
+                content = content,
+            )
+        }
     }
 }
 
@@ -317,8 +393,7 @@ fun Modifier.threadAvatarSharedElement(
             placeholderSize = PlaceholderSize.ContentSize,
             renderInOverlayDuringTransition = true,
             zIndexInOverlay = ThreadSharedContainerGeometry.AVATAR_Z_INDEX_IN_OVERLAY,
-            clipInOverlayDuringTransition = OverlayClip(androidx.compose.foundation.shape.CircleShape),
+            clipInOverlayDuringTransition = OverlayClip(CircleShape),
         )
     }
 }
-

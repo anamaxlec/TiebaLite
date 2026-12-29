@@ -188,22 +188,30 @@ class ThreadSharedContainerTest {
         ) as androidx.compose.animation.core.TweenSpec
         assertEquals(ThreadSharedContainerGeometry.CONTAINER_DURATION_MS, spec.durationMillis)
         assertTrue(ThreadSharedContainerGeometry.CONTAINER_DURATION_MS in 260..320)
-        // Open invariant: immediate crisp cross-dissolve (delay == 0, <= 120ms) eliminates white mist wash.
-        assertEquals(0, ThreadSharedContainerGeometry.OPEN_PAGE_FADE_IN_DELAY_MS)
-        assertTrue(ThreadSharedContainerGeometry.OPEN_PAGE_FADE_IN_DURATION_MS in 70..120)
-        // Return invariant: ThreadPage stays 100% vivid opaque during initial contraction (delay >= 75ms)
-        // so it occludes FeedCard (no status-bar overlap or double-stacking), then directly cross-dissolves
-        // in <= 120ms onto already-vivid FeedCard underneath (zero 200ms blank white void).
-        assertTrue(ThreadSharedContainerGeometry.RETURN_CROSS_DISSOLVE_DELAY_MS in 75..105)
-        assertTrue(ThreadSharedContainerGeometry.RETURN_CROSS_DISSOLVE_DURATION_MS in 80..120)
+        // Open invariant: FeedCard fades out immediately (delay == 0, <= 120ms) on top of vivid ThreadPage.
+        assertEquals(0, ThreadSharedContainerGeometry.OPEN_CARD_FADE_OUT_DELAY_MS)
+        assertTrue(ThreadSharedContainerGeometry.OPEN_CARD_FADE_OUT_DURATION_MS in 70..120)
+        // Return invariant: FeedCard (z=5f) fades in (40..125ms) BEFORE ThreadPage inner content fades
+        // out (85..145ms) so cardAlpha + pageAlpha >= 1f at every millisecond (zero white wash/void,
+        // zero bleed-through replies).
+        assertTrue(ThreadSharedContainerGeometry.RETURN_CARD_FADE_IN_DELAY_MS in 30..60)
+        assertTrue(ThreadSharedContainerGeometry.RETURN_CARD_FADE_IN_DURATION_MS in 70..105)
+        assertTrue(ThreadSharedContainerGeometry.RETURN_PAGE_CONTENT_FADE_DELAY_MS in 70..105)
+        assertTrue(ThreadSharedContainerGeometry.RETURN_PAGE_CONTENT_FADE_DURATION_MS in 45..80)
         assertTrue(
-            ThreadSharedContainerGeometry.RETURN_CROSS_DISSOLVE_DELAY_MS +
-                ThreadSharedContainerGeometry.RETURN_CROSS_DISSOLVE_DURATION_MS <
+            ThreadSharedContainerGeometry.RETURN_PAGE_CONTENT_FADE_DELAY_MS >=
+                ThreadSharedContainerGeometry.RETURN_CARD_FADE_IN_DELAY_MS +
+                ThreadSharedContainerGeometry.RETURN_CARD_FADE_IN_DURATION_MS / 2,
+        )
+        assertTrue(
+            ThreadSharedContainerGeometry.RETURN_PAGE_CONTENT_FADE_DELAY_MS +
+                ThreadSharedContainerGeometry.RETURN_PAGE_CONTENT_FADE_DURATION_MS <
                 ThreadSharedContainerGeometry.CONTAINER_DURATION_MS,
         )
-        // Dock reveal syncs into final landing tail (never stalling 380-400ms after landing).
-        assertTrue(ThreadSharedContainerGeometry.RETURN_DOCK_REVEAL_DELAY_MS in 140L..220L)
-        assertTrue(ThreadSharedContainerGeometry.PAGE_Z_INDEX_IN_OVERLAY > ThreadSharedContainerGeometry.CONTAINER_Z_INDEX_IN_OVERLAY)
+        // Dock reveal syncs into final landing tail.
+        assertTrue(ThreadSharedContainerGeometry.RETURN_DOCK_REVEAL_DELAY_MS in 160L..240L)
+        // Solid ThreadPage backing stays below FeedCard so FeedCard always cross-dissolves cleanly on top.
+        assertTrue(ThreadSharedContainerGeometry.CONTAINER_Z_INDEX_IN_OVERLAY > ThreadSharedContainerGeometry.PAGE_Z_INDEX_IN_OVERLAY)
     }
 
     @Test
@@ -244,7 +252,6 @@ class ThreadSharedContainerTest {
             ThreadSharedContainerGeometry.shouldShowMainFloatingDock(
                 isOnMainDestination = true,
                 isPredictiveBackActive = false,
-                isSharedTransitionActive = false,
                 isReturnSettling = false,
             )
         )
@@ -252,7 +259,6 @@ class ThreadSharedContainerTest {
             ThreadSharedContainerGeometry.shouldShowMainFloatingDock(
                 isOnMainDestination = false,
                 isPredictiveBackActive = false,
-                isSharedTransitionActive = false,
                 isReturnSettling = false,
             )
         )
@@ -260,7 +266,6 @@ class ThreadSharedContainerTest {
             ThreadSharedContainerGeometry.shouldShowMainFloatingDock(
                 isOnMainDestination = true,
                 isPredictiveBackActive = true,
-                isSharedTransitionActive = false,
                 isReturnSettling = false,
             )
         )
@@ -268,15 +273,6 @@ class ThreadSharedContainerTest {
             ThreadSharedContainerGeometry.shouldShowMainFloatingDock(
                 isOnMainDestination = true,
                 isPredictiveBackActive = false,
-                isSharedTransitionActive = true,
-                isReturnSettling = false,
-            )
-        )
-        assertFalse(
-            ThreadSharedContainerGeometry.shouldShowMainFloatingDock(
-                isOnMainDestination = true,
-                isPredictiveBackActive = false,
-                isSharedTransitionActive = false,
                 isReturnSettling = true,
             )
         )

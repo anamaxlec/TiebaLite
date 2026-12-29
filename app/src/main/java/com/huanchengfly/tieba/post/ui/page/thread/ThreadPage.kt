@@ -169,7 +169,7 @@ import com.huanchengfly.tieba.post.core.navigation.popUpNavigate
 import com.huanchengfly.tieba.post.core.ui.ProvideContentColor
 import com.huanchengfly.tieba.post.core.ui.animation.FadedVisibility
 import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
-import com.huanchengfly.tieba.post.ui.common.threadPageTargetSharedBounds
+import com.huanchengfly.tieba.post.ui.common.ThreadSharedContainerRoot
 import com.huanchengfly.tieba.post.core.ui.animation.animateEnterExit
 import com.huanchengfly.tieba.post.core.ui.animation.defaultVerticalEnterTransition
 import com.huanchengfly.tieba.post.core.ui.animation.defaultVerticalExitTransition
@@ -465,27 +465,16 @@ fun ThreadPage(
     val resolvedSharedCardKey = preview?.cardKey?.takeIf {
         it == com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.threadCardContainer(threadId)
     } ?: com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys.threadCardContainer(threadId)
-    val pageBackgroundColor = MaterialTheme.colorScheme.m3ePageCanvas
-    // When official sharedBounds container transition is possible, apply sharedBounds at the ThreadPage
-    // root (covering top bar + content + bottom dock, so the WHOLE page is the shared container) and let
-    // its own OverlayClip draw the solid surface; do NOT paint an extra full-screen background outside it.
-    val reduceMotion = rememberM3EReduceMotion()
-    val hasSharedScope = !reduceMotion && LocalSharedTransitionScope.current != null
-    // Single root sharedBounds container (solid m3ePageCanvas + 20dp<->0dp OverlayClip):
-    // direct cross-dissolve onto vivid FeedCard underneath without fading inner content into a white void.
-    val rootModifier = Modifier
-        .fillMaxSize()
-        .then(modifier)
-        .then(
-            if (hasSharedScope) {
-                Modifier.threadPageTargetSharedBounds(candidateCardKey = resolvedSharedCardKey)
-            } else {
-                Modifier.background(pageBackgroundColor)
-            }
-        )
 
+    // Single root sharedBounds container (solid opaque m3eCardContainer backing at z=4f with
+    // 20dp<->0dp OverlayClip): fades inner content smoothly into the solid shell ONLY when a
+    // matching FeedCard exists, preventing bleed-through replies and blank white voids.
+    ThreadSharedContainerRoot(
+        candidateCardKey = resolvedSharedCardKey,
+        modifier = modifier,
+    ) {
     MyScaffold(
-        modifier = rootModifier,
+        modifier = Modifier.fillMaxSize(),
         useMD2Layout = MaterialTheme.colorScheme.isTranslucent,
         topBar = {
             CenterAlignedTopAppBar(
@@ -1223,6 +1212,7 @@ fun ThreadPage(
 
                 // Reading progress resume is now integrated directly into the left capsule ("继续 xL").
         }
+    }
     }
 }
 

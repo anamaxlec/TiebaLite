@@ -328,6 +328,9 @@ fun AggregateHomePage(
         }.collect { (scrolledAway, fraction, noMotion) ->
             if (scrolledAway && fraction < 1f) {
                 settleCollapseTo(1f, immediate = noMotion)
+            } else if (!scrolledAway && fraction <= 0.001f) {
+                // Guarantee the floating dock is always visible when resting at the absolute top of Home.
+                dockState?.show()
             } else if (noMotion) {
                 collapseFraction = if (atListTop()) 0f else 1f
             }

@@ -684,7 +684,7 @@ fun FeedCard(
         onLongClick = onLongClick,
         modifier = modifier
             // Official Jetpack Compose sharedBounds: attached ONLY to the single FeedCard matching
-            // activeThreadCardKey; always stays 100% vivid opaque (zero blank white void).
+            // activeThreadCardKey; cross-dissolves at z=5f over ThreadPage's opaque solid shell (z=4f).
             .threadContainerSharedBounds(candidateCardKey = resolvedCardBoundsKey)
             .onCase(cardDivider) { cardBottomDivider(DividerDefaults.color) },
     )
