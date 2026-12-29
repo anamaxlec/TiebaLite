@@ -97,7 +97,6 @@ import com.huanchengfly.tieba.post.core.network.model.protos.VideoInfo
 import com.huanchengfly.tieba.post.core.ui.ProvideContentColorTextStyle
 import com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys
 import com.huanchengfly.tieba.post.core.ui.animation.LocalFeedHeroScope
-import com.huanchengfly.tieba.post.ui.common.threadCardContentFade
 import com.huanchengfly.tieba.post.ui.common.threadContainerSharedBounds
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.ui.sharedForumAvatar
@@ -589,112 +588,106 @@ fun FeedCard(
         com.huanchengfly.tieba.post.core.designsystem.theme.M3EFeedTokens.contentStartIndent(false, avatarWidth = 32.dp, avatarGap = 10.dp)
     } else 0.dp
 
-    Box(
-        modifier = modifier
-            // Official Jetpack Compose sharedBounds outer solid shell: attached ONLY to the single
-            // FeedCard matching activeThreadCardKey in HeroTransitionCoordinator.
-            .threadContainerSharedBounds(candidateCardKey = resolvedCardBoundsKey)
-            .onCase(cardDivider) { cardBottomDivider(DividerDefaults.color) },
-    ) {
-        Card(
-            header = {
-                SharedTransitionUserHeader(
-                    user = thread.author,
-                    extraKey = userTransitionKey,
-                    desc = remember(thread.lastTimeMill) { DateTimeUtils.getRelativeTimeString(context, thread.lastTimeMill) },
-                    onClick = { onClickUser(thread) },
-                    content = {
-                        if (thread.isGood) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                modifier = Modifier.padding(end = 6.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.tip_good),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                        dislikeAction?.invoke(this)
-                    }
-                )
-            },
-            content = {
-                Column(modifier = Modifier.padding(start = contentIndent)) {
-                    if (!thread.content.isNullOrEmpty()) {
-                        PbContentText(
-                            text = thread.content,
-                            modifier = Modifier.fillMaxWidth(),
-                            fontSize = 14.sp,
-                            lineSpacing = 0.6.sp,
-                            overflow = TextOverflow.Ellipsis,
-                            maxLines = 3,
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                    }
-
-                    ThreadMedia(
-                        forumId = forumId,
-                        forumName = forumName,
-                        threadId = thread.id,
-                        medias = thread.medias ?: emptyList(),
-                        videoInfo = thread.video,
-                    )
-
-                    thread.originThreadInfo?.let {
-                        OriginThreadCard(
-                            originThreadInfo = it,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { onClickOriginThread(it.item) },
-                        )
-                    }
-                }
-            },
-            action = {
-                Row(
-                    modifier = Modifier.padding(start = contentIndent).fillMaxWidth().padding(top = 6.dp).heightIn(min = 26.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(modifier = Modifier.weight(1.0f)) {
-                        if (onClickForum != null) {
-                            ForumInfoChip(
-                                forumName = forumName,
-                                avatarUrl = forumAvatar,
-                                transitionKey = forumTransitionKey,
-                                onClick = { onClickForum(thread) }
+    Card(
+        header = {
+            SharedTransitionUserHeader(
+                user = thread.author,
+                extraKey = userTransitionKey,
+                desc = remember(thread.lastTimeMill) { DateTimeUtils.getRelativeTimeString(context, thread.lastTimeMill) },
+                onClick = { onClickUser(thread) },
+                content = {
+                    if (thread.isGood) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(end = 6.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.tip_good),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             )
                         }
                     }
-
-                    ThreadActionButtonRow(
-                        shares = thread.shareNum,
-                        replies = thread.replyNum,
-                        likes = thread.like.count,
-                        liked = thread.like.liked,
-                        onShareClicked = {
-                            val userName = thread.author.name
-                            TiebaUtil.shareThread(context, thread.title, thread.id, userName)
-                        },
-                        onReplyClicked = if (LocalHabitSettings.current.hideReply) {
-                            null
-                        } else {
-                            { onClickReply(thread) }
-                        },
-                        onAgreeClicked = { onLike(thread) }
+                    dislikeAction?.invoke(this)
+                }
+            )
+        },
+        content = {
+            Column(modifier = Modifier.padding(start = contentIndent)) {
+                if (!thread.content.isNullOrEmpty()) {
+                    PbContentText(
+                        text = thread.content,
+                        modifier = Modifier.fillMaxWidth(),
+                        fontSize = 14.sp,
+                        lineSpacing = 0.6.sp,
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 3,
+                        style = MaterialTheme.typography.bodyLarge
                     )
                 }
-            },
-            onClick = { onClick(thread) },
-            onLongClick = onLongClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .threadCardContentFade(candidateCardKey = resolvedCardBoundsKey),
-        )
-    }
+
+                ThreadMedia(
+                    forumId = forumId,
+                    forumName = forumName,
+                    threadId = thread.id,
+                    medias = thread.medias ?: emptyList(),
+                    videoInfo = thread.video,
+                )
+
+                thread.originThreadInfo?.let {
+                    OriginThreadCard(
+                        originThreadInfo = it,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { onClickOriginThread(it.item) },
+                    )
+                }
+            }
+        },
+        action = {
+            Row(
+                modifier = Modifier.padding(start = contentIndent).fillMaxWidth().padding(top = 6.dp).heightIn(min = 26.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1.0f)) {
+                    if (onClickForum != null) {
+                        ForumInfoChip(
+                            forumName = forumName,
+                            avatarUrl = forumAvatar,
+                            transitionKey = forumTransitionKey,
+                            onClick = { onClickForum(thread) }
+                        )
+                    }
+                }
+
+                ThreadActionButtonRow(
+                    shares = thread.shareNum,
+                    replies = thread.replyNum,
+                    likes = thread.like.count,
+                    liked = thread.like.liked,
+                    onShareClicked = {
+                        val userName = thread.author.name
+                        TiebaUtil.shareThread(context, thread.title, thread.id, userName)
+                    },
+                    onReplyClicked = if (LocalHabitSettings.current.hideReply) {
+                        null
+                    } else {
+                        { onClickReply(thread) }
+                    },
+                    onAgreeClicked = { onLike(thread) }
+                )
+            }
+        },
+        onClick = { onClick(thread) },
+        onLongClick = onLongClick,
+        modifier = modifier
+            // Official Jetpack Compose sharedBounds: attached ONLY to the single FeedCard matching
+            // activeThreadCardKey; always stays 100% vivid opaque (zero blank white void).
+            .threadContainerSharedBounds(candidateCardKey = resolvedCardBoundsKey)
+            .onCase(cardDivider) { cardBottomDivider(DividerDefaults.color) },
+    )
 }
 
 @Composable

@@ -169,7 +169,6 @@ import com.huanchengfly.tieba.post.core.navigation.popUpNavigate
 import com.huanchengfly.tieba.post.core.ui.ProvideContentColor
 import com.huanchengfly.tieba.post.core.ui.animation.FadedVisibility
 import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
-import com.huanchengfly.tieba.post.ui.common.threadPageContentFade
 import com.huanchengfly.tieba.post.ui.common.threadPageTargetSharedBounds
 import com.huanchengfly.tieba.post.core.ui.animation.animateEnterExit
 import com.huanchengfly.tieba.post.core.ui.animation.defaultVerticalEnterTransition
@@ -472,9 +471,8 @@ fun ThreadPage(
     // its own OverlayClip draw the solid surface; do NOT paint an extra full-screen background outside it.
     val reduceMotion = rememberM3EReduceMotion()
     val hasSharedScope = !reduceMotion && LocalSharedTransitionScope.current != null
-    // Outer Box carries the 100% solid sharedBounds shell (m3ePageCanvas + rounded OverlayClip);
-    // inner MyScaffold dissolves out into that solid shell during Phase 1 (0..130ms) of return so
-    // FeedCard never overlaps ThreadPage content or the status bar.
+    // Single root sharedBounds container (solid m3ePageCanvas + 20dp<->0dp OverlayClip):
+    // direct cross-dissolve onto vivid FeedCard underneath without fading inner content into a white void.
     val rootModifier = Modifier
         .fillMaxSize()
         .then(modifier)
@@ -486,17 +484,8 @@ fun ThreadPage(
             }
         )
 
-    Box(modifier = rootModifier) {
     MyScaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .then(
-                if (hasSharedScope) {
-                    Modifier.threadPageContentFade(candidateCardKey = resolvedSharedCardKey)
-                } else {
-                    Modifier
-                }
-            ),
+        modifier = rootModifier,
         useMD2Layout = MaterialTheme.colorScheme.isTranslucent,
         topBar = {
             CenterAlignedTopAppBar(
@@ -1234,7 +1223,6 @@ fun ThreadPage(
 
                 // Reading progress resume is now integrated directly into the left capsule ("继续 xL").
         }
-    }
     }
 }
 

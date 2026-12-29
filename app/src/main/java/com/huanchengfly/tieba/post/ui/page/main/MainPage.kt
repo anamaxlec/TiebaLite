@@ -303,8 +303,9 @@ fun MainPage(
         remember(portrait) { portrait?.takeIf { it.isNotBlank() }?.let { StringUtil.getAvatarUrl(it) } }
     }
 
-    // Hoisted so the outer M3EFloatingNavDock stays hidden until predictive-back / sharedBounds /
-    // solid slide-out return transitions have fully settled (never overlapping a retreating ThreadPage).
+    // Hoisted so the outer M3EFloatingNavDock stays hidden while ThreadPage is still covering the
+    // screen or actively finger-dragged, then reveals cleanly in sync with the final landing tail
+    // (~200ms) instead of stalling 400ms after the card has already landed.
     val predictiveBackVisualState = rememberPredictiveBackVisualState()
     var isSharedTransitionActive by remember { mutableStateOf(false) }
     var wasOnMainDestination by remember { mutableStateOf(navigationState.currentKey is MainDestination) }
@@ -314,7 +315,7 @@ fun MainPage(
         if (nowOnMain && !wasOnMainDestination) {
             isReturningToMainSettling = true
             kotlinx.coroutines.delay(
-                com.huanchengfly.tieba.post.ui.common.ThreadSharedContainerGeometry.CONTAINER_DURATION_MS.toLong()
+                com.huanchengfly.tieba.post.ui.common.ThreadSharedContainerGeometry.RETURN_DOCK_REVEAL_DELAY_MS
             )
             isReturningToMainSettling = false
         } else if (!nowOnMain) {
@@ -510,14 +511,14 @@ fun MainPage(
                 // Pure tonal opaque surfaceContainerHigh so cards/images scrolling behind never muddy the dock.
                 val dockContainerColor = extendedColorScheme.colorScheme.m3eFloatingContainer
 
-                // Hide floating dock instantly (alpha=0) while a non-top-level destination such as ThreadPage
-                // is entering, settled, OR still retreating via predictive-back / sharedBounds pop, so the
-                // dock never floats above the sharedBounds flight or collides with ThreadPage's bottom capsule.
+                // Hide floating dock while a non-top-level destination is active, actively finger-dragged
+                // via predictive back, or in the first ~200ms of return contraction; reveal smoothly in
+                // sync with the final ~80ms landing tail so it never lags 400ms behind the settled page.
                 val isOnMainDestination = navigationState.currentKey is MainDestination
                 val showFloatingDockNow = com.huanchengfly.tieba.post.ui.common.ThreadSharedContainerGeometry.shouldShowMainFloatingDock(
                     isOnMainDestination = isOnMainDestination,
-                    isPredictiveBackActive = predictiveBackVisualState.activeEdge != null,
-                    isSharedTransitionActive = isSharedTransitionActive,
+                    isPredictiveBackActive = predictiveBackVisualState.fingerDown,
+                    isSharedTransitionActive = isSharedTransitionActive && isReturningToMainSettling,
                     isReturnSettling = isReturningToMainSettling,
                 )
                 M3EFloatingNavDock(

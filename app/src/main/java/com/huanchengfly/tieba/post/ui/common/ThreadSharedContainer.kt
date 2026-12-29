@@ -9,7 +9,6 @@ import androidx.compose.animation.SharedTransitionScope.PlaceholderSize
 import androidx.compose.animation.SharedTransitionScope.ResizeMode
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,37 +34,42 @@ import com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordina
 import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
 
 /**
- * Pure geometry, phased cross-fade timing, and lifecycle gates for the official M3E bidirectional
- * `sharedBounds` thread container transform (`FeedCard <-> ThreadPage`).
- * Kept free of Compose composition so all invariants are directly unit-testable.
+ * Pure geometry, direct cross-dissolve timing, and lifecycle gates for the official M3E
+ * bidirectional `sharedBounds` thread container transform (`FeedCard <-> ThreadPage`).
+ *
+ * Design invariant (zero white blank hole, zero double-image stacking, zero status-bar overlap):
+ * - Bottom `FeedCard` (`z = 4f`) ALWAYS stays 100% vivid and opaque (`alpha = 1f`), never faded to blank.
+ * - Top `ThreadPage` (`z = 5f`) keeps a 100% solid `m3ePageCanvas` backing clipped by `20dp <-> 0dp`
+ *   [CardToPageOverlayClip] and NEVER fades its inner content independently into a blank white shell:
+ *   - Open (`FeedCard -> ThreadPage`): `ThreadPage` cross-dissolves directly `0 -> 1` in `0..100ms`
+ *     (`delay = 0`) on top of the vivid `FeedCard` underneath (zero white mist wash).
+ *   - Return (`ThreadPage -> FeedCard`): `ThreadPage` stays 100% vivid opaque (`alpha = 1f`) during
+ *     `0..85ms` while Emphasized deceleration contracts bounds ~70% straight toward `FeedCard`'s slot
+ *     (occluding `FeedCard` so it never overlaps the status bar or double-stacks), then directly
+ *     cross-dissolves `1 -> 0` in `85..185ms` onto the already-vivid `FeedCard` underneath.
  */
 object ThreadSharedContainerGeometry {
     const val CARD_CORNER_DP: Float = 20f
     const val PAGE_CORNER_DP: Float = 0f
-    const val CONTAINER_DURATION_MS: Int = 380
+    const val CONTAINER_DURATION_MS: Int = 290
 
-    // Official Material 3 Emphasized deceleration curve: by ~160ms (~42% elapsed), bounds have
-    // already contracted ~78% toward the originating FeedCard slot (well below status bar & top cards)
-    // before the solid shell unveils FeedCard underneath.
+    // Material 3 Emphasized deceleration curve: fast, snappy contraction (~70% by 85ms, ~93% by 185ms).
     val CONTAINER_BOUNDS_EASING: androidx.compose.animation.core.Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-    // Forward open (FeedCard [z=4f] -> ThreadPage [z=5f]) inside the 100% opaque shell:
-    // Phase 1 (0..70ms): FeedCard inner content dissolves into its solid m3eCardContainer shell.
-    // Phase 2 (45..155ms): ThreadPage (solid m3ePageCanvas + instant 1L preview) emerges on top.
-    const val OPEN_CARD_CONTENT_FADE_OUT_MS: Int = 70
-    const val OPEN_PAGE_FADE_IN_DELAY_MS: Int = 45
-    const val OPEN_PAGE_FADE_IN_DURATION_MS: Int = 110
+    // Forward open (FeedCard [z=4f] -> ThreadPage [z=5f]): immediate crisp cross-dissolve (zero white mist).
+    const val OPEN_PAGE_FADE_IN_DELAY_MS: Int = 0
+    const val OPEN_PAGE_FADE_IN_DURATION_MS: Int = 100
 
-    // Return collapse (ThreadPage [z=5f] -> FeedCard [z=4f]) inside the 100% opaque shell:
-    // - FeedCard (bottom, z=4f) stays alpha = 1f (100% solid m3eCardContainer + content) safely occluded.
-    // - Phase 1 (0..150ms): ThreadPage inner content dissolves into its solid m3ePageCanvas shell while
-    //   ThreadPage's outer shell stays 100% opaque alpha = 1f and contracts ~78% toward the card slot
-    //   (zero status-bar overlap, zero double-image stacking, zero translucent white wash over Home).
-    // - Phase 2 (160..290ms): Once ThreadPage content is gone and bounds have contracted close to
-    //   FeedCard's slot, ThreadPage's solid shell fades 1 -> 0, unveiling crisp opaque FeedCard underneath!
-    const val RETURN_PAGE_CONTENT_FADE_OUT_MS: Int = 150
-    const val RETURN_SHELL_UNVEIL_DELAY_MS: Int = 160
-    const val RETURN_SHELL_UNVEIL_DURATION_MS: Int = 130
+    // Return collapse (ThreadPage [z=5f] -> FeedCard [z=4f]):
+    // 0..85ms: ThreadPage stays 100% vivid opaque while contracting ~70% toward FeedCard's slot.
+    // 85..185ms: Direct 100ms cross-dissolve from vivid ThreadPage onto already-vivid FeedCard underneath.
+    // 185..290ms: 100% crisp FeedCard finishes final silky deceleration pixels into its list slot.
+    const val RETURN_CROSS_DISSOLVE_DELAY_MS: Int = 85
+    const val RETURN_CROSS_DISSOLVE_DURATION_MS: Int = 100
+
+    // Reveal MainPage's outer floating dock during the final ~80ms landing tail (when FeedCard is
+    // already >95% landed and ThreadPage is alpha=0) instead of waiting 400ms after landing.
+    const val RETURN_DOCK_REVEAL_DELAY_MS: Long = 200L
 
     const val CONTAINER_Z_INDEX_IN_OVERLAY: Float = 4f
     const val PAGE_Z_INDEX_IN_OVERLAY: Float = 5f
@@ -73,7 +77,8 @@ object ThreadSharedContainerGeometry {
 
     /**
      * Gate for keeping MainPage's outer floating bottom dock hidden while a detail page
-     * (such as ThreadPage) is still animating out via predictive back or sharedBounds pop.
+     * is still covering the screen or actively being finger-dragged via predictive back,
+     * then syncing its reveal into the final landing tail so it never lags behind.
      */
     fun shouldShowMainFloatingDock(
         isOnMainDestination: Boolean,
@@ -90,8 +95,8 @@ object ThreadSharedContainerGeometry {
      * Bidirectional container transform lifecycle gate:
      * - Keep [activeThreadCardKey] alive for the ENTIRE stay on `Destination.Thread` (whether unloaded,
      *   fully loaded for 10s+, or scrolled down many floors) so returning always matches the originating card.
-     * - While leaving `Destination.Thread` (returning to Home/Forum), keep it alive until both the
-     *   shared transition AND any active predictive-back gesture have fully settled, then clear it.
+     * - While leaving `Destination.Thread`, keep it alive until both the shared transition AND any active
+     *   predictive-back gesture have fully settled, then clear it.
      */
     fun shouldKeepThreadSharedKey(
         isOnThreadDestination: Boolean,
@@ -126,8 +131,6 @@ object ThreadSharedContainerGeometry {
 
     /**
      * Interpolates the overlay clip corner radius (in dp) from card corner (20dp) toward page corner (0dp).
-     * Keeps generous card rounding through most of the contraction/expansion and settles to crisp 0dp at
-     * full-screen landing.
      */
     fun overlayCornerRadiusDp(
         progress: Float,
@@ -142,8 +145,7 @@ object ThreadSharedContainerGeometry {
 
     /**
      * Progress estimate of an in-flight container from card aspect (~0.95+ feed card, including tall
-     * single-photo cards) to full-screen portrait page aspect (~0.46). Purely geometric so [OverlayClip]
-     * rounds smoothly in both directions without needing extra state.
+     * single-photo cards) to full-screen portrait page aspect (~0.46).
      */
     fun estimateAspectProgress(width: Float, height: Float): Float {
         if (width <= 0f || height <= 0f) return 1f
@@ -187,16 +189,6 @@ object ThreadSharedContainerGeometry {
         private val path = Path()
     }
 
-    fun cardReturnEnterTransition(): EnterTransition = EnterTransition.None
-
-    fun cardOpenContentExitTransition(): ExitTransition = fadeOut(
-        animationSpec = tween(
-            durationMillis = OPEN_CARD_CONTENT_FADE_OUT_MS,
-            easing = LinearEasing,
-        ),
-        targetAlpha = 0f,
-    )
-
     fun pageOpenEnterTransition(): EnterTransition = fadeIn(
         animationSpec = tween(
             durationMillis = OPEN_PAGE_FADE_IN_DURATION_MS,
@@ -206,31 +198,20 @@ object ThreadSharedContainerGeometry {
         initialAlpha = 0f,
     )
 
-    fun pageReturnShellExitTransition(): ExitTransition = fadeOut(
+    fun pageReturnCrossDissolveExitTransition(): ExitTransition = fadeOut(
         animationSpec = tween(
-            durationMillis = RETURN_SHELL_UNVEIL_DURATION_MS,
-            delayMillis = RETURN_SHELL_UNVEIL_DELAY_MS,
+            durationMillis = RETURN_CROSS_DISSOLVE_DURATION_MS,
+            delayMillis = RETURN_CROSS_DISSOLVE_DELAY_MS,
             easing = FastOutSlowInEasing,
-        ),
-        targetAlpha = 0f,
-    )
-
-    fun pageReturnContentExitTransition(): ExitTransition = fadeOut(
-        animationSpec = tween(
-            durationMillis = RETURN_PAGE_CONTENT_FADE_OUT_MS,
-            easing = LinearEasing,
         ),
         targetAlpha = 0f,
     )
 }
 
 /**
- * Outer shared container shell on [FeedCard]:
- * - Forward open (exiting on bottom): `exit = ExitTransition.None` + `RemeasureToBounds` + solid
- *   `m3eCardContainer` background guarantees a 100% opaque expanding rounded shell filling all bounds.
- * - Return collapse (entering on top): stays `alpha = 0f` during Phase 1 (`0..135ms`) while
- *   `ThreadPage` contracts and dissolves into its solid shell, then smoothly fades in (`135..275ms`)
- *   once bounds are close to the target FeedCard slot.
+ * Bottom shared container on [FeedCard] (`z = 4f`):
+ * Always stays 100% vivid and opaque (`EnterTransition.None`, `ExitTransition.None`) with solid
+ * `m3eCardContainer` backing so there is never a blank white void on either open or return.
  */
 @Composable
 fun Modifier.threadContainerSharedBounds(
@@ -248,7 +229,7 @@ fun Modifier.threadContainerSharedBounds(
         Modifier.sharedBounds(
             sharedContentState = rememberSharedContentState(key = resolvedKey),
             animatedVisibilityScope = LocalNavAnimatedContentScope.current,
-            enter = ThreadSharedContainerGeometry.cardReturnEnterTransition(),
+            enter = EnterTransition.None,
             exit = ExitTransition.None,
             boundsTransform = ThreadSharedContainerGeometry.ThreadBoundsTransform,
             resizeMode = ResizeMode.scaleToBounds(
@@ -265,34 +246,13 @@ fun Modifier.threadContainerSharedBounds(
 }
 
 /**
- * Inner content phased fade on [FeedCard]: dissolves card text/media into the solid outer card shell
- * during Phase 1 (`0..85ms`) of forward open so FeedCard and ThreadPage content never overlap.
- */
-@Composable
-fun Modifier.threadCardContentFade(
-    candidateCardKey: String?,
-): Modifier = composed {
-    if (rememberM3EReduceMotion()) return@composed Modifier
-    val coordinator = LocalHeroTransitionCoordinator.current ?: return@composed Modifier
-    ThreadSharedContainerGeometry.resolveSharedCardKey(
-        candidateCardKey = candidateCardKey,
-        activeThreadCardKey = coordinator.activeThreadCardKey,
-    ) ?: return@composed Modifier
-    if (LocalSharedTransitionScope.current == null) return@composed Modifier
-    with(LocalNavAnimatedContentScope.current) {
-        Modifier.animateEnterExit(
-            enter = EnterTransition.None,
-            exit = ThreadSharedContainerGeometry.cardOpenContentExitTransition(),
-        )
-    }
-}
-
-/**
- * Outer shared container shell on [ThreadPage]:
- * - Forward open (entering on top): waits during Phase 1 (`0..80ms`), then emerges smoothly (`80..220ms`)
- *   with its solid `m3ePageCanvas` surface and instant 1L preview on top of the solid card shell.
- * - Return collapse (exiting on bottom): `exit = ExitTransition.None` keeps its solid `m3ePageCanvas`
- *   surface 100% opaque throughout the entire return while `OverlayClip` rounds & clips the shrinking box.
+ * Top shared container on [ThreadPage] (`z = 5f`):
+ * - Open: immediately cross-dissolves (`0..100ms`, `delay = 0`) over the vivid `FeedCard` below.
+ * - Return: stays 100% vivid opaque during `0..85ms` while contracting ~70% toward `FeedCard`'s
+ *   exact slot (zero status-bar overlap, zero double-image stacking), then directly cross-dissolves
+ *   (`85..185ms`) onto the vivid `FeedCard` below (zero 200ms blank white void).
+ * - When `activeThreadCardKey == null` (no originating card), returns plain `.background(pageCanvas)`
+ *   so fallback full-width right slide stays 100% vivid opaque.
  */
 @Composable
 fun Modifier.threadPageTargetSharedBounds(
@@ -311,7 +271,7 @@ fun Modifier.threadPageTargetSharedBounds(
             sharedContentState = rememberSharedContentState(key = resolvedKey),
             animatedVisibilityScope = LocalNavAnimatedContentScope.current,
             enter = ThreadSharedContainerGeometry.pageOpenEnterTransition(),
-            exit = ThreadSharedContainerGeometry.pageReturnShellExitTransition(),
+            exit = ThreadSharedContainerGeometry.pageReturnCrossDissolveExitTransition(),
             boundsTransform = ThreadSharedContainerGeometry.ThreadBoundsTransform,
             resizeMode = ResizeMode.scaleToBounds(
                 contentScale = ContentScale.FillWidth,
@@ -323,30 +283,6 @@ fun Modifier.threadPageTargetSharedBounds(
             clipInOverlayDuringTransition = ThreadSharedContainerGeometry.CardToPageOverlayClip,
         )
             .background(pageCanvas)
-    }
-}
-
-/**
- * Inner content phased fade on [ThreadPage]: dissolves TopAppBar + 1L + comments + bottom capsule
- * into the solid `m3ePageCanvas` outer shell during Phase 1 (`0..130ms`) of return collapse, before
- * `FeedCard` begins fading in at `135ms`.
- */
-@Composable
-fun Modifier.threadPageContentFade(
-    candidateCardKey: String?,
-): Modifier = composed {
-    if (rememberM3EReduceMotion()) return@composed Modifier
-    val coordinator = LocalHeroTransitionCoordinator.current ?: return@composed Modifier
-    ThreadSharedContainerGeometry.resolveSharedCardKey(
-        candidateCardKey = candidateCardKey,
-        activeThreadCardKey = coordinator.activeThreadCardKey,
-    ) ?: return@composed Modifier
-    if (LocalSharedTransitionScope.current == null) return@composed Modifier
-    with(LocalNavAnimatedContentScope.current) {
-        Modifier.animateEnterExit(
-            enter = EnterTransition.None,
-            exit = ThreadSharedContainerGeometry.pageReturnContentExitTransition(),
-        )
     }
 }
 

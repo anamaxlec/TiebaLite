@@ -108,7 +108,7 @@ fun Modifier.predictiveBackCardModifier(
             // Wait until finger is up, give NavDisplay's release coroutine time to start its seek animation,
             // then wait until that animation settles so corners never pop abruptly mid-release.
             snapshotFlow { predictiveState.fingerDown }.first { !it }
-            kotlinx.coroutines.delay(80)
+            kotlinx.coroutines.delay(32)
             snapshotFlow { parent.isRunning }.first { !it }
             if (predictiveState.activeEdge == activeEdge) {
                 predictiveState.activeEdge = null

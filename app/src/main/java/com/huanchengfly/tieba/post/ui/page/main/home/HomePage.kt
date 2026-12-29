@@ -49,6 +49,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -124,6 +126,58 @@ private const val MaxFlowPinnedPills = 24
 private const val InitialPillsHeightEstimateDp = 164f
 
 /**
+ * Pure persistence helper for [AggregateHomePage] staggered-grid scroll positions across Nav3
+ * push/pop (`rememberSaveableStateHolderNavEntryDecorator`). Kept unit-testable without Compose.
+ */
+internal object HomeScrollPersistence {
+    fun encodePositions(positions: List<Pair<Int, Int>>): List<Int> = buildList(positions.size * 2) {
+        positions.forEach { (index, offset) ->
+            add(index.coerceAtLeast(0))
+            add(offset.coerceAtLeast(0))
+        }
+    }
+
+    fun decodePositions(raw: List<Int>, expectedSize: Int): List<Pair<Int, Int>> =
+        List(expectedSize) { i ->
+            val base = i * 2
+            val index = raw.getOrElse(base) { 0 }.coerceAtLeast(0)
+            val offset = raw.getOrElse(base + 1) { 0 }.coerceAtLeast(0)
+            index to offset
+        }
+
+    fun resolveRestoredCollapseFraction(
+        savedFraction: Float,
+        firstVisibleItemIndex: Int,
+        firstVisibleItemScrollOffset: Int,
+    ): Float = if (firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset > 0) {
+        1f
+    } else {
+        savedFraction.coerceIn(0f, 1f)
+    }
+
+    fun pagerGridStatesSaver(size: Int): Saver<List<LazyStaggeredGridState>, Any> =
+        listSaver<List<LazyStaggeredGridState>, Int>(
+            save = { states ->
+                encodePositions(states.map { it.firstVisibleItemIndex to it.firstVisibleItemScrollOffset })
+            },
+            restore = { raw ->
+                decodePositions(raw, size).map { (index, offset) ->
+                    LazyStaggeredGridState(
+                        initialFirstVisibleItemIndex = index,
+                        initialFirstVisibleItemOffset = offset,
+                    )
+                }
+            },
+        )
+}
+
+@Composable
+private fun rememberPagerStaggeredGridStates(size: Int): List<LazyStaggeredGridState> =
+    rememberSaveable(size, saver = HomeScrollPersistence.pagerGridStatesSaver(size)) {
+        List(size) { LazyStaggeredGridState() }
+    }
+
+/**
  * Tab 1 — Aggregate home with unified `m3ePageCanvas` top surface and top-anchored M3E motion.
  *
  * The status bar area, pinned "常看贴吧" pill tray, and 3-tab strip (聚合 / 关注 / 热榜) all share
@@ -171,20 +225,20 @@ fun AggregateHomePage(
         }
     }
 
-    val gridStates = remember {
-        List(tabs.size) { LazyStaggeredGridState() }
-    }
+    val gridStates = rememberPagerStaggeredGridStates(tabs.size)
 
     val density = LocalDensity.current
     val initialPillsHeightPx = with(density) { InitialPillsHeightEstimateDp.dp.toPx() }
-    var measuredPillsHeightPx by remember { mutableFloatStateOf(0f) }
+    var measuredPillsHeightPx by rememberSaveable { mutableFloatStateOf(0f) }
     val fullPillsHeightPx by remember {
         derivedStateOf { measuredPillsHeightPx.takeIf { it > 0f } ?: initialPillsHeightPx }
     }
     val reduceMotion = rememberM3EReduceMotion()
 
     // 0f = fully expanded (at top), 1f = fully covered by the foreground Material sheet.
-    var collapseFraction by remember { mutableFloatStateOf(0f) }
+    // Persisted via rememberSaveable so returning from ThreadPage keeps the pinned pill tray
+    // collapsed without snapping down and pushing the target FeedCard out of the viewport.
+    var collapseFraction by rememberSaveable { mutableFloatStateOf(0f) }
     var settleJob by remember { mutableStateOf<Job?>(null) }
     val collapseSpring = remember {
         spring<Float>(dampingRatio = 0.78f, stiffness = 420f, visibilityThreshold = 0.001f)
@@ -373,7 +427,13 @@ fun AggregateHomePage(
                 .fillMaxWidth()
                 .layout { measurable, constraints ->
                     val fullPills = measuredPillsHeightPx.roundToInt()
-                    val visiblePills = (fullPills * (1f - collapseFraction.coerceIn(0f, 1f)))
+                    val activeGrid = currentPageGridState()
+                    val effectiveCollapse = HomeScrollPersistence.resolveRestoredCollapseFraction(
+                        savedFraction = collapseFraction,
+                        firstVisibleItemIndex = activeGrid.firstVisibleItemIndex,
+                        firstVisibleItemScrollOffset = activeGrid.firstVisibleItemScrollOffset,
+                    )
+                    val visiblePills = (fullPills * (1f - effectiveCollapse))
                         .roundToInt()
                         .coerceIn(0, fullPills)
                     val sheetTop = statusBarTopPx + visiblePills

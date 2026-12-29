@@ -181,32 +181,61 @@ class ThreadSharedContainerTest {
     }
 
     @Test
-    fun sharedBoundsGeometryDurationPhasedCrossFadeAndOverlayDefaultsAreM3E() {
+    fun sharedBoundsGeometryDurationDirectCrossDissolveAndOverlayDefaultsAreM3E() {
         val spec = ThreadSharedContainerGeometry.ThreadBoundsTransform.createAnimationSpec(
             androidx.compose.ui.geometry.Rect(0f, 0f, 100f, 80f),
             androidx.compose.ui.geometry.Rect(0f, 0f, 400f, 900f),
         ) as androidx.compose.animation.core.TweenSpec
         assertEquals(ThreadSharedContainerGeometry.CONTAINER_DURATION_MS, spec.durationMillis)
-        assertTrue(ThreadSharedContainerGeometry.CONTAINER_DURATION_MS in 280..420)
-        // Return phased cross-fade invariant: ThreadPage inner content finishes dissolving BEFORE
-        // ThreadPage's solid shell unveils FeedCard underneath, making double-stacked images &
-        // status-bar overlap structurally impossible while eliminating any lingering blank shell.
+        assertTrue(ThreadSharedContainerGeometry.CONTAINER_DURATION_MS in 260..320)
+        // Open invariant: immediate crisp cross-dissolve (delay == 0, <= 120ms) eliminates white mist wash.
+        assertEquals(0, ThreadSharedContainerGeometry.OPEN_PAGE_FADE_IN_DELAY_MS)
+        assertTrue(ThreadSharedContainerGeometry.OPEN_PAGE_FADE_IN_DURATION_MS in 70..120)
+        // Return invariant: ThreadPage stays 100% vivid opaque during initial contraction (delay >= 75ms)
+        // so it occludes FeedCard (no status-bar overlap or double-stacking), then directly cross-dissolves
+        // in <= 120ms onto already-vivid FeedCard underneath (zero 200ms blank white void).
+        assertTrue(ThreadSharedContainerGeometry.RETURN_CROSS_DISSOLVE_DELAY_MS in 75..105)
+        assertTrue(ThreadSharedContainerGeometry.RETURN_CROSS_DISSOLVE_DURATION_MS in 80..120)
         assertTrue(
-            ThreadSharedContainerGeometry.RETURN_SHELL_UNVEIL_DELAY_MS >=
-                ThreadSharedContainerGeometry.RETURN_PAGE_CONTENT_FADE_OUT_MS,
-        )
-        assertTrue(
-            ThreadSharedContainerGeometry.RETURN_SHELL_UNVEIL_DELAY_MS +
-                ThreadSharedContainerGeometry.RETURN_SHELL_UNVEIL_DURATION_MS <=
+            ThreadSharedContainerGeometry.RETURN_CROSS_DISSOLVE_DELAY_MS +
+                ThreadSharedContainerGeometry.RETURN_CROSS_DISSOLVE_DURATION_MS <
                 ThreadSharedContainerGeometry.CONTAINER_DURATION_MS,
         )
-        // Open phased cross-fade completes well inside total container duration.
-        assertTrue(
-            ThreadSharedContainerGeometry.OPEN_PAGE_FADE_IN_DELAY_MS +
-                ThreadSharedContainerGeometry.OPEN_PAGE_FADE_IN_DURATION_MS <=
-                ThreadSharedContainerGeometry.CONTAINER_DURATION_MS,
-        )
+        // Dock reveal syncs into final landing tail (never stalling 380-400ms after landing).
+        assertTrue(ThreadSharedContainerGeometry.RETURN_DOCK_REVEAL_DELAY_MS in 140L..220L)
         assertTrue(ThreadSharedContainerGeometry.PAGE_Z_INDEX_IN_OVERLAY > ThreadSharedContainerGeometry.CONTAINER_Z_INDEX_IN_OVERLAY)
+    }
+
+    @Test
+    fun homeScrollPersistenceRoundTripsGridPositionsAndKeepsCollapsedPills() {
+        val positions = listOf(4 to 312, 0 to 0, 11 to 88)
+        val encoded = com.huanchengfly.tieba.post.ui.page.main.home.HomeScrollPersistence.encodePositions(positions)
+        val decoded = com.huanchengfly.tieba.post.ui.page.main.home.HomeScrollPersistence.decodePositions(encoded, 3)
+        assertEquals(positions, decoded)
+        // Negative/truncated inputs clamp cleanly to 0 without throwing.
+        assertEquals(
+            listOf(0 to 0, 0 to 0, 0 to 0),
+            com.huanchengfly.tieba.post.ui.page.main.home.HomeScrollPersistence.decodePositions(listOf(-5), 3),
+        )
+        // Scrolled feed always restores collapsed pill tray (1f); top-of-list preserves saved fraction.
+        assertEquals(
+            1f,
+            com.huanchengfly.tieba.post.ui.page.main.home.HomeScrollPersistence.resolveRestoredCollapseFraction(
+                savedFraction = 0f,
+                firstVisibleItemIndex = 3,
+                firstVisibleItemScrollOffset = 0,
+            ),
+            1e-5f,
+        )
+        assertEquals(
+            0f,
+            com.huanchengfly.tieba.post.ui.page.main.home.HomeScrollPersistence.resolveRestoredCollapseFraction(
+                savedFraction = 0f,
+                firstVisibleItemIndex = 0,
+                firstVisibleItemScrollOffset = 0,
+            ),
+            1e-5f,
+        )
     }
 
     @Test
