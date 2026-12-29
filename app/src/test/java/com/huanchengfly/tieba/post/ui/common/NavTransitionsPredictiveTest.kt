@@ -118,5 +118,16 @@ class NavTransitionsPredictiveTest {
             NavTransitions.predictiveCrossTabPopContentTransform(NavigationEvent.EDGE_RIGHT).targetContentZIndex,
         )
         assertTrue(PredictiveBackGeometry.SEEK_DURATION_MS >= 250)
+        // Predictive card stays gently centered during drag (0..72%) and whips fully off-screen at 100%
+        // with zero mid-screen fadeOut ghosting.
+        assertEquals(0f, PredictiveBackGeometry.exitOffsetNormalized(0f), 1e-5f)
+        assertEquals(
+            PredictiveBackGeometry.OUTGOING_DRIFT_FRACTION / PredictiveBackGeometry.COMMIT_EXIT_OFFSET_FRACTION,
+            PredictiveBackGeometry.exitOffsetNormalized(PredictiveBackGeometry.COMMIT_SLIDE_OUT_START_FRACTION),
+            1e-5f,
+        )
+        assertEquals(1f, PredictiveBackGeometry.exitOffsetNormalized(1f), 1e-5f)
+        assertTrue(PredictiveBackGeometry.outgoingCommitExitOffsetFraction(NavigationEvent.EDGE_LEFT) >= 1f)
+        assertTrue(PredictiveBackGeometry.outgoingCommitExitOffsetFraction(NavigationEvent.EDGE_RIGHT) <= -1f)
     }
 }

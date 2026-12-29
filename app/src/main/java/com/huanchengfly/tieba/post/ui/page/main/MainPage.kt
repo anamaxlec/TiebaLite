@@ -184,6 +184,7 @@ import com.huanchengfly.tieba.post.utils.LocalAccount
 import com.huanchengfly.tieba.post.utils.StringUtil
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -302,8 +303,8 @@ fun MainPage(
         remember(portrait) { portrait?.takeIf { it.isNotBlank() }?.let { StringUtil.getAvatarUrl(it) } }
     }
 
-    // Hoisted so the outer M3EFloatingNavDock stays hidden until predictive-back / sharedBounds
-    // return transitions have fully settled (never overlapping a retreating ThreadPage card).
+    // Hoisted so the outer M3EFloatingNavDock stays hidden until predictive-back / sharedBounds /
+    // solid slide-out return transitions have fully settled (never overlapping a retreating ThreadPage).
     val predictiveBackVisualState = rememberPredictiveBackVisualState()
     var isSharedTransitionActive by remember { mutableStateOf(false) }
     var wasOnMainDestination by remember { mutableStateOf(navigationState.currentKey is MainDestination) }
@@ -312,7 +313,7 @@ fun MainPage(
         val nowOnMain = navigationState.currentKey is MainDestination
         if (nowOnMain && !wasOnMainDestination) {
             isReturningToMainSettling = true
-            kotlinx.coroutines.delay(220)
+            kotlinx.coroutines.delay(280)
             isReturningToMainSettling = false
         } else if (!nowOnMain) {
             isReturningToMainSettling = false
@@ -353,11 +354,32 @@ fun MainPage(
                 LaunchedEffect(transitionActive) {
                     isSharedTransitionActive = transitionActive
                 }
-                LaunchedEffect(currentKey) {
-                    // Any navigation away from ThreadPage immediately clears the thread card key so
-                    // pop returns (whether unloaded <1.5s, fully loaded >=4s, or scrolled down) never
-                    // trigger a reverse FeedCard-over-ThreadPage sharedBounds collision.
-                    if (heroCoordinator != null && currentKey !is Destination.Thread) {
+                LaunchedEffect(currentKey, heroCoordinator) {
+                    if (heroCoordinator == null) return@LaunchedEffect
+                    if (currentKey !is Destination.Thread) {
+                        // Any navigation away from ThreadPage immediately clears activeThreadCardKey so
+                        // pop returns (unloaded <1.5s, loaded >=4s, or scrolled down) never trigger
+                        // reverse FeedCard-over-ThreadPage sharedBounds double-stacking.
+                        heroCoordinator.clearThreadIfIdle(null, null)
+                        return@LaunchedEffect
+                    }
+                    // Forward open (FeedCard -> ThreadPage): NEVER clear on frame 0 when
+                    // `isTransitionActive` is still false before lookahead matches both bounds!
+                    // Wait until `isTransitionActive` observes `true` and then settles back to `false`
+                    // (with a 550ms safety fallback if reduced motion / deep link skipped the shared flight).
+                    val observedActive = kotlinx.coroutines.withTimeoutOrNull(250L) {
+                        androidx.compose.runtime.snapshotFlow {
+                            this@SharedTransitionLayout.isTransitionActive
+                        }.first { it }
+                    } == true
+                    if (observedActive) {
+                        androidx.compose.runtime.snapshotFlow {
+                            this@SharedTransitionLayout.isTransitionActive
+                        }.first { !it }
+                    } else {
+                        kotlinx.coroutines.delay(550L)
+                    }
+                    if (navigationState.currentKey === currentKey) {
                         heroCoordinator.clearThreadIfIdle(null, null)
                     }
                 }
@@ -367,9 +389,6 @@ fun MainPage(
                         val userKey = (currentKey as? Destination.UserProfile)?.transitionKey
                         heroCoordinator.clearForumIfIdle(forumKey)
                         heroCoordinator.clearUserIfIdle(userKey)
-                        // Once the card-to-page open expansion has settled (or we are on any other page),
-                        // release activeThreadCardKey so subsequent returns use consistent M3E pop / predictive-back.
-                        heroCoordinator.clearThreadIfIdle(null, null)
                     }
                 }
                 CompositionLocalProvider(LocalPredictiveBackVisualState provides predictiveBackVisualState) {

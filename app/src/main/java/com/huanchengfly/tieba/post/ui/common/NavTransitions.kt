@@ -3,6 +3,7 @@ package com.huanchengfly.tieba.post.ui.common
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -100,21 +101,19 @@ class NavTransitions(
                     animationSpec = spatialSpec,
                     targetOffsetX = { -it * 8 / 100 },
                 ) + fadeOut(animationSpec = effectsSpec, targetAlpha = 0f),
-                // Pop: underlying previous page returns from the left (-8% -> 0) with a quick fade-in
-                // while the leaving page slides out above it.
+                // Pop: 100% solid opaque full-width horizontal slide-out (alpha stays 1f throughout —
+                // zero 50% translucent text ghosting over dense feeds). Underlying page glides smoothly
+                // from -18% -> 0% with a subtle dimming veil fading out cleanly.
                 popEnterTransition = slideInHorizontally(
                     animationSpec = spatialSpec,
-                    initialOffsetX = { -it * 8 / 100 },
-                ) + fadeIn(animationSpec = tween(durationMillis = 180), initialAlpha = 0.45f),
-                // Pop outgoing: leaving page slides right (0 -> +22%) on the higher Z layer and stays
-                // opaque for the first 65% of the motion, fading only in the final tail so that even
-                // non-seek fallback paths (OneUI / WMShell non-animator path) never cross-expose text.
+                    initialOffsetX = { -it * 18 / 100 },
+                ) + unveilIn(
+                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                    initialColor = Color.Black.copy(alpha = 0.14f),
+                ),
                 popExitTransition = slideOutHorizontally(
                     animationSpec = spatialSpec,
-                    targetOffsetX = { it * 22 / 100 },
-                ) + fadeOut(
-                    animationSpec = tween(durationMillis = 130, delayMillis = 175, easing = LinearEasing),
-                    targetAlpha = 0f,
+                    targetOffsetX = { it },
                 ),
                 targetContentZIndex = 1f,
                 popTargetContentZIndex = -1f,
@@ -160,13 +159,13 @@ class NavTransitions(
                 durationMillis = durationMillis,
                 easing = LinearEasing,
             )
-            // Keep the floating card 100% opaque throughout active finger drag (0..72%),
-            // then dissolve smoothly during the final release-commit tail (72..100%) so the
-            // card never hard-cuts from full opacity to gone in a single frame.
-            val commitTailFadeSpec: FiniteAnimationSpec<Float> = tween(
-                durationMillis = durationMillis * 28 / 100,
-                delayMillis = durationMillis * 72 / 100,
-                easing = LinearEasing,
+            // Keep the floating card 100% solid opaque (alpha = 1f) from 0% to 100% — zero fadeOut
+            // and zero mid-screen translucent text ghosting. During active drag (0..72%), the card
+            // tracks the finger gently (±0% -> ±6% width); on release commit (72..100%), it whips
+            // cleanly off the swipe exit edge (±6% -> ±105% width) at full opacity.
+            val exitOffsetSpec: FiniteAnimationSpec<IntOffset> = tween(
+                durationMillis = durationMillis,
+                easing = PredictiveBackGeometry.ExitOffsetEasing,
             )
             return ContentTransform(
                 targetContentEnter = slideInHorizontally(
@@ -184,13 +183,10 @@ class NavTransitions(
                     targetScale = PredictiveBackGeometry.OUTGOING_TARGET_SCALE,
                     transformOrigin = TransformOrigin(PredictiveBackGeometry.outgoingTransformOriginX(), 0.5f),
                 ) + slideOutHorizontally(
-                    animationSpec = offsetSpec,
+                    animationSpec = exitOffsetSpec,
                     targetOffsetX = {
-                        (PredictiveBackGeometry.outgoingTargetOffsetFraction(swipeEdge) * it).toInt()
+                        (PredictiveBackGeometry.outgoingCommitExitOffsetFraction(swipeEdge) * it).toInt()
                     },
-                ) + fadeOut(
-                    animationSpec = commitTailFadeSpec,
-                    targetAlpha = 0f,
                 ),
                 targetContentZIndex = -1f,
                 sizeTransform = null,
@@ -341,6 +337,37 @@ object PredictiveBackGeometry {
 
     /** Floating card corner radius at full drag (in dp). */
     const val CARD_MAX_CORNER_DP: Float = 28f
+
+    /** Progress fraction where active drag drift hands off to solid off-screen commit slide-out. */
+    const val COMMIT_SLIDE_OUT_START_FRACTION: Float = 0.72f
+
+    /** Final off-screen exit offset fraction so the solid card clears the viewport without fading. */
+    const val COMMIT_EXIT_OFFSET_FRACTION: Float = 1.05f
+
+    /**
+     * Two-phase normalized offset curve for [predictivePopContentTransform]:
+     * - `0..0.72`: gentle linear finger-follow drift (`0 -> OUTGOING_DRIFT_FRACTION` of screen width).
+     * - `0.72..1.0`: smooth quadratic whip-out (`OUTGOING_DRIFT_FRACTION -> COMMIT_EXIT_OFFSET_FRACTION`)
+     *   so the 100% opaque rounded card clears the screen edge with zero mid-screen translucent ghosting.
+     */
+    val ExitOffsetEasing: androidx.compose.animation.core.Easing =
+        androidx.compose.animation.core.Easing { fraction ->
+            exitOffsetNormalized(fraction)
+        }
+
+    fun exitOffsetNormalized(progress: Float): Float {
+        val p = progress.coerceIn(0f, 1f)
+        val driftRatio = OUTGOING_DRIFT_FRACTION / COMMIT_EXIT_OFFSET_FRACTION
+        return if (p <= COMMIT_SLIDE_OUT_START_FRACTION) {
+            driftRatio * (p / COMMIT_SLIDE_OUT_START_FRACTION)
+        } else {
+            val u = (p - COMMIT_SLIDE_OUT_START_FRACTION) / (1f - COMMIT_SLIDE_OUT_START_FRACTION)
+            driftRatio + (1f - driftRatio) * (u * u)
+        }
+    }
+
+    fun outgoingCommitExitOffsetFraction(swipeEdge: Int): Float =
+        outgoingDirection(swipeEdge) * COMMIT_EXIT_OFFSET_FRACTION
 
     /**
      * Direction of the LEAVING (outgoing) page offset:
