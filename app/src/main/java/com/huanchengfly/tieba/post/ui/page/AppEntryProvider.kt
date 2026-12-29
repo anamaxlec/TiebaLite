@@ -222,34 +222,96 @@ fun EntryProviderScope<NavKey>.appEntry(
         SubPostsPage(navKey, navigator)
     }
 
+    val threadHeroCoordinator = com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator.current
     entry<Destination.Thread>(
         metadata = (if (isListDetail && navigator.containsScene<Destination.Thread, Destination.SubPosts>()) {
             ListDetailSceneStrategy.listPane()
         } else {
             detailPaneMetadata
         }) + NavDisplay.transitionSpec {
-            if (reduceMotion) {
+            val hasSharedCard = threadHeroCoordinator?.activeThreadCardKey != null
+            if (reduceMotion || !hasSharedCard) {
                 NavTransitions.DefaultTransitions.transitionSpec
             } else {
                 ContentTransform(
                     targetContentEnter = androidx.compose.animation.EnterTransition.None,
                     initialContentExit = scaleOut(
-                        androidx.compose.animation.core.tween(durationMillis = 420, easing = FastOutSlowInEasing),
-                        targetScale = 0.95f,
+                        androidx.compose.animation.core.tween(
+                            durationMillis = com.huanchengfly.tieba.post.ui.common.ThreadSharedContainerGeometry.CONTAINER_DURATION_MS,
+                            easing = FastOutSlowInEasing,
+                        ),
+                        targetScale = 0.96f,
                     ),
                     targetContentZIndex = 1f,
                     sizeTransform = null,
                 )
             }
         } + NavDisplay.popTransitionSpec {
+            val hasSharedCard = threadHeroCoordinator?.activeThreadCardKey != null
             if (reduceMotion) {
                 NavTransitions.SlideTransitions.popTransitionSpec
+            } else if (hasSharedCard) {
+                // Bidirectional M3E Container Transform return: keep underlying feed stationary
+                // (symmetric 0.96 -> 1.0 depth lift + subtle dim scrim unveiling, zero horizontal shift)
+                // while sharedBounds collapses ThreadPage straight back into the originating FeedCard.
+                // If the card is off-screen/unmatched, initialContentExit smoothly falls back to solid
+                // full-width right slide-out.
+                val dur = com.huanchengfly.tieba.post.ui.common.ThreadSharedContainerGeometry.CONTAINER_DURATION_MS
+                ContentTransform(
+                    targetContentEnter = androidx.compose.animation.scaleIn(
+                        animationSpec = androidx.compose.animation.core.tween(dur, easing = FastOutSlowInEasing),
+                        initialScale = 0.96f,
+                    ) + androidx.compose.animation.unveilIn(
+                        animationSpec = androidx.compose.animation.core.tween(dur, easing = FastOutSlowInEasing),
+                        initialColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.14f),
+                    ),
+                    initialContentExit = androidx.compose.animation.slideOutHorizontally(
+                        animationSpec = androidx.compose.animation.core.tween(dur, easing = FastOutSlowInEasing),
+                        targetOffsetX = { it },
+                    ),
+                    targetContentZIndex = -1f,
+                    sizeTransform = null,
+                )
             } else {
-                // Consistent, solid M3E Shared Axis X return across unloaded, fully loaded, and scrolled states.
                 NavTransitions.DefaultTransitions.popTransitionSpec
             }
         } + NavDisplay.predictivePopTransitionSpec { swipeEdge ->
-            NavTransitions.predictivePopContentTransform(swipeEdge)
+            val hasSharedCard = threadHeroCoordinator?.activeThreadCardKey != null
+            if (reduceMotion || !hasSharedCard) {
+                NavTransitions.predictivePopContentTransform(swipeEdge)
+            } else {
+                // Drive the bidirectional sharedBounds container transform directly from edge-swipe
+                // predictive back (both quick edge swipes and slow drags), keeping the underlying
+                // feed anchored (0.96 -> 1.0 + linear scrim) with solid off-screen fallback if unmatched.
+                val dur = com.huanchengfly.tieba.post.ui.common.ThreadSharedContainerGeometry.CONTAINER_DURATION_MS
+                ContentTransform(
+                    targetContentEnter = androidx.compose.animation.scaleIn(
+                        animationSpec = androidx.compose.animation.core.tween(
+                            durationMillis = dur,
+                            easing = androidx.compose.animation.core.LinearEasing,
+                        ),
+                        initialScale = 0.96f,
+                    ) + androidx.compose.animation.unveilIn(
+                        animationSpec = androidx.compose.animation.core.tween(
+                            durationMillis = dur,
+                            easing = androidx.compose.animation.core.LinearEasing,
+                        ),
+                        initialColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.16f),
+                    ),
+                    initialContentExit = androidx.compose.animation.slideOutHorizontally(
+                        animationSpec = androidx.compose.animation.core.tween(
+                            durationMillis = dur,
+                            easing = com.huanchengfly.tieba.post.ui.common.PredictiveBackGeometry.ExitOffsetEasing,
+                        ),
+                        targetOffsetX = {
+                            (com.huanchengfly.tieba.post.ui.common.PredictiveBackGeometry
+                                .outgoingCommitExitOffsetFraction(swipeEdge) * it).toInt()
+                        },
+                    ),
+                    targetContentZIndex = -1f,
+                    sizeTransform = null,
+                )
+            }
         },
     ) { navKey ->
         ThreadPage(

@@ -88,7 +88,12 @@ class ThreadSharedContainerTest {
         assertNull(ThreadSharedContainerGeometry.resolveSharedCardKey(null, active))
         assertNull(ThreadSharedContainerGeometry.resolveSharedCardKey("", ""))
         assertNull(ThreadSharedContainerGeometry.resolveSharedCardKey(active, active, hasPreviewOrTarget = false))
-        assertNull(ThreadSharedContainerGeometry.resolveSharedCardKey(active, active, predictiveBackActive = true))
+        // Bidirectional container transform stays active on edge-swipe back too so everyday swipe-back
+        // collapses cleanly back into the originating FeedCard.
+        assertEquals(
+            active,
+            ThreadSharedContainerGeometry.resolveSharedCardKey(active, active, predictiveBackActive = true),
+        )
     }
 
     @Test
@@ -102,12 +107,12 @@ class ThreadSharedContainerTest {
 
     @Test
     fun overlayCornerRadiusInterpolatesFromCardCornerToSquarePage() {
-        assertEquals(14f, ThreadSharedContainerGeometry.overlayCornerRadiusDp(0f), 1e-4f)
+        assertEquals(20f, ThreadSharedContainerGeometry.overlayCornerRadiusDp(0f), 1e-4f)
         assertEquals(0f, ThreadSharedContainerGeometry.overlayCornerRadiusDp(1f), 1e-4f)
         val mid = ThreadSharedContainerGeometry.overlayCornerRadiusDp(0.5f)
-        assertTrue(mid in 0.1f..14f)
+        assertTrue(mid in 0.1f..20f)
         // Monotonic decrease from 0 -> 1
-        var prev = 14f
+        var prev = 20f
         for (i in 1..10) {
             val r = ThreadSharedContainerGeometry.overlayCornerRadiusDp(i / 10f)
             assertTrue(r <= prev + 1e-5f)
@@ -119,6 +124,7 @@ class ThreadSharedContainerTest {
     fun aspectProgressEstimationMapsCardAspectToPageAspect() {
         assertEquals(1f, ThreadSharedContainerGeometry.estimateAspectProgress(0f, 100f))
         assertEquals(0f, ThreadSharedContainerGeometry.estimateAspectProgress(420f, 300f), 1e-4f)
+        assertEquals(0f, ThreadSharedContainerGeometry.estimateAspectProgress(1032f, 1000f), 1e-4f)
         assertEquals(1f, ThreadSharedContainerGeometry.estimateAspectProgress(450f, 1000f), 1e-4f)
     }
 
@@ -175,13 +181,31 @@ class ThreadSharedContainerTest {
     }
 
     @Test
-    fun sharedBoundsGeometrySpringAndOverlayDefaultsAreM3E() {
+    fun sharedBoundsGeometryDurationPhasedCrossFadeAndOverlayDefaultsAreM3E() {
         val spec = ThreadSharedContainerGeometry.ThreadBoundsTransform.createAnimationSpec(
             androidx.compose.ui.geometry.Rect(0f, 0f, 100f, 80f),
             androidx.compose.ui.geometry.Rect(0f, 0f, 400f, 900f),
-        ) as androidx.compose.animation.core.SpringSpec
-        assertEquals(0.84f, spec.dampingRatio, 1e-4f)
-        assertEquals(360f, spec.stiffness, 1e-4f)
+        ) as androidx.compose.animation.core.TweenSpec
+        assertEquals(ThreadSharedContainerGeometry.CONTAINER_DURATION_MS, spec.durationMillis)
+        assertTrue(ThreadSharedContainerGeometry.CONTAINER_DURATION_MS in 280..420)
+        // Return phased cross-fade invariant: ThreadPage inner content finishes dissolving BEFORE
+        // ThreadPage's solid shell unveils FeedCard underneath, making double-stacked images &
+        // status-bar overlap structurally impossible while eliminating any lingering blank shell.
+        assertTrue(
+            ThreadSharedContainerGeometry.RETURN_SHELL_UNVEIL_DELAY_MS >=
+                ThreadSharedContainerGeometry.RETURN_PAGE_CONTENT_FADE_OUT_MS,
+        )
+        assertTrue(
+            ThreadSharedContainerGeometry.RETURN_SHELL_UNVEIL_DELAY_MS +
+                ThreadSharedContainerGeometry.RETURN_SHELL_UNVEIL_DURATION_MS <=
+                ThreadSharedContainerGeometry.CONTAINER_DURATION_MS,
+        )
+        // Open phased cross-fade completes well inside total container duration.
+        assertTrue(
+            ThreadSharedContainerGeometry.OPEN_PAGE_FADE_IN_DELAY_MS +
+                ThreadSharedContainerGeometry.OPEN_PAGE_FADE_IN_DURATION_MS <=
+                ThreadSharedContainerGeometry.CONTAINER_DURATION_MS,
+        )
         assertTrue(ThreadSharedContainerGeometry.PAGE_Z_INDEX_IN_OVERLAY > ThreadSharedContainerGeometry.CONTAINER_Z_INDEX_IN_OVERLAY)
     }
 
@@ -230,29 +254,40 @@ class ThreadSharedContainerTest {
     }
 
     @Test
-    fun threadSharedKeyOnlyStaysActiveDuringForwardOpenFlight() {
+    fun threadSharedKeySurvivesThreadStayAndClearsAfterReturnSettles() {
+        // Stays alive during entire ThreadPage stay (even when transition is idle after 4.5s+ load).
         assertTrue(
             ThreadSharedContainerGeometry.shouldKeepThreadSharedKey(
                 isOnThreadDestination = true,
                 isSharedTransitionActive = true,
             )
         )
-        assertFalse(
+        assertTrue(
             ThreadSharedContainerGeometry.shouldKeepThreadSharedKey(
                 isOnThreadDestination = true,
                 isSharedTransitionActive = false,
             )
         )
-        assertFalse(
+        // Stays alive while leaving ThreadPage until sharedBounds / predictive back finishes.
+        assertTrue(
             ThreadSharedContainerGeometry.shouldKeepThreadSharedKey(
                 isOnThreadDestination = false,
                 isSharedTransitionActive = true,
             )
         )
+        assertTrue(
+            ThreadSharedContainerGeometry.shouldKeepThreadSharedKey(
+                isOnThreadDestination = false,
+                isSharedTransitionActive = false,
+                isPredictiveBackActive = true,
+            )
+        )
+        // Clears cleanly once back on feed and all return transitions are idle.
         assertFalse(
             ThreadSharedContainerGeometry.shouldKeepThreadSharedKey(
                 isOnThreadDestination = false,
                 isSharedTransitionActive = false,
+                isPredictiveBackActive = false,
             )
         )
     }

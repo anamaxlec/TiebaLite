@@ -47,8 +47,12 @@ data class TbThemeScene<T : Any>(
         }
 
         val predictiveVisualState = LocalPredictiveBackVisualState.current
+        val heroCoordinator = com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator.current
+        val isSharedThreadContainerActive = heroCoordinator?.activeThreadCardKey != null &&
+                scene.entries.lastOrNull()?.contentKey?.toString()?.contains("Destination\$Thread") == true
         val cardClipOptOut = scene is OverlayScene ||
                 scene.metadata[PREDICTIVE_CARD_CLIP_DISABLED_METADATA_KEY] == true ||
+                isSharedThreadContainerActive ||
                 uiSettings.reduceMotion
 
         CompositionLocalProvider(

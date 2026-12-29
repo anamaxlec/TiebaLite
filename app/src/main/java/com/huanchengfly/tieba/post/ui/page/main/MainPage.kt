@@ -313,7 +313,9 @@ fun MainPage(
         val nowOnMain = navigationState.currentKey is MainDestination
         if (nowOnMain && !wasOnMainDestination) {
             isReturningToMainSettling = true
-            kotlinx.coroutines.delay(280)
+            kotlinx.coroutines.delay(
+                com.huanchengfly.tieba.post.ui.common.ThreadSharedContainerGeometry.CONTAINER_DURATION_MS.toLong()
+            )
             isReturningToMainSettling = false
         } else if (!nowOnMain) {
             isReturningToMainSettling = false
@@ -356,31 +358,45 @@ fun MainPage(
                 }
                 LaunchedEffect(currentKey, heroCoordinator) {
                     if (heroCoordinator == null) return@LaunchedEffect
-                    if (currentKey !is Destination.Thread) {
-                        // Any navigation away from ThreadPage immediately clears activeThreadCardKey so
-                        // pop returns (unloaded <1.5s, loaded >=4s, or scrolled down) never trigger
-                        // reverse FeedCard-over-ThreadPage sharedBounds double-stacking.
-                        heroCoordinator.clearThreadIfIdle(null, null)
+                    if (currentKey is Destination.Thread) {
+                        // Bidirectional Container Transform: keep activeThreadCardKey alive for the
+                        // ENTIRE lifetime of ThreadPage (unloaded, loaded 10s+, or scrolled down) so
+                        // returning collapses smoothly back into the originating FeedCard. Clear only
+                        // if activeThreadCardKey belongs to a different thread (e.g. origin-thread jump).
+                        val expectedKey = com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys
+                            .threadCardContainer(currentKey.threadId)
+                        if (heroCoordinator.activeThreadCardKey != null &&
+                            heroCoordinator.activeThreadCardKey != expectedKey
+                        ) {
+                            heroCoordinator.clearThreadIfIdle(null, null)
+                        }
                         return@LaunchedEffect
                     }
-                    // Forward open (FeedCard -> ThreadPage): NEVER clear on frame 0 when
-                    // `isTransitionActive` is still false before lookahead matches both bounds!
-                    // Wait until `isTransitionActive` observes `true` and then settles back to `false`
-                    // (with a 550ms safety fallback if reduced motion / deep link skipped the shared flight).
-                    val observedActive = kotlinx.coroutines.withTimeoutOrNull(250L) {
-                        androidx.compose.runtime.snapshotFlow {
-                            this@SharedTransitionLayout.isTransitionActive
-                        }.first { it }
-                    } == true
-                    if (observedActive) {
-                        androidx.compose.runtime.snapshotFlow {
-                            this@SharedTransitionLayout.isTransitionActive
-                        }.first { !it }
-                    } else {
-                        kotlinx.coroutines.delay(550L)
-                    }
-                    if (navigationState.currentKey === currentKey) {
-                        heroCoordinator.clearThreadIfIdle(null, null)
+                    // Leaving ThreadPage: keep activeThreadCardKey alive while the return sharedBounds
+                    // collapse (or predictive-back gesture) is running, then clear once settled.
+                    if (heroCoordinator.activeThreadCardKey != null) {
+                        val observedActive = kotlinx.coroutines.withTimeoutOrNull(220L) {
+                            androidx.compose.runtime.snapshotFlow {
+                                this@SharedTransitionLayout.isTransitionActive ||
+                                    predictiveBackVisualState.activeEdge != null
+                            }.first { it }
+                        } == true
+                        if (observedActive) {
+                            androidx.compose.runtime.snapshotFlow {
+                                !this@SharedTransitionLayout.isTransitionActive &&
+                                    predictiveBackVisualState.activeEdge == null
+                            }.first { it }
+                        } else {
+                            kotlinx.coroutines.delay(
+                                com.huanchengfly.tieba.post.ui.common.ThreadSharedContainerGeometry
+                                    .CONTAINER_DURATION_MS.toLong()
+                            )
+                        }
+                        if (navigationState.currentKey === currentKey &&
+                            navigationState.currentKey !is Destination.Thread
+                        ) {
+                            heroCoordinator.clearThreadIfIdle(null, null)
+                        }
                     }
                 }
                 LaunchedEffect(currentKey, transitionActive, heroCoordinator) {
