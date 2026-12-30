@@ -22,12 +22,23 @@ data class ThreadPreview(
     val firstImageUrl: String? = null,
     val firstImageWidth: Int = 0,
     val firstImageHeight: Int = 0,
+    val imageUrls: List<String> = emptyList(),
+    val imageWidths: List<Int> = emptyList(),
+    val imageHeights: List<Int> = emptyList(),
     val forumName: String? = null,
     val forumAvatarUrl: String? = null,
     val cardKey: String? = null,
 ) {
     val hasRichContent: Boolean
         get() = !title.isNullOrBlank() || !abstractText.isNullOrBlank() || !firstImageUrl.isNullOrBlank()
+
+    /** Ordered preview image URLs (falls back to [firstImageUrl] for previews created before v8). */
+    val effectiveImageUrls: List<String>
+        get() = when {
+            imageUrls.isNotEmpty() -> imageUrls
+            !firstImageUrl.isNullOrBlank() -> listOf(firstImageUrl)
+            else -> emptyList()
+        }
 
     companion object {
         /**
@@ -62,21 +73,32 @@ data class ThreadPreview(
             isMeteredNetwork: Boolean = false,
         ): ThreadPreview {
             val (forumId, forumName, forumAvatar) = thread.simpleForum
+            val seenUrls = LinkedHashSet<String>()
+            val resolvedUrls = ArrayList<String>()
+            val resolvedWidths = ArrayList<Int>()
+            val resolvedHeights = ArrayList<Int>()
+            thread.medias.orEmpty().forEach { media ->
+                val url = resolvePreviewImageUrl(media.srcPic, media.bigPic, imageLoadType, isMeteredNetwork)
+                    .ifEmpty { media.originPic.orEmpty() }
+                    .ifEmpty { media.bigPic }
+                if (url.isNotBlank() && seenUrls.add(url)) {
+                    resolvedUrls.add(url)
+                    resolvedWidths.add(media.width)
+                    resolvedHeights.add(media.height)
+                }
+            }
             return ThreadPreview(
                 title = thread.title.takeIf { it.isNotBlank() },
                 authorName = thread.author.name.takeIf { it.isNotBlank() },
                 avatarUrl = thread.author.avatarUrl.takeIf { it.isNotBlank() },
                 replyTime = replyTime?.takeIf { it.isNotBlank() },
                 abstractText = extractAbstract(thread.content?.toString(), thread.title),
-                firstImageUrl = thread.medias?.firstOrNull()?.let { media ->
-                    // SMART_ORIGIN (0) resolves to `srcPic` medium URL — the exact thumbnail URL that
-                    // FeedCard renders over Wi-Fi by default, guaranteeing a Coil memory-cache hit.
-                    resolvePreviewImageUrl(media.srcPic, media.bigPic, imageLoadType, isMeteredNetwork)
-                        .ifEmpty { media.originPic.orEmpty() }
-                        .takeIf { it.isNotBlank() }
-                },
-                firstImageWidth = thread.medias?.firstOrNull()?.width ?: 0,
-                firstImageHeight = thread.medias?.firstOrNull()?.height ?: 0,
+                firstImageUrl = resolvedUrls.firstOrNull(),
+                firstImageWidth = resolvedWidths.firstOrNull() ?: 0,
+                firstImageHeight = resolvedHeights.firstOrNull() ?: 0,
+                imageUrls = resolvedUrls,
+                imageWidths = resolvedWidths,
+                imageHeights = resolvedHeights,
                 forumName = forumName.takeIf { it.isNotBlank() },
                 forumAvatarUrl = forumAvatar?.takeIf { it.isNotBlank() },
                 cardKey = cardKey,

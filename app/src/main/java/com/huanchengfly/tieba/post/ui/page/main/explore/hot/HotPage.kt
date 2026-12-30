@@ -68,6 +68,10 @@ import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.explore.LaunchedFabStateEffect
 import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
 import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemModifier
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemShape
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCardPlaceholder
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
@@ -153,9 +157,13 @@ fun HotPage(
                     }
 
                     singleLineItem(key = HotType.TopicList, contentType = HotType.TopicList) {
+                        val topicShape = exploreFeedItemShape(cardLayout = useCardLayout)
                         VerticalGrid(
                             column = 2,
-                            modifier = itemModifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = itemModifier
+                                .clip(topicShape)
+                                .background(MaterialTheme.colorScheme.m3eCardContainer, topicShape)
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             itemsIndexed(items = topicList) { index, (topicId, topicName, topicTag) ->
@@ -256,6 +264,7 @@ fun HotPage(
                                 .onNotNull(itemPlacementSpec) {
                                     animateItem(fadeInSpec = null, placementSpec = it, fadeOutSpec = null)
                                 },
+                            containerShape = exploreFeedItemShape(cardLayout = useCardLayout, position = pos),
                             thread = thread,
                             onClick = threadClickListeners.onClicked,
                             onLike = viewModel::onThreadLikeClicked,

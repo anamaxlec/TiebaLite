@@ -235,13 +235,24 @@ fun NetworkImage(
     val picId = remember(imageUrl) { ImageUtil.getPicId(imageUrl) }
 
     val sizeResolver = rememberConstraintsSizeResolver()
+    val heroCoordinator = com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator.current
+    // Reuse an already-decoded thumbnail (feed or earlier inline view of the same picId) as placeholder
+    // so navigating between feed <-> thread <-> preview never flashes a blank grey box or crossfades.
+    val placeholderCacheKey = remember(imageUrl, picId, heroCoordinator) {
+        heroCoordinator?.lookupPicCacheKey(imageUrl, picId)
+    }
     // Remember the ImageRequest so recompositions never allocate a new builder/request chain.
     // Cap decode resolution at 1080px max edge so giant source photos never decode into oversized
     // bitmaps on the heap while thumbnails remain sharp on 120Hz screens.
-    val request = remember(imageUrl, sizeResolver) {
+    val request = remember(imageUrl, sizeResolver, placeholderCacheKey) {
         ImageRequest.Builder(context)
             .data(imageUrl)
             .size(sizeResolver)
+            .apply {
+                if (placeholderCacheKey != null) {
+                    placeholderMemoryCacheKey(placeholderCacheKey)
+                }
+            }
             .build()
     }
     val painter = rememberAsyncImagePainter(
@@ -250,6 +261,11 @@ fun NetworkImage(
     )
     val state by painter.state.collectAsState()
     val successCacheKey = (state as? AsyncImagePainter.State.Success)?.result?.memoryCacheKey
+    androidx.compose.runtime.LaunchedEffect(imageUrl, picId, successCacheKey, heroCoordinator) {
+        if (successCacheKey != null) {
+            heroCoordinator?.recordPicCacheKey(imageUrl, picId, successCacheKey)
+        }
+    }
 
     // Keep live thumbnail geometry registered so multi-image swipe-then-dismiss zooms back to the matching tile.
     DisposableEffect(photoViewer, picId, boundsInWindow, successCacheKey) {

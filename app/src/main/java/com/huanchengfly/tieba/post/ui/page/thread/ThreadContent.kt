@@ -834,29 +834,43 @@ private fun ThreadPreviewFirstPostCard(
                 )
             }
 
-            if (!preview.firstImageUrl.isNullOrBlank()) {
-                val imageModifier = Modifier
-                    .clip(MaterialTheme.shapes.small)
-                    .fillMaxWidth(
-                        fraction = when {
-                            com.huanchengfly.tieba.post.core.ui.util.isListDetail() -> 0.9f
-                            com.huanchengfly.tieba.post.core.ui.layout.isWindowWidthCompact() -> 1.0f
-                            else -> 0.5f
-                        }
+            val previewUrls = preview.effectiveImageUrls
+            if (previewUrls.isNotEmpty()) {
+                val heroCoord = com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator.current
+                previewUrls.take(9).forEachIndexed { idx, url ->
+                    val w = preview.imageWidths.getOrElse(idx) { if (idx == 0) preview.firstImageWidth else 0 }
+                    val h = preview.imageHeights.getOrElse(idx) { if (idx == 0) preview.firstImageHeight else 0 }
+                    val cacheKey = remember(url, heroCoord) {
+                        heroCoord?.lookupPicCacheKey(
+                            url = url,
+                            picId = com.huanchengfly.tieba.post.utils.ImageUtil.getPicId(url),
+                        )
+                    }
+                    // Exact same width fraction & aspect ratio as PicContentRender.Render() so when
+                    // network firstPost arrives and swaps ThreadPreviewFirstPostCard -> PostCard, image #1
+                    // (and images #2..N) do NOT jump size or re-layout vertically.
+                    val imageModifier = Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .fillMaxWidth(
+                            fraction = when {
+                                com.huanchengfly.tieba.post.core.ui.util.isListDetail() -> 0.9f
+                                com.huanchengfly.tieba.post.core.ui.layout.isWindowWidthCompact() -> 1.0f
+                                else -> 0.5f
+                            }
+                        )
+                        .aspectRatio(
+                            ratio = com.huanchengfly.tieba.post.ui.common.ThreadSharedContainerGeometry
+                                .resolveImageAspectRatio(w, h, fallback = 1.0f)
+                        )
+                    coil3.compose.AsyncImage(
+                        model = coil3.request.ImageRequest.Builder(context).data(url).apply {
+                            cacheKey?.let { placeholderMemoryCacheKey(it) }
+                        }.build(),
+                        contentDescription = if (idx == 0) preview.title else null,
+                        modifier = imageModifier,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     )
-                    .heightIn(max = 260.dp)
-                    .aspectRatio(
-                        ratio = if (preview.firstImageWidth > 0 && preview.firstImageHeight > 0) {
-                            (preview.firstImageWidth.toFloat() / preview.firstImageHeight.toFloat()).coerceIn(0.6f, 2.2f)
-                        } else 1.6f,
-                        matchHeightConstraintsFirst = false,
-                    )
-                coil3.compose.AsyncImage(
-                    model = preview.firstImageUrl,
-                    contentDescription = preview.title,
-                    modifier = imageModifier,
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                )
+                }
             }
         }
     }

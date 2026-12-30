@@ -217,11 +217,13 @@ fun List<PbContent>.buildRenders(imageLoadType: Int): ImmutableList<PbContentRen
                 3 -> {
                     renders.add(
                         PicContentRender(
-                            picUrl = it.bigCdnSrc.tb2ImageWorkaround(),      // Medium
+                            picUrl = it.getPicUrl(imageLoadType),
                             originUrl = it.originSrc,
                             originSize = it.originSize,
                             dimensions = it.getPicSize(),
-                            picId = ImageUtil.getPicId(it.originSrc),
+                            picId = ImageUtil.getPicId(
+                                it.originSrc.ifEmpty { it.getPicUrl(imageLoadType) }
+                            ),
                         )
                     )
                 }

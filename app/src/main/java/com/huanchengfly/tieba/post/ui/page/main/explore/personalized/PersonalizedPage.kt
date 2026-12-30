@@ -57,6 +57,7 @@ import com.huanchengfly.tieba.post.ui.models.explore.Dislike
 import com.huanchengfly.tieba.post.ui.page.main.explore.LaunchedFabStateEffect
 import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
 import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemModifier
+import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemShape
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import com.huanchengfly.tieba.post.ui.widgets.compose.CardHorizontalSpacing
@@ -160,6 +161,10 @@ fun PersonalizedPage(
                             Box {
                                 FeedCard(
                                     modifier = Modifier.exploreFeedItemModifier(
+                                        cardLayout = !gridColumns.isList,
+                                        position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, data.size),
+                                    ),
+                                    containerShape = exploreFeedItemShape(
                                         cardLayout = !gridColumns.isList,
                                         position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, data.size),
                                     ),

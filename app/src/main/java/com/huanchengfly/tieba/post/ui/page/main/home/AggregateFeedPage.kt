@@ -53,6 +53,7 @@ import com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardVerticalGap
 import com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding
 import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
 import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemModifier
+import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemShape
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadContentType
@@ -140,6 +141,13 @@ fun AggregateFeedPage(
                 ) { index, thread ->
                     FeedCard(
                         modifier = Modifier.exploreFeedItemModifier(
+                            cardLayout = isCardLayout,
+                            position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(
+                                index,
+                                uiState.data.size,
+                            ),
+                        ),
+                        containerShape = exploreFeedItemShape(
                             cardLayout = isCardLayout,
                             position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(
                                 index,

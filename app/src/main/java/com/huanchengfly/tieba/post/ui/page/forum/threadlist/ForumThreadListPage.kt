@@ -299,13 +299,15 @@ fun LazyListScope.forumThreadList(
                         .clip(
                             com.huanchengfly.tieba.post.core.designsystem.theme.m3eFeedItemShape(
                                 position = M3EGroupPosition.of(index = regularIndex, count = regularCount),
-                                                            )
-                        )
-                        .background(MaterialTheme.colorScheme.m3eCardContainer),
+                            )
+                        ),
                 ) {
                     FeedCard(
                         thread = thread,
                         modifier = Modifier,
+                        containerShape = com.huanchengfly.tieba.post.core.designsystem.theme.m3eFeedItemShape(
+                            position = M3EGroupPosition.of(index = regularIndex, count = regularCount),
+                        ),
                         onClick = threadClickListeners.onClicked,
                         onLike = onLikeClicked,
                         onClickReply = threadClickListeners.onReplyClicked,

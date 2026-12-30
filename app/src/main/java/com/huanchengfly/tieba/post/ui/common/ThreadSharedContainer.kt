@@ -176,6 +176,17 @@ object ThreadSharedContainerGeometry {
         return ((cardAspect - aspect) / (cardAspect - pageAspect)).coerceIn(0f, 1f)
     }
 
+    /**
+     * Safe positive aspect ratio (`width / height`) matching `PicContentRender`'s layout ratio:
+     * returns [fallback] when dimensions are missing or non-positive (prevents NaN/Infinity in
+     * `Modifier.aspectRatio` from malformed `bsize` or proto metadata).
+     */
+    fun resolveImageAspectRatio(width: Int, height: Int, fallback: Float = 1f): Float {
+        if (width <= 0 || height <= 0) return fallback.coerceIn(0.1f, 10f)
+        val r = width.toFloat() / height.toFloat()
+        return if (r.isFinite() && r > 0f) r.coerceIn(0.05f, 20f) else fallback.coerceIn(0.1f, 10f)
+    }
+
     val ThreadBoundsTransform: BoundsTransform = BoundsTransform { _, _ ->
         tween(
             durationMillis = CONTAINER_DURATION_MS,

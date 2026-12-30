@@ -27,6 +27,7 @@ import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.ui.page.main.explore.LaunchedFabStateEffect
 import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
 import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemModifier
+import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemShape
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadContentType
@@ -83,6 +84,10 @@ fun ConcernPage(
                 itemsIndexed(uiState.data, key = { _, it -> it.id }, ThreadContentType) { index, thread ->
                     FeedCard(
                         modifier = Modifier.exploreFeedItemModifier(
+                            cardLayout = isCardLayout,
+                            position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, uiState.data.size),
+                        ),
+                        containerShape = exploreFeedItemShape(
                             cardLayout = isCardLayout,
                             position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, uiState.data.size),
                         ),

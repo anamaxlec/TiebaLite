@@ -1,8 +1,11 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import androidx.compose.foundation.Indication
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -85,6 +88,7 @@ import com.huanchengfly.tieba.post.arch.ImmutableHolder
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.core.common.ktx.unsafeLazy
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.media.PreviewVideoPlayer
@@ -165,18 +169,28 @@ fun Card(
     action: @Composable (ColumnScope.() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    indication: Indication? = LocalIndication.current,
     contentPadding: PaddingValues = DefaultCardPaddings,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
             .block {
                 if (onLongClick != null) {
                     combinedClickable(
+                        interactionSource = interactionSource,
+                        indication = indication,
                         onClick = { onClick?.invoke() },
                         onLongClick = onLongClick,
                     )
                 } else {
-                    onClick?.let { clickable(onClick = it) }
+                    onClick?.let {
+                        clickable(
+                            interactionSource = interactionSource,
+                            indication = indication,
+                            onClick = it,
+                        )
+                    }
                 }
             }
             .padding(vertical = 11.dp)
@@ -570,6 +584,8 @@ fun FeedCard(
     cardDivider: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     sharedBoundsKey: String? = null,
+    containerShape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium,
+    containerColor: Color? = null,
     dislikeAction: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -682,10 +698,17 @@ fun FeedCard(
         },
         onClick = { onClick(thread) },
         onLongClick = onLongClick,
+        // Suppress Card ripple state-layer so neither the open sharedBounds snapshot nor the
+        // return landing frame ever retains a lingering grayish-blue tint over m3eCardContainer.
+        indication = null,
         modifier = modifier
             // Official Jetpack Compose sharedBounds: attached ONLY to the single FeedCard matching
             // activeThreadCardKey; cross-dissolves at z=5f over ThreadPage's opaque solid shell (z=4f).
             .threadContainerSharedBounds(candidateCardKey = resolvedCardBoundsKey)
+            // Surface background MUST live INSIDE the sharedBounds content (after it) so it is recorded
+            // in the shared element layer and drawn in-place after detach, never dropped outside the layer.
+            .clip(containerShape)
+            .background(containerColor ?: MaterialTheme.colorScheme.m3eCardContainer, containerShape)
             .onCase(cardDivider) { cardBottomDivider(DividerDefaults.color) },
     )
 }

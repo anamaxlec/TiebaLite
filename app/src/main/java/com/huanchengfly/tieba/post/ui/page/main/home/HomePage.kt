@@ -355,13 +355,15 @@ fun AggregateHomePage(
     }
 
     val heroCoordinator = LocalHeroTransitionCoordinator.current
-    val tabClickListeners = remember(onNavigate, heroCoordinator) {
+    val imageLoadType = com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings.current.imageLoadType
+    val tabClickListeners = remember(onNavigate, heroCoordinator, imageLoadType) {
         tabs.associateWith { tab ->
             createThreadClickListeners(
                 onNavigate = onNavigate,
                 heroScope = "home_${tab.name.lowercase()}",
                 heroCoordinator = heroCoordinator,
                 context = context,
+                imageLoadTypeProvider = { imageLoadType },
             )
         }
     }

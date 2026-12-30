@@ -109,6 +109,40 @@ class HeroTransitionCoordinator {
     fun lookupAvatarCacheKey(keyOrUrl: String?): MemoryCache.Key? =
         if (keyOrUrl.isNullOrEmpty()) null else avatarCacheKeys[keyOrUrl]
 
+    /**
+     * Image memory-cache bridge across different URL forms of the same photo (e.g. feed thumbnail
+     * `srcPic` vs thread inline `bigCdnSrc` vs size-suffixed Coil cache keys). Indexed by BOTH full
+     * URL and photo `picId` so feed thumbnails, preview images and thread inline pictures hit the
+     * exact same already-decoded bitmap with zero placeholder flash and zero crossfade.
+     */
+    private val picCacheKeys = ConcurrentHashMap<String, MemoryCache.Key>()
+    private val picIdByUrl = ConcurrentHashMap<String, String>()
+
+    fun recordPicCacheKey(url: String?, picId: String?, cacheKey: MemoryCache.Key?) {
+        if (cacheKey == null) return
+        if (!url.isNullOrEmpty()) {
+            picCacheKeys[url] = cacheKey
+            if (!picId.isNullOrEmpty()) {
+                picIdByUrl[url] = picId
+                picCacheKeys["id:$picId"] = cacheKey
+            }
+        }
+        if (!picId.isNullOrEmpty()) {
+            picCacheKeys["id:$picId"] = cacheKey
+        }
+    }
+
+    fun lookupPicCacheKey(url: String?, picId: String?): MemoryCache.Key? {
+        if (!picId.isNullOrEmpty()) {
+            picCacheKeys["id:$picId"]?.let { return it }
+        }
+        if (!url.isNullOrEmpty()) {
+            picCacheKeys[url]?.let { return it }
+            picIdByUrl[url]?.let { pid -> picCacheKeys["id:$pid"]?.let { return it } }
+        }
+        return null
+    }
+
     fun clearForumIfIdle(currentForumKey: String?) {
         activeForumKey = currentForumKey?.takeIf { it.isNotEmpty() }
     }

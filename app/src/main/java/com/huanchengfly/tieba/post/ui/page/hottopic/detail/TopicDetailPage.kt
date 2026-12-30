@@ -175,9 +175,8 @@ fun TopicDetailPage(
                             ) {
                                 FeedCard(
                                     modifier = Modifier
-                                        .padding(horizontal = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding)
-                                        .clip(com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShape(M3EGroupPosition.of(index, uiState.threads.size)))
-                                        .background(MaterialTheme.colorScheme.m3eCardContainer),
+                                        .padding(horizontal = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding),
+                                    containerShape = com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShape(M3EGroupPosition.of(index, uiState.threads.size)),
                                     thread = item,
                                     onClick = threadClickListeners.onClicked,
                                     onLike = viewModel::onThreadLikeClicked,

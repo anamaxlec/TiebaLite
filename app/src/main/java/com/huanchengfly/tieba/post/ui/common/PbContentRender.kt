@@ -149,7 +149,7 @@ value class TextContentRender(val value: AnnotatedString) : PbContentRender {
                         else -> 0.5f
                     }
                 )
-                .aspectRatio(ratio = dimensions?.run { width * 1f / height } ?: 1.0f),
+                .aspectRatio(ratio = com.huanchengfly.tieba.post.ui.common.ThreadSharedContainerGeometry.resolveImageAspectRatio(dimensions?.width ?: 0, dimensions?.height ?: 0)),
             imageUrl = picUrl,
             photoViewDataProvider = { photoViewData },
         )

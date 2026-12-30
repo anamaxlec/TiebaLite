@@ -316,4 +316,60 @@ class ThreadSharedContainerTest {
             )
         )
     }
+
+    @Test
+    fun multiImagePreviewKeepsUrlsWidthsAndHeightsAlignedAcrossBlanksAndDuplicates() {
+        val thread = ThreadItem(
+            id = 555L,
+            author = Author(1L, "多图楼主", ""),
+            title = "四图实测",
+            content = null,
+            lastTimeMill = 0L,
+            medias = listOf(
+                Media(width = 0, height = 0, srcPic = "", bigPic = "", originPic = ""), // blank skipped
+                Media(width = 1200, height = 900, srcPic = "https://img/1.jpg", bigPic = "https://img/1_s.jpg"),
+                Media(width = 800, height = 1600, srcPic = "https://img/1.jpg", bigPic = "https://img/1_s.jpg"), // duplicate skipped
+                Media(width = 720, height = 1280, srcPic = "https://img/2.jpg", bigPic = "https://img/2_s.jpg"),
+                Media(width = 1920, height = 1080, srcPic = "https://img/3.jpg", bigPic = "https://img/3_s.jpg"),
+            ),
+            simpleForum = SimpleForum(1L, "steam", null),
+        )
+        val preview = ThreadPreview.fromThread(thread, imageLoadType = 0, isMeteredNetwork = false)
+        assertEquals(
+            listOf("https://img/1.jpg", "https://img/2.jpg", "https://img/3.jpg"),
+            preview.effectiveImageUrls,
+        )
+        assertEquals(listOf(1200, 720, 1920), preview.imageWidths)
+        assertEquals(listOf(900, 1280, 1080), preview.imageHeights)
+        assertEquals("https://img/1.jpg", preview.firstImageUrl)
+        assertEquals(1200, preview.firstImageWidth)
+        assertEquals(900, preview.firstImageHeight)
+        // Metered/low-res policy propagates cleanly through imageLoadType = 1.
+        val lowRes = ThreadPreview.fromThread(thread, imageLoadType = 1)
+        assertEquals(
+            listOf("https://img/1_s.jpg", "https://img/2_s.jpg", "https://img/3_s.jpg"),
+            lowRes.effectiveImageUrls,
+        )
+    }
+
+    @Test
+    fun resolveImageAspectRatioHandlesMalformedAndExtremeDimensions() {
+        assertEquals(1f, ThreadSharedContainerGeometry.resolveImageAspectRatio(0, 0), 1e-4f)
+        assertEquals(1.6f, ThreadSharedContainerGeometry.resolveImageAspectRatio(-10, 100, fallback = 1.6f), 1e-4f)
+        assertEquals(1.5f, ThreadSharedContainerGeometry.resolveImageAspectRatio(1200, 800), 1e-4f)
+        assertEquals(0.05f, ThreadSharedContainerGeometry.resolveImageAspectRatio(1, 1000), 1e-4f)
+        assertEquals(20f, ThreadSharedContainerGeometry.resolveImageAspectRatio(1000, 1), 1e-4f)
+    }
+
+    @Test
+    fun heroCoordinatorBridgesPicCacheKeysAcrossUrlFormsByPicId() {
+        val coord = com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionCoordinator()
+        val key = coil3.memory.MemoryCache.Key("https://tiebapic.baidu.com/src_abc.jpg#1080x720")
+        coord.recordPicCacheKey("https://tiebapic.baidu.com/src_abc.jpg", "abc", key)
+        // Lookup by different URL form (bigCdnSrc) sharing the same picId must hit the exact same key.
+        assertEquals(key, coord.lookupPicCacheKey("https://tiebapic.baidu.com/big_abc.jpg", "abc"))
+        // Lookup by original URL without picId still hits via picIdByUrl bridge.
+        assertEquals(key, coord.lookupPicCacheKey("https://tiebapic.baidu.com/src_abc.jpg", null))
+        assertNull(coord.lookupPicCacheKey("https://tiebapic.baidu.com/other.jpg", "xyz"))
+    }
 }

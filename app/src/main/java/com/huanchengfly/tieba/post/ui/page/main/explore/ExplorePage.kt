@@ -115,6 +115,7 @@ fun createThreadClickListeners(
     heroScope: String = "feed",
     heroCoordinator: HeroTransitionCoordinator? = null,
     context: android.content.Context? = null,
+    imageLoadTypeProvider: () -> Int = { 0 },
 ) = ThreadClickListeners(
     onClicked = { thread ->
         val (forumId, _, _) = thread.simpleForum
@@ -125,6 +126,7 @@ fun createThreadClickListeners(
             thread = thread,
             replyTime = context?.let { DateTimeUtils.getRelativeTimeString(it, thread.lastTimeMill) },
             cardKey = cardKey,
+            imageLoadType = imageLoadTypeProvider(),
         )
         onNavigate(
             Destination.Thread(
@@ -217,13 +219,15 @@ fun AnimatedContentScope.ExplorePage(
     var fabHideStates by remember(pages) { mutableStateOf(BooleanBitSet()) }
 
     val heroCoordinator = LocalHeroTransitionCoordinator.current
-    val tabClickListeners = remember(navigator, heroCoordinator, pages) {
+    val imageLoadType = com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings.current.imageLoadType
+    val tabClickListeners = remember(navigator, heroCoordinator, pages, imageLoadType) {
         pages.associateWith { type ->
             createThreadClickListeners(
                 onNavigate = navigator::navigate,
                 heroScope = "explore_${type.name.lowercase()}",
                 heroCoordinator = heroCoordinator,
                 context = context,
+                imageLoadTypeProvider = { imageLoadType },
             )
         }
     }
@@ -361,25 +365,24 @@ fun Modifier.topAppBarBlurEffect(
     }
 }
 
-private val exploreFeedItemBackground: Color
-    @ReadOnlyComposable @Composable get() = with(MaterialTheme.colorScheme) {
-        if (!isTranslucent) m3eCardContainer else surfaceColorAtElevation(2.dp)
-    }
+fun exploreFeedItemShape(
+    cardLayout: Boolean,
+    position: com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single,
+): androidx.compose.ui.graphics.Shape = if (cardLayout) {
+    RoundedCornerShape(M3ERadius.Medium)
+} else {
+    com.huanchengfly.tieba.post.core.designsystem.theme.m3eFeedItemShape(position)
+}
 
-@Composable
+/**
+ * Layout-only outer modifier for feed items. The opaque card surface background is painted by
+ * [com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard] INSIDE its `sharedBounds` content so the
+ * surface cannot be lost when the shared element layer detaches after a return transition.
+ */
 fun Modifier.exploreFeedItemModifier(
     cardLayout: Boolean,
     position: com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single,
-): Modifier {
-    val shape = if (cardLayout) {
-        RoundedCornerShape(M3ERadius.Medium)
-    } else {
-        com.huanchengfly.tieba.post.core.designsystem.theme.m3eFeedItemShape(position)
-    }
-    return this
-        .clip(shape)
-        .background(color = exploreFeedItemBackground)
-}
+): Modifier = this
 
 @Composable
 fun LaunchedFabStateEffect(
