@@ -36,7 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
@@ -48,6 +50,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import coil3.BitmapImage
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
@@ -55,6 +59,7 @@ import coil3.compose.rememberConstraintsSizeResolver
 import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
@@ -241,6 +246,18 @@ fun NetworkImage(
     val placeholderCacheKey = remember(imageUrl, picId, heroCoordinator) {
         heroCoordinator?.lookupPicCacheKey(imageUrl, picId)
     }
+    // Synchronously grab the already-decoded bitmap from Coil's memory cache so Frame 0
+    // (AsyncImagePainter.State.Empty) and State.Loading paint the image immediately with
+    // zero grey-box flash when ThreadPreviewFirstPostCard swaps to loaded PostCard.
+    val syncPlaceholderPainter = remember(context, placeholderCacheKey) {
+        placeholderCacheKey?.let { key ->
+            val cached = SingletonImageLoader.get(context).memoryCache?.get(key)?.image
+            (cached as? BitmapImage)?.bitmap
+                ?.takeIf { !it.isRecycled }
+                ?.asImageBitmap()
+                ?.let(::BitmapPainter)
+        }
+    }
     // Remember the ImageRequest so recompositions never allocate a new builder/request chain.
     // Cap decode resolution at 1080px max edge so giant source photos never decode into oversized
     // bitmaps on the heap while thumbnails remain sharp on 120Hz screens.
@@ -251,6 +268,8 @@ fun NetworkImage(
             .apply {
                 if (placeholderCacheKey != null) {
                     placeholderMemoryCacheKey(placeholderCacheKey)
+                    // Override global ImageLoader.crossfade(true) so cached photos swap in 0ms.
+                    crossfade(false)
                 }
             }
             .build()
@@ -258,6 +277,9 @@ fun NetworkImage(
     val painter = rememberAsyncImagePainter(
         model = request,
         contentScale = contentScale,
+        onSuccess = { success ->
+            heroCoordinator?.recordPicCacheKey(imageUrl, picId, success.result.memoryCacheKey)
+        },
     )
     val state by painter.state.collectAsState()
     val successCacheKey = (state as? AsyncImagePainter.State.Success)?.result?.memoryCacheKey
@@ -343,11 +365,25 @@ fun NetworkImage(
         when (state) {
             is AsyncImagePainter.State.Empty,
             is AsyncImagePainter.State.Loading -> {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium)
-                )
+                val activePlaceholder =
+                    (state as? AsyncImagePainter.State.Loading)?.painter ?: syncPlaceholderPainter
+                if (activePlaceholder != null) {
+                    Image(
+                        painter = activePlaceholder,
+                        contentDescription = contentDescription,
+                        modifier = Modifier
+                            .matchParentSize()
+                            .graphicsLayer { alpha = if (isHiddenByViewer) 0f else 1f },
+                        contentScale = contentScale,
+                        colorFilter = if (darkenImage) CoilUtil.DarkFilter else null,
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium)
+                    )
+                }
             }
 
             is AsyncImagePainter.State.Success -> {

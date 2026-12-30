@@ -12,15 +12,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.BitmapImage
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import coil3.request.error
 import com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator
 
@@ -83,13 +88,24 @@ fun Avatar(
             .apply {
                 if (resolvedPlaceholderKey != null) {
                     placeholderMemoryCacheKey(resolvedPlaceholderKey)
+                    // Override ImageLoader global crossfade(true) so cached avatars swap in 0ms
+                    // without flashing grey during ThreadPreview -> PostCard handoff or Hero flights.
+                    crossfade(false)
                 }
             }
             .error(DefaultErrorResource)
             .build()
     }
-    val placeholderPainter = if (resolvedPlaceholderKey == null) {
-        ColorPainter(MaterialTheme.colorScheme.outline)
+    val placeholderPainter = remember(context, resolvedPlaceholderKey) {
+        resolvedPlaceholderKey?.let { key ->
+            val cached = SingletonImageLoader.get(context).memoryCache?.get(key)?.image
+            (cached as? BitmapImage)?.bitmap
+                ?.takeIf { !it.isRecycled }
+                ?.asImageBitmap()
+                ?.let(::BitmapPainter)
+        }
+    } ?: if (resolvedPlaceholderKey == null) {
+        ColorPainter(MaterialTheme.colorScheme.surfaceContainerHigh)
     } else {
         null
     }

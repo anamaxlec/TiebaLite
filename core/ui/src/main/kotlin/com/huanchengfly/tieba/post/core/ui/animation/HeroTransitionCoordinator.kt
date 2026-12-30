@@ -103,11 +103,69 @@ class HeroTransitionCoordinator {
     fun recordAvatarCacheKey(url: String?, cacheKey: MemoryCache.Key?) {
         if (!url.isNullOrEmpty() && cacheKey != null) {
             avatarCacheKeys[url] = cacheKey
+            canonicalAvatarKey(url)?.let { avatarCacheKeys[it] = cacheKey }
         }
     }
 
-    fun lookupAvatarCacheKey(keyOrUrl: String?): MemoryCache.Key? =
-        if (keyOrUrl.isNullOrEmpty()) null else avatarCacheKeys[keyOrUrl]
+    fun lookupAvatarCacheKey(keyOrUrl: String?): MemoryCache.Key? {
+        if (keyOrUrl.isNullOrEmpty()) return null
+        return avatarCacheKeys[keyOrUrl]
+            ?: canonicalAvatarKey(keyOrUrl)?.let { avatarCacheKeys[it] }
+    }
+
+    companion object {
+        /**
+         * Normalizes Tieba avatar URLs / portraits across feed & pbPage API variants
+         * (different `?t=` timestamps, `http` vs `https`, `portrait` vs `portraith`) so the
+         * already-decoded bitmap is reused with zero placeholder flash on preview -> loaded swap.
+         */
+        fun canonicalAvatarKey(urlOrPortrait: String?): String? {
+            if (urlOrPortrait.isNullOrBlank()) return null
+            val trimmed = urlOrPortrait.trim()
+                .substringBefore('?')
+                .substringBefore('#')
+                .trimEnd('/')
+            if (trimmed.isEmpty()) return null
+            val itemMarker = "/item/"
+            val idx = trimmed.lastIndexOf(itemMarker)
+            val id = if (idx >= 0) {
+                trimmed.substring(idx + itemMarker.length)
+            } else if (!trimmed.contains('/')) {
+                trimmed
+            } else {
+                return null
+            }
+            return id.takeIf { it.isNotEmpty() }?.let { "portrait:$it" }
+        }
+
+        private val IMAGE_EXTENSIONS = setOf(".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp")
+
+        /**
+         * Strips query params, fragments and common image extensions so `.jpg` vs `.webp`
+         * variants of the same Tieba photo share one memory-cache bridge entry.
+         */
+        fun canonicalPicId(picId: String?): String? {
+            if (picId.isNullOrBlank()) return null
+            var cleaned = picId.trim()
+                .substringBefore('?')
+                .substringBefore('#')
+                .substringAfterLast('/')
+            if (cleaned.isEmpty()) return null
+            val lower = cleaned.lowercase()
+            for (ext in IMAGE_EXTENSIONS) {
+                if (lower.endsWith(ext) && cleaned.length > ext.length) {
+                    cleaned = cleaned.dropLast(ext.length)
+                    break
+                }
+            }
+            return cleaned.takeIf { it.isNotEmpty() }
+        }
+
+        fun canonicalPicIdFromUrl(url: String?): String? {
+            if (url.isNullOrBlank()) return null
+            return canonicalPicId(url)
+        }
+    }
 
     /**
      * Image memory-cache bridge across different URL forms of the same photo (e.g. feed thumbnail
@@ -120,21 +178,23 @@ class HeroTransitionCoordinator {
 
     fun recordPicCacheKey(url: String?, picId: String?, cacheKey: MemoryCache.Key?) {
         if (cacheKey == null) return
+        val normalizedId = canonicalPicId(picId) ?: canonicalPicIdFromUrl(url)
         if (!url.isNullOrEmpty()) {
             picCacheKeys[url] = cacheKey
-            if (!picId.isNullOrEmpty()) {
-                picIdByUrl[url] = picId
-                picCacheKeys["id:$picId"] = cacheKey
+            if (normalizedId != null) {
+                picIdByUrl[url] = normalizedId
+                picCacheKeys["id:$normalizedId"] = cacheKey
             }
         }
-        if (!picId.isNullOrEmpty()) {
-            picCacheKeys["id:$picId"] = cacheKey
+        if (normalizedId != null) {
+            picCacheKeys["id:$normalizedId"] = cacheKey
         }
     }
 
     fun lookupPicCacheKey(url: String?, picId: String?): MemoryCache.Key? {
-        if (!picId.isNullOrEmpty()) {
-            picCacheKeys["id:$picId"]?.let { return it }
+        val normalizedId = canonicalPicId(picId) ?: canonicalPicIdFromUrl(url)
+        if (normalizedId != null) {
+            picCacheKeys["id:$normalizedId"]?.let { return it }
         }
         if (!url.isNullOrEmpty()) {
             picCacheKeys[url]?.let { return it }

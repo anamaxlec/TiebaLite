@@ -58,7 +58,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import coil3.request.crossfade
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -840,11 +842,28 @@ private fun ThreadPreviewFirstPostCard(
                 previewUrls.take(9).forEachIndexed { idx, url ->
                     val w = preview.imageWidths.getOrElse(idx) { if (idx == 0) preview.firstImageWidth else 0 }
                     val h = preview.imageHeights.getOrElse(idx) { if (idx == 0) preview.firstImageHeight else 0 }
-                    val cacheKey = remember(url, heroCoord) {
-                        heroCoord?.lookupPicCacheKey(
-                            url = url,
-                            picId = com.huanchengfly.tieba.post.utils.ImageUtil.getPicId(url),
-                        )
+                    val picId = remember(url) { com.huanchengfly.tieba.post.utils.ImageUtil.getPicId(url) }
+                    val cacheKey = remember(url, picId, heroCoord) {
+                        heroCoord?.lookupPicCacheKey(url = url, picId = picId)
+                    }
+                    val syncPlaceholderPainter = remember(context, cacheKey) {
+                        cacheKey?.let { key ->
+                            val cached = coil3.SingletonImageLoader.get(context).memoryCache?.get(key)?.image
+                            (cached as? coil3.BitmapImage)?.bitmap
+                                ?.takeIf { !it.isRecycled }
+                                ?.let { androidx.compose.ui.graphics.painter.BitmapPainter(it.asImageBitmap()) }
+                        }
+                    }
+                    val previewRequest = remember(context, url, cacheKey) {
+                        coil3.request.ImageRequest.Builder(context)
+                            .data(url)
+                            .apply {
+                                if (cacheKey != null) {
+                                    placeholderMemoryCacheKey(cacheKey)
+                                    crossfade(false)
+                                }
+                            }
+                            .build()
                     }
                     // Exact same width fraction & aspect ratio as PicContentRender.Render() so when
                     // network firstPost arrives and swaps ThreadPreviewFirstPostCard -> PostCard, image #1
@@ -863,10 +882,12 @@ private fun ThreadPreviewFirstPostCard(
                                 .resolveImageAspectRatio(w, h, fallback = 1.0f)
                         )
                     coil3.compose.AsyncImage(
-                        model = coil3.request.ImageRequest.Builder(context).data(url).apply {
-                            cacheKey?.let { placeholderMemoryCacheKey(it) }
-                        }.build(),
+                        model = previewRequest,
                         contentDescription = if (idx == 0) preview.title else null,
+                        placeholder = syncPlaceholderPainter,
+                        onSuccess = { success ->
+                            heroCoord?.recordPicCacheKey(url, picId, success.result.memoryCacheKey)
+                        },
                         modifier = imageModifier,
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     )

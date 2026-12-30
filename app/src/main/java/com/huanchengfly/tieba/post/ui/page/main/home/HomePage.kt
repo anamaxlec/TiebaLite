@@ -236,9 +236,19 @@ fun AggregateHomePage(
     val reduceMotion = rememberM3EReduceMotion()
 
     // 0f = fully expanded (at top), 1f = fully covered by the foreground Material sheet.
-    // Persisted via rememberSaveable so returning from ThreadPage keeps the pinned pill tray
-    // collapsed without snapping down and pushing the target FeedCard out of the viewport.
-    var collapseFraction by rememberSaveable { mutableFloatStateOf(0f) }
+    // Persisted via rememberSaveable (and initialized from restored grid scroll offset on first
+    // composition only) so returning from ThreadPage keeps pills collapsed without ever teleporting
+    // visiblePills to 0 on the first pixel of a live scroll gesture.
+    var collapseFraction by rememberSaveable {
+        val initialGrid = gridStates[pagerState.currentPage.coerceIn(0, gridStates.lastIndex)]
+        mutableFloatStateOf(
+            HomeScrollPersistence.resolveRestoredCollapseFraction(
+                savedFraction = 0f,
+                firstVisibleItemIndex = initialGrid.firstVisibleItemIndex,
+                firstVisibleItemScrollOffset = initialGrid.firstVisibleItemScrollOffset,
+            ),
+        )
+    }
     var settleJob by remember { mutableStateOf<Job?>(null) }
     val collapseSpring = remember {
         spring<Float>(dampingRatio = 0.78f, stiffness = 420f, visibilityThreshold = 0.001f)
@@ -278,25 +288,59 @@ fun AggregateHomePage(
                 source: NestedScrollSource,
             ): androidx.compose.ui.geometry.Offset {
                 val dy = available.y
-                if (dy == 0f) return androidx.compose.ui.geometry.Offset.Zero
+                if (dy == 0f || fullPillsHeightPx <= 0f) return androidx.compose.ui.geometry.Offset.Zero
 
-                when {
-                    // Finger pushes feed up (dy < 0): fold pill backdrop under the Material sheet.
+                return when {
+                    // Finger pushes feed up (dy < 0): consume only the vertical delta needed to
+                    // fold the pill backdrop 1:1 under the Material sheet before the list scrolls.
                     dy < 0f && collapseFraction < 1f -> {
                         settleJob?.cancel()
-                        collapseFraction = (collapseFraction - dy / fullPillsHeightPx).coerceIn(0f, 1f)
+                        val previous = collapseFraction
+                        val next = (previous - dy / fullPillsHeightPx).coerceIn(0f, 1f)
+                        collapseFraction = next
+                        val consumedY = -((next - previous) * fullPillsHeightPx)
+                        androidx.compose.ui.geometry.Offset(0f, consumedY)
                     }
 
                     // Finger pulls down (dy > 0): ONLY expand the top-anchored pill zone when the
                     // active feed is truly at its absolute top AND pills are partially/fully collapsed.
-                    // When pills are already fully expanded (collapseFraction == 0f), we never touch
-                    // dy so PullToRefreshBox's nested scroll connection receives 100% of the pull delta.
+                    // Consuming the expansion delta prevents PullToRefresh from firing prematurely;
+                    // once collapseFraction == 0f, returns Zero so PullToRefresh gets 100% of pull.
                     dy > 0f && atListTop() && collapseFraction > 0f -> {
                         settleJob?.cancel()
-                        collapseFraction = (collapseFraction - dy / fullPillsHeightPx).coerceIn(0f, 1f)
+                        val previous = collapseFraction
+                        val next = (previous - dy / fullPillsHeightPx).coerceIn(0f, 1f)
+                        collapseFraction = next
+                        val consumedY = -((next - previous) * fullPillsHeightPx)
+                        androidx.compose.ui.geometry.Offset(0f, consumedY)
                     }
+
+                    else -> androidx.compose.ui.geometry.Offset.Zero
                 }
-                // Never consume scroll deltas: list + PullToRefresh keep native 1:1 finger tracking.
+            }
+
+            override fun onPostScroll(
+                consumed: androidx.compose.ui.geometry.Offset,
+                available: androidx.compose.ui.geometry.Offset,
+                source: NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
+                // Continuous upward scroll reaching the absolute top: smoothly pull the pinned
+                // pill tray back out in the same gesture using leftover downward overscroll delta.
+                val dy = available.y
+                if (
+                    source == NestedScrollSource.UserInput &&
+                    dy > 0f &&
+                    collapseFraction > 0f &&
+                    fullPillsHeightPx > 0f &&
+                    atListTop()
+                ) {
+                    settleJob?.cancel()
+                    val previous = collapseFraction
+                    val next = (previous - dy / fullPillsHeightPx).coerceIn(0f, 1f)
+                    collapseFraction = next
+                    val consumedY = -((next - previous) * fullPillsHeightPx)
+                    return androidx.compose.ui.geometry.Offset(0f, consumedY)
+                }
                 return androidx.compose.ui.geometry.Offset.Zero
             }
 
@@ -317,21 +361,25 @@ fun AggregateHomePage(
         }
     }
 
-    // Safety guard: once the feed is no longer at the absolute top, ensure pills stay fully tucked
-    // behind the Material sheet even after a large momentum fling.
+    // Safety guard: once scrolling settles (never fighting an active drag), ensure pills stay
+    // tucked if the feed is scrolled away, and guarantee the floating dock is visible at top.
     LaunchedEffect(gridStates, pagerState) {
         snapshotFlow {
             val state = currentPageGridState()
             val scrolledAway = state.canScrollBackward || state.firstVisibleItemIndex > 0 ||
                 state.firstVisibleItemScrollOffset > 0
-            Triple(scrolledAway, collapseFraction, reduceMotion)
-        }.collect { (scrolledAway, fraction, noMotion) ->
-            if (scrolledAway && fraction < 1f) {
+            listOf(scrolledAway, state.isScrollInProgress, collapseFraction, reduceMotion)
+        }.collect { values ->
+            val scrolledAway = values[0] as Boolean
+            val isScrolling = values[1] as Boolean
+            val fraction = values[2] as Float
+            val noMotion = values[3] as Boolean
+            if (!isScrolling && scrolledAway && fraction < 1f) {
                 settleCollapseTo(1f, immediate = noMotion)
             } else if (!scrolledAway && fraction <= 0.001f) {
                 // Guarantee the floating dock is always visible when resting at the absolute top of Home.
                 dockState?.show()
-            } else if (noMotion) {
+            } else if (!isScrolling && noMotion) {
                 collapseFraction = if (atListTop()) 0f else 1f
             }
         }
@@ -432,13 +480,7 @@ fun AggregateHomePage(
                 .fillMaxWidth()
                 .layout { measurable, constraints ->
                     val fullPills = measuredPillsHeightPx.roundToInt()
-                    val activeGrid = currentPageGridState()
-                    val effectiveCollapse = HomeScrollPersistence.resolveRestoredCollapseFraction(
-                        savedFraction = collapseFraction,
-                        firstVisibleItemIndex = activeGrid.firstVisibleItemIndex,
-                        firstVisibleItemScrollOffset = activeGrid.firstVisibleItemScrollOffset,
-                    )
-                    val visiblePills = (fullPills * (1f - effectiveCollapse))
+                    val visiblePills = (fullPills * (1f - collapseFraction.coerceIn(0f, 1f)))
                         .roundToInt()
                         .coerceIn(0, fullPills)
                     val sheetTop = statusBarTopPx + visiblePills

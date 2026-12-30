@@ -370,6 +370,29 @@ class ThreadSharedContainerTest {
         assertEquals(key, coord.lookupPicCacheKey("https://tiebapic.baidu.com/big_abc.jpg", "abc"))
         // Lookup by original URL without picId still hits via picIdByUrl bridge.
         assertEquals(key, coord.lookupPicCacheKey("https://tiebapic.baidu.com/src_abc.jpg", null))
+        // Different image extension (.webp vs .jpg) and query parameters must still hit by canonical picId.
+        assertEquals(key, coord.lookupPicCacheKey("https://tiebapic.baidu.com/forum/pic/item/abc.webp?tbpicau=1", "abc.webp"))
         assertNull(coord.lookupPicCacheKey("https://tiebapic.baidu.com/other.jpg", "xyz"))
+    }
+
+    @Test
+    fun heroCoordinatorBridgesAvatarCacheKeysAcrossPortraitUrlVariants() {
+        val coord = com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionCoordinator()
+        val key = coil3.memory.MemoryCache.Key("http://tb.himg.baidu.com/sys/portrait/item/tb.1.abc123?t=1700000000")
+        coord.recordAvatarCacheKey(
+            "http://tb.himg.baidu.com/sys/portrait/item/tb.1.abc123?t=1700000000",
+            key,
+        )
+        // Different query timestamp, https scheme, portraith path, and bare portrait ID must all hit.
+        assertEquals(
+            key,
+            coord.lookupAvatarCacheKey("http://tb.himg.baidu.com/sys/portrait/item/tb.1.abc123"),
+        )
+        assertEquals(
+            key,
+            coord.lookupAvatarCacheKey("https://himg.bdimg.com/sys/portraith/item/tb.1.abc123?t=1799999999"),
+        )
+        assertEquals(key, coord.lookupAvatarCacheKey("tb.1.abc123"))
+        assertNull(coord.lookupAvatarCacheKey("http://tb.himg.baidu.com/sys/portrait/item/tb.1.other"))
     }
 }
