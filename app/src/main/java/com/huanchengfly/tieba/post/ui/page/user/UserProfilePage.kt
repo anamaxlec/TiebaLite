@@ -144,7 +144,6 @@ import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
 import com.huanchengfly.tieba.post.core.ui.modifier.withNonNull
 import com.huanchengfly.tieba.post.ui.models.user.PermissionList
 import com.huanchengfly.tieba.post.ui.page.Destination
-import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
 import com.huanchengfly.tieba.post.ui.page.user.UserProfileViewModel.Companion.UserProfileVmFactory
 import com.huanchengfly.tieba.post.ui.page.user.likeforum.UserLikeForumPage
 import com.huanchengfly.tieba.post.ui.page.user.post.UserPostList
@@ -760,8 +759,6 @@ private fun UserAvatar(modifier: Modifier = Modifier, avatar: String?, uid: Long
                                 )
                             },
                         )
-                    } else {
-                        PhotoViewActivity.launchSinglePhoto(context, url = avatar)
                     }
                 }
                 .sharedUserAvatar(transitionKey),

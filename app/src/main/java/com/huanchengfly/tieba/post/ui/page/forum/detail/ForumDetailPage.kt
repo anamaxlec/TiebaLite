@@ -51,7 +51,6 @@ import com.huanchengfly.tieba.post.core.ui.component.Chip
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.ui.models.forum.ForumManager
 import com.huanchengfly.tieba.post.ui.page.forum.detail.ForumDetailViewModel.Companion.ForumDetailVmFactory
-import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
@@ -188,8 +187,6 @@ private fun ForumDetailContent(
                                 )
                             },
                         )
-                    } else {
-                        PhotoViewActivity.launchSinglePhoto(context, url = avatar)
                     }
                 },
         )

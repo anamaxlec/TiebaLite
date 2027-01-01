@@ -96,7 +96,6 @@ import coil3.compose.rememberAsyncImagePainter
 import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.size.Size as CoilSize
-import com.github.iielse.imageviewer.adapter.ItemType
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.data.model.LoadPicPageData
 import com.huanchengfly.tieba.post.core.data.model.PhotoViewData
@@ -756,7 +755,9 @@ private fun ZoomableOverlayPhoto(
             }
             .build()
     }
-    val painter = rememberAsyncImagePainter(model = request)
+    // Large / long pictures are rendered by the tiled subsampling canvas instead of decoding the
+    // full-resolution bitmap through Coil.
+    val painter = rememberAsyncImagePainter(model = if (photoItem.isSubsampling) null else request)
     val painterState by painter.state.collectAsState()
 
     val fallbackPainter = if (thumbnailFallbackUrl != null && thumbnailFallbackUrl != photoItem.originUrl) {
@@ -882,21 +883,37 @@ private fun ZoomableOverlayPhoto(
             else -> painter
         }
 
-        Image(
-            painter = activePainter,
-            contentDescription = photoItem.text,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(width = widthDp, height = heightDp)
-                .graphicsLayer {
-                    scaleX = scale.value
-                    scaleY = scale.value
-                    translationX = offsetX.value
-                    translationY = offsetY.value
-                },
-        )
+        val imageModifier = Modifier
+            .size(width = widthDp, height = heightDp)
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+                translationX = offsetX.value
+                translationY = offsetY.value
+            }
 
-        if (painterState is AsyncImagePainter.State.Loading && fallbackPainter == null && placeholderMemoryCacheKey == null) {
+        if (photoItem.isSubsampling) {
+            OverlaySubsamplingPhoto(
+                photoItem = photoItem,
+                fallbackPainter = fallbackPainter,
+                dstRect = dstRect,
+                viewportSize = viewportSize,
+                scale = { scale.value },
+                translationX = { offsetX.value },
+                translationY = { offsetY.value },
+                onIntrinsicAspectRatio = onIntrinsicAspectRatio,
+                modifier = imageModifier,
+            )
+        } else {
+            Image(
+                painter = activePainter,
+                contentDescription = photoItem.text,
+                contentScale = ContentScale.Crop,
+                modifier = imageModifier,
+            )
+        }
+
+        if (!photoItem.isSubsampling && painterState is AsyncImagePainter.State.Loading && fallbackPainter == null && placeholderMemoryCacheKey == null) {
             CircularProgressIndicator(
                 color = Color.White,
                 strokeWidth = 2.5.dp,
@@ -1110,11 +1127,11 @@ private fun PicPageBean.PicBean.toOverlayPhotoItem(): PhotoViewItem {
         postId = postId?.toLongOrNull() ?: 0,
         author = userName.takeUnless { it.isNullOrEmpty() },
         text = descr.joinToString("") { part -> part.text }.trim().takeIf(String::isNotEmpty),
-        type = when {
-            img.isGif -> ItemType.PHOTO
-            img.original.isLongPic() || originSize >= 1024 * 1024 * 2 -> ItemType.SUBSAMPLING
-            else -> ItemType.PHOTO
-        },
+        isSubsampling = SubsamplingGeometry.shouldSubsample(
+            isGif = img.isGif,
+            isLongPic = img.original.isLongPic(),
+            originByteSize = originSize,
+        ),
     )
 }
 

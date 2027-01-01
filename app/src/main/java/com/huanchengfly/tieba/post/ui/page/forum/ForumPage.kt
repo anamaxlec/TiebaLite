@@ -143,7 +143,6 @@ import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumThreadList
 import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumThreadListUiEvent
 import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumType
 import com.huanchengfly.tieba.post.ui.page.main.explore.createThreadClickListeners
-import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadLikeUiEvent
 import com.huanchengfly.tieba.post.ui.utils.rememberScrollOrientationConnection
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
@@ -226,8 +225,6 @@ private fun ForumAvatar(
                                 )
                             },
                         )
-                    } else {
-                        PhotoViewActivity.launchSinglePhoto(context, url = avatar)
                     }
                 }
                 .onCase(!isListDetail()) {

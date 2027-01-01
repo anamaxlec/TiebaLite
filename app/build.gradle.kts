@@ -217,10 +217,6 @@ dependencies {
     // Coil
     implementation(libs.bundles.coil3)
 
-    // Image Viewer
-    implementation(libs.androidx.recyclerview)
-    implementation(libs.iielse.imageviewer)
-    implementation(libs.subsampling.image)
 
     implementation(libs.squareup.okhttp3)
     implementation(libs.squareup.retrofit2)

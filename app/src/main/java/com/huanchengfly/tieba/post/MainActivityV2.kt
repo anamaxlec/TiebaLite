@@ -87,7 +87,6 @@ import com.huanchengfly.tieba.post.ui.common.PbInlineContentCache.Companion.reme
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.MainDestination
 import com.huanchengfly.tieba.post.ui.page.main.MainPage
-import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity.Companion.ThreadPhotoViewContract
 import com.huanchengfly.tieba.post.ui.page.settings.theme.TranslucentThemeBackground
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
