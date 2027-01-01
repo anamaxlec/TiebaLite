@@ -2,10 +2,13 @@ package com.huanchengfly.tieba.post.core.database.dao
 
 import androidx.paging.PagingSource
 import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.huanchengfly.tieba.post.core.database.model.LocalLikedForum
+import com.huanchengfly.tieba.post.core.database.model.TopForum
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -91,4 +94,16 @@ interface LikedForumDao {
      */
     @Query("SELECT forumId FROM top_forum")
     fun observePinnedForums(): Flow<List<Long>>
+
+    /**
+     * Returns all pinned forum ids (used by full-config backup export).
+     */
+    @Query("SELECT forumId FROM top_forum ORDER BY forumId")
+    suspend fun getPinnedForums(): List<Long>
+
+    /**
+     * Inserts pinned forum ids, ignoring ids that are already pinned.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertPinnedForums(forums: List<TopForum>)
 }

@@ -498,6 +498,8 @@
     <string name="button_add_regex">正则表达式</string>
     <string name="button_backup">备份</string>
     <string name="button_restore">恢复</string>
+    <string name="button_export_config">导出配置</string>
+    <string name="button_import_config">导入配置</string>
     <string name="button_ok">我知道了</string>
     <string name="button_sure">确定</string>
     <string name="button_back">返回</string>
@@ -511,6 +513,12 @@
     <string name="dialog_ban">拉黑范围</string>
     <string name="dialog_ban_requesting">正在请求更新拉黑设置</string>
     <string name="dialog_restore_select_rules">选择要恢复的规则</string>
+    <string name="dialog_config_import_title">导入全量配置？</string>
+    <string name="dialog_config_import_source">导出自 %1$s · 应用版本 %2$s</string>
+    <string name="dialog_config_import_rules">屏蔽规则：贴吧 %1$d · 关键词 %2$d · 用户 %3$d；置顶贴吧 %4$d 个</string>
+    <string name="dialog_config_import_notice">应用偏好设置将被备份内容覆盖；屏蔽规则与置顶贴吧会去重合并，不会删除现有规则。备份不包含账号登录信息。</string>
+    <string name="settings_group_config_backup">全量配置备份（JSON）</string>
+    <string name="settings_config_backup_summary">导出主题、界面、习惯、隐私、防风控、聚合吧源、屏蔽规则与置顶贴吧；不包含账号登录信息（Cookie / BDUSS / STOKEN 等）</string>
     <string name="dialog_content_wait">请坐和放宽</string>
     <string name="dialog_content_rule_restore_to">恢复至 %s 的状态</string>
     <string name="history_read_up_to_floor">%1$s • 读到 %2$d 楼</string>
@@ -570,6 +578,8 @@
     <string name="toast_exception">出错了 %1$s</string>
     <string name="toast_bad_backup_rule">无效备份规则</string>
     <string name="toast_backup_done">备份完成</string>
+    <string name="toast_config_backup_done">全量配置已导出</string>
+    <string name="toast_config_import_done">已导入配置（合并屏蔽规则 %1$d 条，置顶贴吧 %2$d 个）</string>
     <string name="toast_ban_interact_failed">更新拉黑配置失败 %1$s</string>
     <string name="toast_block_rule_updated">本地屏蔽规则已更新</string>
     <string name="toast_preparing_share_pic">下载图片中…</string>

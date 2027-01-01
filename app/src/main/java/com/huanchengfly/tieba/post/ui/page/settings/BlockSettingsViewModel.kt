@@ -4,12 +4,18 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
+import com.huanchengfly.tieba.post.BuildConfig
 import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
 import com.huanchengfly.tieba.post.arch.BaseStateViewModel
 import com.huanchengfly.tieba.post.arch.UiEvent
 import com.huanchengfly.tieba.post.core.database.dao.BlockDao
+import com.huanchengfly.tieba.post.core.database.dao.LikedForumDao
 import com.huanchengfly.tieba.post.core.database.dao.TransactionRunner
 import com.huanchengfly.tieba.post.core.data.model.settings.BlockBackupMetadata
+import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
+import com.huanchengfly.tieba.post.utils.AppConfigBackup
+import com.huanchengfly.tieba.post.utils.AppConfigBackupUtil
+import com.huanchengfly.tieba.post.utils.AppConfigImportSummary
 import com.huanchengfly.tieba.post.utils.BlockRuleBackupUtil
 import com.huanchengfly.tieba.post.utils.RestoreOption
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,6 +31,9 @@ data class BlockSettingsUiState(
     val loading: Boolean = false,
     val pendingRestore: Pair<BlockBackupMetadata, Uri>? = null,
     val error: Throwable? = null,
+    val configBusy: Boolean = false,
+    val pendingConfigImport: AppConfigBackup? = null,
+    val configError: String? = null,
 )
 
 sealed interface BlockSettingsUiEvent: UiEvent {
@@ -33,6 +42,14 @@ sealed interface BlockSettingsUiEvent: UiEvent {
     class BackupFailed(val message: String): BlockSettingsUiEvent
 
     object BackupCompleted: BlockSettingsUiEvent
+
+    object ConfigBackupCompleted: BlockSettingsUiEvent
+
+    class ConfigBackupFailed(val message: String): BlockSettingsUiEvent
+
+    class ConfigImportCompleted(val summary: AppConfigImportSummary): BlockSettingsUiEvent
+
+    class ConfigImportFailed(val message: String): BlockSettingsUiEvent
 }
 
 private const val TAG = "BlockSettingsViewModel"
@@ -42,6 +59,8 @@ class BlockSettingsViewModel @Inject constructor(
     @param:ApplicationContext val context: Context,
     private val blockDao: BlockDao,
     private val transactionRunner: TransactionRunner,
+    private val settingsRepository: SettingsRepository,
+    private val likedForumDao: LikedForumDao,
 ): BaseStateViewModel<BlockSettingsUiState>() {
 
     override fun createInitialState() = BlockSettingsUiState()
@@ -135,4 +154,106 @@ class BlockSettingsViewModel @Inject constructor(
     }
 
     fun onCancelRestore() = _uiState.update { createInitialState() }
+
+    fun onExportConfig(uri: Uri, timestamp: Long) {
+        val state = currentState
+        if (state.configBusy || state.loading) return
+        _uiState.update { it.copy(configBusy = true) }
+        launchInVM {
+            val start = Clock.System.now()
+            runCatching {
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: throw IllegalStateException("无法写入备份文件")
+                output.use { out ->
+                    AppConfigBackupUtil.export(
+                        settingsRepository = settingsRepository,
+                        blockDao = blockDao,
+                        likedForumDao = likedForumDao,
+                        transaction = transactionRunner,
+                        timestamp = timestamp,
+                        appVersionName = BuildConfig.VERSION_NAME,
+                        appVersionCode = BuildConfig.VERSION_CODE.toLong(),
+                        output = out,
+                    )
+                }
+            }
+            .onFailure { e ->
+                Log.e(TAG, "onExportConfig", e)
+                emitUiEvent(BlockSettingsUiEvent.ConfigBackupFailed(e.getErrorMessage()))
+                launchInVM(Dispatchers.IO) {
+                    runCatching { DocumentFile.fromSingleUri(context, uri)?.delete() }
+                }
+            }
+            .onSuccess { backup ->
+                val cost = Clock.System.now() - start
+                Log.i(
+                    TAG,
+                    "onExportConfig: rules=${backup.blockRules.forums.size + backup.blockRules.keywords.size + backup.blockRules.users.size}, pinned=${backup.pinnedForumIds.size}, cost=$cost."
+                )
+                emitUiEvent(BlockSettingsUiEvent.ConfigBackupCompleted)
+            }
+            _uiState.update { it.copy(configBusy = false) }
+        }
+    }
+
+    /**
+     * Reads and fully validates a JSON config backup before any state is modified. Invalid files
+     * emit [BlockSettingsUiEvent.ConfigImportFailed] and leave existing configuration untouched.
+     */
+    fun onImportConfigFilePicked(uri: Uri) {
+        val state = currentState
+        if (state.configBusy || state.loading) return
+        _uiState.update { it.copy(configBusy = true, configError = null) }
+        launchInVM(Dispatchers.IO) {
+            runCatching {
+                val input = context.contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("无法读取备份文件")
+                input.use { AppConfigBackupUtil.parseAndValidate(it) }
+            }
+            .onFailure { e ->
+                Log.w(TAG, "onImportConfigFilePicked", e)
+                emitUiEvent(BlockSettingsUiEvent.ConfigImportFailed(e.getErrorMessage()))
+            }
+            .onSuccess { backup ->
+                _uiState.update { it.copy(pendingConfigImport = backup) }
+            }
+            _uiState.update { it.copy(configBusy = false) }
+        }
+    }
+
+    fun onConfirmConfigImport() {
+        val state = currentState
+        val backup = state.pendingConfigImport ?: return
+        if (state.configBusy) return
+        _uiState.update { it.copy(configBusy = true, configError = null) }
+        launchInVM {
+            val start = Clock.System.now()
+            runCatching {
+                AppConfigBackupUtil.applyImport(
+                    backup = backup,
+                    settingsRepository = settingsRepository,
+                    blockDao = blockDao,
+                    likedForumDao = likedForumDao,
+                    transaction = transactionRunner,
+                )
+            }
+            .onFailure { e ->
+                Log.e(TAG, "onConfirmConfigImport", e)
+                _uiState.update { it.copy(configBusy = false, configError = e.getErrorMessage()) }
+            }
+            .onSuccess { summary ->
+                val cost = Clock.System.now() - start
+                Log.i(TAG, "onConfirmConfigImport: summary=$summary, cost=$cost.")
+                _uiState.update {
+                    it.copy(configBusy = false, pendingConfigImport = null, configError = null)
+                }
+                emitUiEvent(BlockSettingsUiEvent.ConfigImportCompleted(summary))
+            }
+        }
+    }
+
+    fun onCancelConfigImport() {
+        if (currentState.configBusy) return
+        _uiState.update { it.copy(pendingConfigImport = null, configError = null) }
+    }
 }

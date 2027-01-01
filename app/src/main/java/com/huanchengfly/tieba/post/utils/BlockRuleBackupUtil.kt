@@ -184,7 +184,7 @@ object BlockRuleBackupUtil {
     fun writeKeyword(keywords: List<KeywordCSV>, writer: Writer) {
         CsvWriter.builder()
             .lineDelimiter(LineDelimiter.LF)
-            .bufferSize(0) // Disable buffer on FastCSV 2.x
+            .bufferSize(0) // FastCSV 2.x buffers internally; write straight to the caller's writer
             .build(writer)
             .writeRow("keyword", "isRegex", "whitelisted")
             .apply {
@@ -200,7 +200,7 @@ object BlockRuleBackupUtil {
     fun writeUser(users: List<UserCSV>, writer: Writer) {
         CsvWriter.builder()
             .lineDelimiter(LineDelimiter.LF)
-            .bufferSize(0) // Disable buffer on FastCSV 2.x
+            .bufferSize(0) // FastCSV 2.x buffers internally; write straight to the caller's writer
             .build(writer)
             .writeRow("uid", "name", "whitelisted")
             .apply {
@@ -372,9 +372,12 @@ object BlockRuleBackupUtil {
     }
 }
 
-// TODO: Remove && Update FastCSV to 3.x (Revert 1dc85644)
 /**
  * Exception to be thrown when malformed csv data is read.
+ *
+ * FastCSV is intentionally kept on 2.x: 3.x requires Java 11 (Android 13 / API 33) while the app
+ * supports API 26+, so upgrading would break CSV backup/restore on Android 8–12 (see 1dc85644).
+ * This dedicated exception type keeps the backup API stable across any future upgrade.
  * */
 class CsvParseException : RuntimeException {
     /** Construct exception with a message.

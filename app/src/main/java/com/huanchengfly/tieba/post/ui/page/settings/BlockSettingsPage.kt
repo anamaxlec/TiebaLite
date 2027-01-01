@@ -81,6 +81,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceIconT
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.preference
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSnackbarHostState
+import com.huanchengfly.tieba.post.utils.AppConfigBackup
+import com.huanchengfly.tieba.post.utils.AppConfigBackupUtil
 import com.huanchengfly.tieba.post.utils.BlockRuleBackupUtil
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -99,6 +101,8 @@ fun BlockSettingsPage(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = rememberSnackbarHostState()
     val blockRuleDialogState = rememberDialogState()
+    val configDialogState = rememberDialogState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     viewModel.uiEvent.collectUiEventWithLifecycle {
         val message = when (it) {
@@ -107,6 +111,18 @@ fun BlockSettingsPage(
             is BlockSettingsUiEvent.BackupFailed -> it.message
 
             is BlockSettingsUiEvent.BackupCompleted -> getString(R.string.toast_backup_done)
+
+            is BlockSettingsUiEvent.ConfigBackupCompleted -> getString(R.string.toast_config_backup_done)
+
+            is BlockSettingsUiEvent.ConfigBackupFailed -> it.message
+
+            is BlockSettingsUiEvent.ConfigImportCompleted -> getString(
+                R.string.toast_config_import_done,
+                it.summary.forumRuleCount + it.summary.keywordRuleCount + it.summary.userRuleCount,
+                it.summary.pinnedForumCount,
+            )
+
+            is BlockSettingsUiEvent.ConfigImportFailed -> it.message
 
             else -> it.toString()
         }
@@ -171,11 +187,20 @@ fun BlockSettingsPage(
                 )
             }
         }
+
+        group(title = R.string.settings_group_config_backup) {
+            customPreference {
+                ConfigBackupPreference(
+                    modifier = Modifier.animateItem(),
+                    enabled = !uiState.configBusy && !uiState.loading,
+                    onExport = viewModel::onExportConfig,
+                    onImport = viewModel::onImportConfigFilePicked,
+                )
+            }
+        }
     }
 
         StrongBox {
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
             if (uiState.pendingRestore == null && uiState.error == null && !uiState.loading) {
                 LaunchedEffect(blockRuleDialogState.show) {
                     blockRuleDialogState.show = false
@@ -188,6 +213,24 @@ fun BlockSettingsPage(
                     uiState = uiState,
                     onRestoreClicked = viewModel::onRestore,
                     onCancelClicked = viewModel::onCancelRestore
+                )
+            }
+
+            // Only show the config import dialog after the picked file passed full validation.
+            LaunchedEffect(uiState.pendingConfigImport) {
+                if (uiState.pendingConfigImport != null) {
+                    configDialogState.show()
+                } else {
+                    configDialogState.show = false
+                }
+            }
+
+            if (configDialogState.show) {
+                ConfigImportDialog(
+                    state = configDialogState,
+                    uiState = uiState,
+                    onConfirmClicked = viewModel::onConfirmConfigImport,
+                    onCancelClicked = viewModel::onCancelConfigImport,
                 )
             }
         }
@@ -253,19 +296,89 @@ private fun BlockRuleBackupPreference(
 }
 
 @Composable
+private fun ConfigBackupPreference(
+    modifier: Modifier = Modifier,
+    enabled: Boolean,
+    onExport: (uri: Uri, saveTimestamp: Long) -> Unit,
+    onImport: (Uri) -> Unit,
+) {
+    var saveTimestamp by rememberSaveable { mutableLongStateOf(0) }
+    val saveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(AppConfigBackupUtil.MIME_TYPE)
+    ) { uri ->
+        if (uri != null) onExport(uri, saveTimestamp)
+        saveTimestamp = 0
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) onImport(uri)
+    }
+
+    val colorScheme = MaterialTheme.colorScheme
+
+    M3EGroupedCard(
+        position = M3EGroupPosition.Single,
+        modifier = modifier,
+        containerColor = colorScheme.m3eGroupedItemContainer,
+        contentPadding = PaddingValues(M3ESpacing.Md),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(M3ESpacing.Sm)) {
+            Text(
+                text = stringResource(R.string.settings_config_backup_summary),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+            ) {
+                M3EBackupActionButton(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(R.string.button_export_config),
+                    icon = Icons.Rounded.SaveAlt,
+                    containerColor = colorScheme.secondaryContainer,
+                    contentColor = colorScheme.onSecondaryContainer,
+                    enabled = enabled,
+                ) {
+                    Date().let { date ->
+                        saveTimestamp = date.time
+                        saveLauncher.launch(AppConfigBackupUtil.getBackupFileName(date))
+                    }
+                }
+
+                M3EBackupActionButton(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(R.string.button_import_config),
+                    icon = Icons.Rounded.SettingsBackupRestore,
+                    containerColor = colorScheme.tertiaryContainer,
+                    contentColor = colorScheme.onTertiaryContainer,
+                    enabled = enabled,
+                ) {
+                    importLauncher.launch(arrayOf(AppConfigBackupUtil.MIME_TYPE, "text/plain", "*/*"))
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun M3EBackupActionButton(
     text: String,
     icon: ImageVector,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Surface(
         onClick = onClick,
         modifier = modifier,
+        enabled = enabled,
         shape = CircleShape,
-        color = containerColor,
+        color = if (enabled) containerColor else containerColor.copy(alpha = 0.5f),
         contentColor = contentColor,
     ) {
         Row(
@@ -426,5 +539,114 @@ private fun BlockRuleRestoreDialog(
 
             BlockRuleList(metadata = metadata, rules = selectableRules)
         }
+    }
+}
+
+@Composable
+private fun ConfigImportDialog(
+    state: DialogState = rememberDialogState(),
+    uiState: BlockSettingsUiState,
+    onConfirmClicked: () -> Unit,
+    onCancelClicked: () -> Unit,
+) {
+    val backup = uiState.pendingConfigImport
+    AlertDialog(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        dialogState = state,
+        dialogProperties = AnyPopDialogProperties(
+            direction = DirectionState.CENTER,
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+        ),
+        title = {
+            val titleRes = when {
+                uiState.configError != null -> R.string.error_tip
+                uiState.configBusy -> R.string.text_please_wait
+                else -> R.string.dialog_config_import_title
+            }
+            Text(text = stringResource(titleRes))
+        },
+        buttons = {
+            AnimatedVisibility(
+                visible = !uiState.configBusy,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    DialogNegativeButton(text = stringResource(R.string.button_cancel), onClick = onCancelClicked)
+                    if (uiState.configError == null && backup != null) {
+                        DialogPositiveButton(
+                            text = stringResource(R.string.button_sure),
+                            onClick = onConfirmClicked,
+                        )
+                    }
+                }
+            }
+        },
+    ) {
+        when {
+            uiState.configError != null -> Text(
+                text = uiState.configError,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+
+            uiState.configBusy -> Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = M3ESpacing.Lg),
+                horizontalArrangement = Arrangement.spacedBy(M3ESpacing.Lg),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                M3ELoadingIndicator()
+                Text(
+                    text = stringResource(R.string.dialog_content_wait),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+
+            backup != null -> ConfigImportSummary(backup)
+        }
+    }
+}
+
+@Composable
+private fun ConfigImportSummary(backup: AppConfigBackup) {
+    val exportedAt = remember(backup.exportedAt) {
+        val backupDate = Date(backup.exportedAt)
+        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(backupDate)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+    ) {
+        Text(
+            text = stringResource(
+                R.string.dialog_config_import_source,
+                exportedAt,
+                backup.appVersionName,
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = stringResource(
+                R.string.dialog_config_import_rules,
+                backup.blockRules.forums.size,
+                backup.blockRules.keywords.size,
+                backup.blockRules.users.size,
+                backup.pinnedForumIds.size,
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            text = stringResource(R.string.dialog_config_import_notice),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

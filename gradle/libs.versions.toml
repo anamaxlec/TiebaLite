@@ -108,8 +108,8 @@ androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "androidx
 androidx-room-paging = { module = "androidx.room:room-paging", version.ref = "androidx-room" }
 androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "androidx-room" }
 
-# for 4.x version: Java ⩾ 17 (Android 14 / API level 34)
-# for 3.x version: Java ⩾ 11 (Android 13 / API level 33)
+# FastCSV stays on 2.x: 3.x needs Java 11 (Android 13 / API 33) and 4.x needs Java 17 (Android 14),
+# while minSdk is 26 (see commit 1dc85644). Do not bump without a minSdk/desugaring decision.
 #noinspection NewerVersionAvailable
 fastcsv = { module = "de.siegmar:fastcsv", version = "2.2.2" }
 
