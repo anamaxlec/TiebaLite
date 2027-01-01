@@ -23,6 +23,7 @@ import com.huanchengfly.tieba.post.core.ui.util.PermissionUtils.onDenied
 import com.huanchengfly.tieba.post.core.ui.util.PermissionUtils.onGranted
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.core.media.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -118,6 +119,78 @@ object ImageDownloadUtil {
             Log.w(TAG, "onDownloadForShare", e)
             destFile.deleteQuietly()
             return Result.failure(e)
+        }
+    }
+
+    /**
+     * Suspend variant that saves a single image into the system gallery and reports success /
+     * failure without side-effect toasts. Used by batch "save all thread images" progress UI.
+     */
+    suspend fun saveToGallery(context: Context, url: String?): Result<Uri> {
+        if (url.isNullOrBlank()) return Result.failure(IllegalArgumentException("Empty image url"))
+        val appContext = context.applicationContext
+        val cr = appContext.contentResolver
+        return try {
+            val coilCache = withContext(Dispatchers.IO) {
+                CoilUtil.downloadCancelable(appContext, url)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val uri = withContext(Dispatchers.IO) {
+                    var mimeType = MimeTypes.IMAGE_JPEG
+                    var fileName = URLUtil.guessFileName(url, null, mimeType)
+                    if (isGifFile(coilCache)) {
+                        mimeType = MIME_TYPE_GIF
+                        fileName = changeFileExtension(fileName, ".gif")
+                    }
+                    val relativePath = Environment.DIRECTORY_PICTURES + File.separator + FILE_FOLDER
+                    val values = ContentValues().apply {
+                        put(MediaStore.Images.Media.RELATIVE_PATH, relativePath)
+                        put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                        put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+                        put(MediaStore.Images.Media.DESCRIPTION, fileName)
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                    val inserted = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                        ?: throw IOException("Unable to insert MediaStore entry")
+                    try {
+                        cr.openOutputStream(inserted).use { out ->
+                            if (out == null) throw IOException("Unable to open output stream")
+                            Files.copy(coilCache.toPath(), out)
+                        }
+                        values.clear()
+                        values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                        cr.update(inserted, values, null, null)
+                        inserted
+                    } catch (e: Throwable) {
+                        runCatching { cr.delete(inserted, null, null) }
+                        throw e
+                    }
+                }
+                Result.success(uri)
+            } else {
+                val uri = withContext(Dispatchers.IO) {
+                    val mimeType = MimeTypes.IMAGE_JPEG
+                    var fileName = URLUtil.guessFileName(url, null, mimeType)
+                    if (isGifFile(coilCache)) fileName = changeFileExtension(fileName, ".gif")
+                    val pictureFolder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+                    val appDir = File(pictureFolder, FILE_FOLDER)
+                    val destFile = File(appDir, fileName)
+                    destFile.ensureParents()
+                    destFile.sink().buffer().use { bufferedSink ->
+                        bufferedSink.writeAll(coilCache.source())
+                    }
+                    appContext.sendBroadcast(
+                        Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, Uri.fromFile(destFile))
+                    )
+                    Uri.fromFile(destFile)
+                }
+                Result.success(uri)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "saveToGallery: ", e)
+            Result.failure(e)
         }
     }
 

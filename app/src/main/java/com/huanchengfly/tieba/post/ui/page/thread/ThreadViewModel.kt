@@ -620,8 +620,29 @@ class ThreadViewModel @AssistedInject constructor(
         return decision.needsReload
     }
 
+    fun onOnlyAuthorSelected(author: com.huanchengfly.tieba.post.ui.models.UserData) {
+        val state = currentState
+        val transition = ThreadFilterLogic.selectOnlyAuthor(
+            currentOnlyAuthor = state.onlyAuthor,
+            currentSeeLz = state.seeLz,
+            authorId = author.id,
+            authorName = ThreadFilterLogic.authorName(author),
+        )
+        _uiState.update { it.copy(seeLz = transition.seeLz, onlyAuthor = transition.onlyAuthor) }
+        if (transition.requiresReload) {
+            requestLoadFirstPage(force = true)
+        }
+    }
+
+    fun onClearOnlyAuthor() {
+        _uiState.update { it.copy(onlyAuthor = OnlyAuthorFilter()) }
+    }
+
     fun onSeeLzChanged() {
-        val newState = _uiState.updateAndGet { it.copy(seeLz = !it.seeLz) }
+        val newState = _uiState.updateAndGet { state ->
+            val transition = ThreadFilterLogic.toggleSeeLz(state.onlyAuthor, state.seeLz)
+            state.copy(seeLz = transition.seeLz, onlyAuthor = transition.onlyAuthor)
+        }
         val collectMarkPid = newState.thread?.collectMarkPid
         // Jump to collectMarkPid when seeLz switched off
         if (!newState.seeLz && collectMarkPid != null && collectMarkPid != newState.firstPost?.id) {

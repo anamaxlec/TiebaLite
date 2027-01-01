@@ -10,6 +10,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
@@ -19,6 +21,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import com.huanchengfly.tieba.post.core.designsystem.component.M3EDualIslandActionFab
+import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
 import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
 import com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys
 import com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordinator
@@ -65,6 +68,7 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.FaceRetouchingOff
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Report
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -117,7 +121,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -187,6 +194,7 @@ import com.huanchengfly.tieba.post.ui.models.LikeZero
 import com.huanchengfly.tieba.post.ui.models.PostData
 import com.huanchengfly.tieba.post.ui.models.SimpleForum
 import com.huanchengfly.tieba.post.ui.models.UserData
+import com.huanchengfly.tieba.post.ui.page.search.M3ESearchField
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadViewModel.Companion.ThreadVmFactory
 import com.huanchengfly.tieba.post.ui.page.threadstore.ThreadStoreUiEvent
@@ -295,6 +303,8 @@ fun ThreadPage(
     }
 
     val lazyListState = rememberLazyListState()
+    var showSearchBar by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     val useStickyHeader = LocalHabitSettings.current.stickyHeader
     val useStickyHeaderWorkaround = useStickyHeaderWorkaround()
     val topAppBarScrollBehavior = if (useStickyHeader) {
@@ -512,6 +522,15 @@ fun ThreadPage(
                 },
                 actions = {
                     // Top bar keeps minimal controls; back-to-top lives solely in the bottom capsule dock.
+                    IconButton(onClick = {
+                        showSearchBar = !showSearchBar
+                        if (!showSearchBar) searchQuery = ""
+                    }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = stringResource(R.string.thread_search_action),
+                        )
+                    }
                     if (!LocalHabitSettings.current.hideLike) {
                         IconButton(onClick = { viewModel.onThreadLikeClicked() }) {
                             Icon(
@@ -577,10 +596,46 @@ fun ThreadPage(
                 val contentPadding = padding.fixedTopBarPadding()
                 var highlightedPostId by remember { mutableStateOf<Long?>(null) }
                 var pendingHighlightPostId by remember { mutableStateOf<Long?>(null) }
+                val reduceMotion = rememberM3EReduceMotion()
+                val onlyAuthorId = state.onlyAuthor.authorId
+                val filteredFirstPost = remember(state.firstPost, onlyAuthorId) {
+                    ThreadFilterLogic.filterFirstPost(state.firstPost, onlyAuthorId)
+                }
+                val filteredSearchPosts = remember(state.data, onlyAuthorId) {
+                    ThreadFilterLogic.filterPosts(state.data, onlyAuthorId)
+                }
+                val searchMatches = remember(filteredFirstPost, filteredSearchPosts, searchQuery) {
+                    ThreadSearchLogic.findMatches(filteredFirstPost, filteredSearchPosts, searchQuery)
+                }
+                var searchCursor by remember(searchQuery) { mutableIntStateOf(0) }
+                val currentSearchIndex = ThreadSearchLogic.clampIndex(searchCursor, searchMatches.size)
+                val jumpToSearchMatch: (Int) -> Unit = { index ->
+                    val match = searchMatches.getOrNull(index)
+                    if (match != null) {
+                        val headerOffset = if (state.pageData.hasPrevious) 3 else 2
+                        val postIndex = if (match.isFirstPost || filteredFirstPost == null) {
+                            0
+                        } else {
+                            filteredSearchPosts.indexOfFirst { it.id == match.postId }
+                                .takeIf { it >= 0 }?.plus(headerOffset)
+                        }
+                        if (postIndex != null) {
+                            highlightedPostId = match.postId
+                            coroutineScope.launch {
+                                if (postIndex == 0) {
+                                    if (reduceMotion) lazyListState.scrollToItem(0)
+                                    else lazyListState.animateScrollToItem(0)
+                                } else {
+                                    if (reduceMotion) lazyListState.scrollToItem(postIndex)
+                                    else lazyListState.animateScrollToItem(postIndex)
+                                }
+                            }
+                        }
+                    }
+                }
                 var resumePromptFloor by remember { mutableStateOf<Int?>(null) }
                 var resumePromptPostId by remember { mutableStateOf<Long?>(null) }
                 var resumePromptSeeLz by remember { mutableStateOf(false) }
-                val reduceMotion = rememberM3EReduceMotion()
                 val haptic = LocalHapticFeedback.current
 
                 // Absorb readingProgressHistory into the left capsule chip (no black Snackbar toast).
@@ -982,6 +1037,155 @@ fun ThreadPage(
                                         onClick = smoothScrollToTopAction,
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+
+                // Floating M3E search bar + only-author filter chip (never alters list/sort state).
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(top = contentPadding.calculateTopPadding() + 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    AnimatedVisibility(
+                        visible = showSearchBar,
+                        enter = fadeIn(tween(140)) + expandVertically(tween(180)),
+                        exit = fadeOut(tween(110)) + shrinkVertically(tween(150)),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            M3ESearchField(
+                                keyword = searchQuery,
+                                onKeywordChange = { searchQuery = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text(stringResource(R.string.thread_search_hint)) },
+                                onBack = {
+                                    showSearchBar = false
+                                    searchQuery = ""
+                                },
+                            )
+                            if (searchQuery.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.m3eFloatingContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = 0.dp,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            text = if (searchMatches.isEmpty()) {
+                                                stringResource(R.string.thread_search_no_result)
+                                            } else {
+                                                stringResource(
+                                                    R.string.thread_search_count,
+                                                    currentSearchIndex + 1,
+                                                    searchMatches.size,
+                                                )
+                                            },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                        val activeMatch = searchMatches.getOrNull(currentSearchIndex)
+                                        if (activeMatch != null) {
+                                            Text(
+                                                text = buildAnnotatedString {
+                                                    val start = activeMatch.highlightStart.coerceIn(0, activeMatch.snippet.length)
+                                                    val end = activeMatch.highlightEnd.coerceIn(start, activeMatch.snippet.length)
+                                                    append(activeMatch.snippet.substring(0, start))
+                                                    withStyle(
+                                                        SpanStyle(
+                                                            color = MaterialTheme.colorScheme.primary,
+                                                            fontWeight = FontWeight.Bold,
+                                                        )
+                                                    ) {
+                                                        append(activeMatch.snippet.substring(start, end))
+                                                    }
+                                                    append(activeMatch.snippet.substring(end))
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        } else {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                if (searchMatches.isNotEmpty()) {
+                                                    val previous = ThreadSearchLogic.previousMatchIndex(currentSearchIndex, searchMatches.size)
+                                                    searchCursor = previous
+                                                    jumpToSearchMatch(previous)
+                                                }
+                                            },
+                                            enabled = searchMatches.isNotEmpty(),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.ArrowUpward,
+                                                contentDescription = stringResource(R.string.thread_search_previous),
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                if (searchMatches.isNotEmpty()) {
+                                                    val next = ThreadSearchLogic.nextMatchIndex(currentSearchIndex, searchMatches.size)
+                                                    searchCursor = next
+                                                    jumpToSearchMatch(next)
+                                                }
+                                            },
+                                            enabled = searchMatches.isNotEmpty(),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.ArrowDownward,
+                                                contentDescription = stringResource(R.string.thread_search_next),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = state.onlyAuthor.isActive,
+                        enter = fadeIn(tween(140)) + expandVertically(tween(180)),
+                        exit = fadeOut(tween(110)) + shrinkVertically(tween(150)),
+                    ) {
+                        Surface(
+                            onClick = viewModel::onClearOnlyAuthor,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.thread_only_author_active,
+                                        state.onlyAuthor.authorName.orEmpty(),
+                                    ),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = stringResource(R.string.thread_only_author_clear),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
                             }
                         }
                     }

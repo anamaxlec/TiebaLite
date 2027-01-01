@@ -91,6 +91,7 @@ internal class PostClickListeners(
     val onMenuFavoriteClick: ((PostData) -> Unit)? = null,
     val onMenuDeleteClick: ((PostData) -> Unit)? = null,
     val onMenuReportClick: ((postId: Long) -> Unit)? = null,
+    val onMenuOnlyAuthorClick: ((PostData) -> Unit)? = null,
 )
 
 private fun PostClickListeners.postMenuItems(
@@ -99,6 +100,12 @@ private fun PostClickListeners.postMenuItems(
 ): @Composable MenuScope.() -> Unit = {
     if (onReplyClick != null) {
         TextMenuItem(text = R.string.btn_reply, onClick = { onReplyClick(post) })
+    }
+
+    if (onMenuOnlyAuthorClick != null && post.floor != 1) {
+        TextMenuItem(text = stringResource(R.string.menu_only_author)) {
+            onMenuOnlyAuthorClick(post)
+        }
     }
 
     TextMenuItem(text = R.string.menu_copy) {

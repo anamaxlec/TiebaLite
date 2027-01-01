@@ -40,8 +40,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -117,6 +119,8 @@ import com.huanchengfly.tieba.post.core.ui.util.queryPhotoEditors
 import com.huanchengfly.tieba.post.core.ui.util.toShareIntent
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -299,6 +303,39 @@ private fun PhotoViewerOverlayContent(
     var hasPrev by remember(request.id) { mutableStateOf(false) }
     var hasNext by remember(request.id) { mutableStateOf(false) }
     var loadingMore by remember(request.id) { mutableStateOf(false) }
+    var batchSaveProgress by remember(request.id) { mutableStateOf<ImageBatchSaveLogic.BatchProgress?>(null) }
+    var batchSaveJob by remember(request.id) { mutableStateOf<Job?>(null) }
+
+    val startSaveAll: () -> Unit = {
+        val urls = ImageBatchSaveLogic.distinctUrls(items.map { it.originUrl })
+        if (urls.isNotEmpty() && batchSaveJob?.isActive != true) {
+            val initial = ImageBatchSaveLogic.start(urls.size)
+            batchSaveProgress = initial
+            batchSaveJob = coroutineScope.launch {
+                var progress = initial
+                try {
+                    for (url in urls) {
+                        ensureActive()
+                        val result = ImageDownloadUtil.saveToGallery(context.applicationContext, url)
+                        progress = ImageBatchSaveLogic.record(progress, result.isSuccess)
+                        batchSaveProgress = progress
+                    }
+                    val summary = ImageBatchSaveLogic.summary(progress)
+                    if (summary.allSucceeded) {
+                        context.toastShort(R.string.save_all_done, summary.saved, summary.total)
+                    } else {
+                        context.toastShort(R.string.save_all_partial, summary.saved, summary.total, summary.failed)
+                    }
+                } catch (e: CancellationException) {
+                    val summary = ImageBatchSaveLogic.summary(progress)
+                    context.toastShort(R.string.save_all_cancelled, summary.saved, summary.total)
+                    throw e
+                } finally {
+                    batchSaveProgress = null
+                }
+            }
+        }
+    }
 
     val safeInitialIndex = request.data.index.coerceIn(0, (initialItems.size - 1).coerceAtLeast(0))
     val pagerState = rememberPagerState(initialPage = safeInitialIndex) { items.size }
@@ -640,6 +677,50 @@ private fun PhotoViewerOverlayContent(
             }
         }
 
+        batchSaveProgress?.let { progress ->
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(bottom = 132.dp),
+                shape = CircleShape,
+                color = PhotoViewerHudSurface,
+                contentColor = PhotoViewerHudOnSurface,
+                border = BorderStroke(1.dp, PhotoViewerHudBorder),
+                shadowElevation = 0.dp,
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CircularProgressIndicator(
+                        progress = { progress.fraction },
+                        color = PhotoViewerHudAccent,
+                        trackColor = PhotoViewerHudBorder,
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.save_all_progress, progress.completed, progress.total),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    IconButton(
+                        onClick = { batchSaveJob?.cancel() },
+                        modifier = Modifier.size(34.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.save_all_cancel),
+                            tint = PhotoViewerHudOnSurface,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+        }
+
         // Top & bottom chrome bars: softly fade in after zoom starts and fade out during drag/zoom.
         val chromeAlpha = ((progress - 0.35f) / 0.65f).coerceIn(0f, 1f) *
             (1f - dragFraction * 2.5f).coerceIn(0f, 1f) *
@@ -697,6 +778,11 @@ private fun PhotoViewerOverlayContent(
                                 triggerDismiss()
                                 onOpenThread(threadId, targetPostId)
                             }
+                        } else {
+                            null
+                        },
+                        onSaveAll = if (threadId > 0 && items.size > 1 && batchSaveJob?.isActive != true) {
+                            { startSaveAll() }
                         } else {
                             null
                         },
@@ -987,6 +1073,7 @@ private fun OverlayBottomBar(
     onDownload: (PhotoViewItem) -> Unit,
     onShare: (PhotoViewItem) -> Unit,
     onOpenThread: (() -> Unit)?,
+    onSaveAll: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val navBarBottom = with(LocalDensity.current) {
@@ -1056,6 +1143,15 @@ private fun OverlayBottomBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
+                    if (onSaveAll != null) {
+                        IconButton(onClick = onSaveAll) {
+                            Icon(
+                                imageVector = Icons.Rounded.SaveAlt,
+                                contentDescription = stringResource(R.string.save_all_thread_images),
+                                tint = PhotoViewerHudOnSurface,
+                            )
+                        }
+                    }
                     if (onEdit != null) {
                         IconButton(onClick = { onEdit(item) }) {
                             Icon(

@@ -313,6 +313,16 @@ internal fun StateScreenScope.ThreadContent(
     val isLoadingMore = state.isLoadingMore
     val hasMore = state.pageData.hasMore
     val localUid = state.user?.id
+    val onlyAuthorId = state.onlyAuthor.authorId
+    val firstPost = remember(state.firstPost, onlyAuthorId) {
+        ThreadFilterLogic.filterFirstPost(state.firstPost, onlyAuthorId)
+    }
+    val filteredPosts = remember(state.data, onlyAuthorId) {
+        ThreadFilterLogic.filterPosts(state.data, onlyAuthorId)
+    }
+    val filteredLatestPosts = remember(latestPosts, onlyAuthorId) {
+        if (latestPosts == null) null else ThreadFilterLogic.filterPosts(latestPosts, onlyAuthorId)
+    }
     val immersiveMode = viewModel.isImmersiveMode
     val hideReply = LocalHabitSettings.current.hideReply
     val hideLike = LocalHabitSettings.current.hideLike
@@ -390,8 +400,8 @@ internal fun StateScreenScope.ThreadContent(
         ) {
             val replyCount = state.data.size + (latestPosts?.size ?: 0)
             val postItemContent: @Composable LazyItemScope.(index: Int, item: PostData) -> Unit = { index, post ->
-                val pos = if (state.data.isEmpty()) com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single
-                else com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, state.data.size)
+                val pos = if (filteredPosts.isEmpty()) com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single
+                else com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, filteredPosts.size)
                 PostCard(
                     post = post,
                     immersiveMode = immersiveMode,
@@ -402,8 +412,7 @@ internal fun StateScreenScope.ThreadContent(
                 )
             }
 
-            item(key = Type.FirstPost.key, contentType = Type.FirstPost) {
-                val firstPost = state.firstPost ?: return@item
+            if (firstPost != null) item(key = Type.FirstPost.key, contentType = Type.FirstPost) {
                 val isCollected = firstPost.id == collectPid
                 Column {
                     PostCard(firstPost, immersiveMode, isCollected, clickListeners, position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.Single)
@@ -448,8 +457,8 @@ internal fun StateScreenScope.ThreadContent(
                 }
             }
 
-            if (state.sortType == ThreadSortType.BY_DESC && !latestPosts.isNullOrEmpty()) {
-                itemsIndexed(latestPosts, key = { _, post -> "LatestPost_${post.id}" }) { idx, post -> postItemContent(idx, post) }
+            if (state.sortType == ThreadSortType.BY_DESC && !filteredLatestPosts.isNullOrEmpty()) {
+                itemsIndexed(filteredLatestPosts, key = { _, post -> "LatestPost_${post.id}" }) { idx, post -> postItemContent(idx, post) }
                 postTipItem(isDesc = true)    // DESC tip on bottom
             }
 
@@ -465,21 +474,25 @@ internal fun StateScreenScope.ThreadContent(
                 }
             }
 
-            if (state.data.isEmpty()) {
+            if (filteredPosts.isEmpty()) {
                 item(key = "EmptyTip") {
                     DefaultEmptyScreen(
                         modifier = Modifier.fillParentMaxHeight(fraction = 0.9f),
-                        titleRes = if (state.seeLz) R.string.title_lz_empty else R.string.title_empty,
+                        titleRes = when {
+                            state.onlyAuthor.isActive -> R.string.thread_only_author_empty
+                            state.seeLz -> R.string.title_lz_empty
+                            else -> R.string.title_empty
+                        },
                         messageRes = R.string.message_turn_off_see_lz.takeIf { state.seeLz },
                     )
                 }
             } else {
-                itemsIndexed(items = state.data, key = { _, it -> it.id }, contentType = { _, _ -> Type.Post }) { index, post -> postItemContent(index, post) }
+                itemsIndexed(items = filteredPosts, key = { _, it -> it.id }, contentType = { _, _ -> Type.Post }) { index, post -> postItemContent(index, post) }
             }
 
-            if (state.sortType != ThreadSortType.BY_DESC && !latestPosts.isNullOrEmpty()) {
+            if (state.sortType != ThreadSortType.BY_DESC && !filteredLatestPosts.isNullOrEmpty()) {
                 postTipItem(isDesc = false)  // ASC Tip on top
-                itemsIndexed(items = latestPosts, key = { _, post -> "LatestPost_${post.id}" }) { idx, post -> postItemContent(idx, post) }
+                itemsIndexed(items = filteredLatestPosts, key = { _, post -> "LatestPost_${post.id}" }) { idx, post -> postItemContent(idx, post) }
             }
         }
     }
@@ -612,7 +625,8 @@ private fun createPostClickListeners(
                     viewModel.updateCollections(markedPost = post)
                 }
             },
-            onMenuDeleteClick = viewModel::onDeletePost
+            onMenuDeleteClick = viewModel::onDeletePost,
+            onMenuOnlyAuthorClick = { post -> viewModel.onOnlyAuthorSelected(post.author) },
         )
     } else {
         PostClickListeners(
@@ -621,7 +635,8 @@ private fun createPostClickListeners(
             onOpenSubPosts = viewModel::onOpenSubPost,
             onMenuCopyClick = {
                 navigator.navigate(CopyText(it))
-            }
+            },
+            onMenuOnlyAuthorClick = { post -> viewModel.onOnlyAuthorSelected(post.author) },
         )
     }
 }
