@@ -594,4 +594,6 @@
     <string name="title_thread_font_size">字号</string>
     <string name="tip_thread_page_progress">第 %1$d / %2$d 页</string>
     <string name="tip_thread_read_progress">已读 %1$d%%</string>
+    <string name="title_settings_read_state">已读置灰与新回复提示</string>
+    <string name="summary_settings_read_state">已读帖子标题置灰，有新回复时高亮并显示 +N 徽标；关闭后仅保留断点续读</string>
 </resources>

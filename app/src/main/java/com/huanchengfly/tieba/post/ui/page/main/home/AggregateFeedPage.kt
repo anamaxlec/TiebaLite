@@ -165,6 +165,7 @@ fun AggregateFeedPage(
                             ),
                         ),
                         thread = thread,
+                        readState = uiState.readStates[thread.id],
                         onClick = threadClickListeners.onClicked,
                         onLike = {},
                         onClickReply = threadClickListeners.onReplyClicked,

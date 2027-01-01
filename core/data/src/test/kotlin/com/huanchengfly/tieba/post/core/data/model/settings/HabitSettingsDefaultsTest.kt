@@ -18,4 +18,10 @@ class HabitSettingsDefaultsTest {
         assertFalse(optedIn.hideLike)
         assertFalse(optedIn.hideReply)
     }
+
+    @Test
+    fun readStateEnabledDefaultsToTrueAndCanBeTurnedOff() {
+        assertTrue(HabitSettings().readStateEnabled)
+        assertFalse(HabitSettings(readStateEnabled = false).readStateEnabled)
+    }
 }

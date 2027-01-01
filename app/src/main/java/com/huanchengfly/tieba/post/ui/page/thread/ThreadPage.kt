@@ -163,6 +163,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.SwapVert
 import com.huanchengfly.tieba.post.core.media.state.LocalVoicePlaybackStateState
+import com.huanchengfly.tieba.post.core.database.dao.ThreadFloorHistoryPojo
 import com.huanchengfly.tieba.post.core.navigation.LocalBackButtonState
 import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.navigation.popUpNavigate
@@ -578,15 +579,35 @@ fun ThreadPage(
                 var pendingHighlightPostId by remember { mutableStateOf<Long?>(null) }
                 var resumePromptFloor by remember { mutableStateOf<Int?>(null) }
                 var resumePromptPostId by remember { mutableStateOf<Long?>(null) }
+                var resumePromptSeeLz by remember { mutableStateOf(false) }
                 val reduceMotion = rememberM3EReduceMotion()
                 val haptic = LocalHapticFeedback.current
 
                 // Absorb readingProgressHistory into the left capsule chip (no black Snackbar toast).
                 LaunchedEffect(viewModel.readingProgressHistory) {
-                    viewModel.readingProgressHistory?.takeIf { it.floor > 0 }?.let { history ->
+                    viewModel.readingProgressHistory?.takeIf { it.floor > 0 && it.pid > 0L }?.let { history ->
                         resumePromptFloor = history.floor
                         resumePromptPostId = history.pid
+                        resumePromptSeeLz = history.isSeeLz
                         viewModel.readingProgressHistory = null
+                    }
+                }
+
+                // Never prompt to resume when the saved pid is the first post (首楼).
+                LaunchedEffect(state.firstPost?.id, resumePromptPostId) {
+                    val pid = resumePromptPostId ?: return@LaunchedEffect
+                    if (state.firstPost?.id == pid) {
+                        resumePromptFloor = null
+                        resumePromptPostId = null
+                    }
+                }
+
+                // Lightweight auto-fade after a few seconds of inactivity.
+                LaunchedEffect(resumePromptFloor) {
+                    if (resumePromptFloor != null) {
+                        kotlinx.coroutines.delay(6_000L)
+                        resumePromptFloor = null
+                        resumePromptPostId = null
                     }
                 }
 
@@ -718,20 +739,34 @@ fun ThreadPage(
 
                 val onResumeClick: () -> Unit = {
                     val targetPid = resumePromptPostId
+                    val targetFloor = resumePromptFloor
+                    val targetSeeLz = resumePromptSeeLz
                     resumePromptFloor = null
                     resumePromptPostId = null
                     if (targetPid != null) {
                         haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                        val needsReload = if (targetFloor != null) {
+                            viewModel.onResumeReading(
+                                ThreadFloorHistoryPojo(floor = targetFloor, pid = targetPid, isSeeLz = targetSeeLz)
+                            )
+                        } else {
+                            viewModel.requestLoad(0, targetPid)
+                            true
+                        }
                         coroutineScope.launch {
-                            val index = withContext(Dispatchers.Default) { state.data.fastIndexOf { it.id == targetPid } }
-                            if (index != -1) {
-                                val headerOffset = if (state.pageData.hasPrevious) 3 else 2
-                                if (reduceMotion) lazyListState.scrollToItem(index + headerOffset)
-                                else lazyListState.animateScrollToItem(index + headerOffset)
-                                highlightedPostId = targetPid
-                            } else {
+                            if (needsReload) {
                                 pendingHighlightPostId = targetPid
-                                viewModel.requestLoad(0, targetPid)
+                            } else {
+                                val index = withContext(Dispatchers.Default) { state.data.fastIndexOf { it.id == targetPid } }
+                                if (index != -1) {
+                                    val headerOffset = if (state.pageData.hasPrevious) 3 else 2
+                                    if (reduceMotion) lazyListState.scrollToItem(index + headerOffset)
+                                    else lazyListState.animateScrollToItem(index + headerOffset)
+                                    highlightedPostId = targetPid
+                                } else {
+                                    pendingHighlightPostId = targetPid
+                                    viewModel.requestLoad(0, targetPid)
+                                }
                             }
                         }
                     }
@@ -841,8 +876,8 @@ fun ThreadPage(
                                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     ) {
                                         Text(
-                                            text = "继续 ${resumeFloor}L",
-                                            style = MaterialTheme.typography.labelMedium.copy(
+                                            text = "上次看到 ${resumeFloor} 楼 · 继续",
+                                            style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFeatureSettings = "tnum",
                                             ),
                                             fontWeight = FontWeight.SemiBold,

@@ -15,6 +15,8 @@ import com.huanchengfly.tieba.post.repository.HistoryRepository
 import com.huanchengfly.tieba.post.repository.HomeRepository
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.models.ThreadItemList
+import com.huanchengfly.tieba.post.ui.models.ThreadReadUiState
+import com.huanchengfly.tieba.post.ui.models.ThreadReadStateResolver
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -55,6 +57,7 @@ data class AggregateFeedUiState(
     val hasMore: Boolean = true,
     val error: Throwable? = null,
     val refreshTimestamp: Long = 0L,
+    val readStates: Map<Long, ThreadReadUiState> = emptyMap(),
 )
 
 /** Result of a single forum page fetch for the pure refresh/merge engine. */
@@ -240,12 +243,33 @@ class AggregateFeedViewModel @Inject constructor(
             .catch { emit(-1L to AggregateFeedMerger.SourcePlan.GuestEmpty) }
     }
 
+    @Volatile
+    private var latestBaselines: Map<Long, Int?> = emptyMap()
+    @Volatile
+    private var readStateEnabled: Boolean = true
+
+    private fun withReadState(state: AggregateFeedUiState): AggregateFeedUiState = state.copy(
+        readStates = ThreadReadStateResolver.resolveMap(latestBaselines, state.data, readStateEnabled)
+    )
+
     init {
+        viewModelScope.launch {
+            combine(
+                historyRepo.observeThreadReadBaselines(),
+                settingsRepo.habitSettings.map { it.readStateEnabled }.distinctUntilChanged(),
+            ) { baselines, enabled -> baselines to enabled }
+                .catch { emit(emptyMap<Long, Int?>() to readStateEnabled) }
+                .collect { (baselines, enabled) ->
+                    latestBaselines = baselines
+                    readStateEnabled = enabled
+                    _uiState.update { withReadState(it) }
+                }
+        }
         viewModelScope.launch {
             planWithUidFlow.collect { (uid, plan) ->
                 latestAccountUid = uid
                 val previousKey = _uiState.value.sourcePlan.sourceKey()
-                _uiState.update { it.copy(sourcePlan = plan) }
+                _uiState.update { withReadState(it.copy(sourcePlan = plan)) }
                 val key = plan.sourceKey()
                 if (plan.forums.isEmpty()) {
                     lastAutoRefreshedPlanKey = null
@@ -257,13 +281,13 @@ class AggregateFeedViewModel @Inject constructor(
                     // GuestEmpty renders its own guide card; logged-in empty sources are truly empty.
                     val guestEmpty = plan is AggregateFeedMerger.SourcePlan.GuestEmpty
                     _uiState.update {
-                        it.copy(
+                        withReadState(it.copy(
                             data = emptyList(),
                             isRefreshing = false,
                             isInitialLoading = false,
                             hasMore = if (guestEmpty) it.hasMore else false,
                             error = null,
-                        )
+                        ))
                     }
                 } else if (key != lastAutoRefreshedPlanKey) {
                     lastAutoRefreshedPlanKey = key
@@ -429,12 +453,12 @@ class AggregateFeedViewModel @Inject constructor(
         if (refreshGeneration != gen) return null
         cursors = outcome.cursors
         _uiState.update {
-            it.copy(
+            withReadState(it.copy(
                 data = outcome.items,
                 hasMore = outcome.hasMore,
                 error = outcome.error,
                 refreshTimestamp = it.refreshTimestamp + 1,
-            )
+            ))
         }
         return outcome
     }
@@ -474,7 +498,7 @@ class AggregateFeedViewModel @Inject constructor(
                 }
                 cursors = outcome.cursors
                 _uiState.update {
-                    it.copy(data = outcome.items, hasMore = outcome.hasMore)
+                    withReadState(it.copy(data = outcome.items, hasMore = outcome.hasMore))
                 }
             } catch (ce: CancellationException) {
                 throw ce

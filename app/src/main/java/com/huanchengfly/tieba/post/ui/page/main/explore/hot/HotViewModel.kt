@@ -12,10 +12,14 @@ import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.arch.emitGlobalEventSuspend
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.core.common.di.ApplicationScope
+import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.repository.ExploreRepository
+import com.huanchengfly.tieba.post.repository.HistoryRepository
 import com.huanchengfly.tieba.post.repository.ExploreRepository.Companion.HOT_THREAD_TAB_ALL
 import com.huanchengfly.tieba.post.ui.models.Like
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
+import com.huanchengfly.tieba.post.ui.models.ThreadReadUiState
+import com.huanchengfly.tieba.post.ui.models.ThreadReadStateResolver
 import com.huanchengfly.tieba.post.ui.models.explore.ExploreType
 import com.huanchengfly.tieba.post.ui.models.explore.HotTab
 import com.huanchengfly.tieba.post.ui.models.explore.RecommendTopic
@@ -25,6 +29,10 @@ import com.huanchengfly.tieba.post.utils.extension.set
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -43,6 +51,7 @@ data class HotUiState(
     val tabs: List<HotTab> = emptyList(),
     val threads: List<ThreadItem>? = null, // Loading
     val error: Throwable? = null,
+    val readStates: Map<Long, ThreadReadUiState> = emptyMap(),
 ) : UiState {
 
     fun isTabSelected(tab: HotTab): Boolean = selectedTab.tabCode == tab.tabCode
@@ -52,8 +61,21 @@ data class HotUiState(
 @HiltViewModel
 class HotViewModel @Inject constructor(
     @ApplicationScope private val scope: CoroutineScope,
-    private val exploreRepo: ExploreRepository
+    private val exploreRepo: ExploreRepository,
+    private val historyRepo: HistoryRepository,
+    settingsRepo: SettingsRepository,
 ) : BaseStateViewModel<HotUiState>() {
+
+    @Volatile
+    private var latestBaselines: Map<Long, Int?> = emptyMap()
+    @Volatile
+    private var readStateEnabled: Boolean = true
+
+    private fun withReadState(state: HotUiState): HotUiState = state.copy(
+        readStates = state.threads?.let {
+            ThreadReadStateResolver.resolveMap(latestBaselines, it, readStateEnabled)
+        } ?: emptyMap(),
+    )
 
     private val defaultTab = HotTab(name = "", tabCode = HOT_THREAD_TAB_ALL, isLoading = false)
 
@@ -67,6 +89,18 @@ class HotViewModel @Inject constructor(
     init {
         refreshInternal(cached = true)
         observeThreadLike()
+        viewModelScope.launch {
+            combine(
+                historyRepo.observeThreadReadBaselines(),
+                settingsRepo.habitSettings.map { it.readStateEnabled }.distinctUntilChanged(),
+            ) { baselines, enabled -> baselines to enabled }
+                .catch { emit(emptyMap<Long, Int?>() to readStateEnabled) }
+                .collect { (baselines, enabled) ->
+                    latestBaselines = baselines
+                    readStateEnabled = enabled
+                    _uiState.update { withReadState(it) }
+                }
+        }
     }
 
     override fun createInitialState(): HotUiState {
@@ -99,7 +133,7 @@ class HotViewModel @Inject constructor(
         val tabs = listOf(defaultTab, *data.tabs.toTypedArray())
         defaultTab.isLoading = false
         _uiState.update {
-            it.copy(isRefreshing = false, topics = data.topics, tabs = tabs, threads = data.threads)
+            withReadState(it.copy(isRefreshing = false, topics = data.topics, tabs = tabs, threads = data.threads))
         }
     }
 
@@ -128,8 +162,8 @@ class HotViewModel @Inject constructor(
 
             _uiState.update {
                 // Update threads if tab not switched
-                threads = if (it.isTabSelected(tab)) threads else it.threads
-                it.copy(topics = topics ?: it.topics, threads = threads)
+                val resolvedThreads = if (it.isTabSelected(tab)) threads else it.threads
+                withReadState(it.copy(topics = topics ?: it.topics, threads = resolvedThreads))
             }
         }
     }
@@ -169,7 +203,7 @@ class HotViewModel @Inject constructor(
         val newThreads = stateSnapshot.threads?.updateLikeStatus(threadId, like)
         // Like data changed, update in-memory and local cache
         if (newThreads != null) {
-            _uiState.update { it.copy(threads = newThreads) }
+            _uiState.update { withReadState(it.copy(threads = newThreads)) }
             updateCache(selectedTab, newThreads)
             exploreRepo.updateCachedThreadLike(threadId, like, from = ExploreType.HOT, selectedTab)
         }

@@ -48,4 +48,16 @@ internal object DatabaseMigrations {
         override fun onPostMigrate(connection: SQLiteConnection) {
         }
     }
+
+    /**
+     * [ThreadHistory] add nullable last_reply_num column.
+     * Existing rows keep NULL; UI treats NULL as "baseline unknown, do not report new replies".
+     *
+     * @since 1.0.4
+     */
+    class Migration_5_6 : AutoMigrationSpec {
+        override fun onPostMigrate(connection: SQLiteConnection) {
+            // ALTER TABLE ADD COLUMN with DEFAULT NULL is additive: existing rows keep NULL.
+        }
+    }
 }

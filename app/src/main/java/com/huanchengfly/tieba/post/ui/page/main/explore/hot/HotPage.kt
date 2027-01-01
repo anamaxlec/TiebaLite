@@ -276,6 +276,7 @@ fun HotPage(
                                 },
                             containerShape = exploreFeedItemShape(cardLayout = useCardLayout, position = pos),
                             thread = thread,
+                            readState = uiState.readStates[thread.id],
                             onClick = threadClickListeners.onClicked,
                             onLike = viewModel::onThreadLikeClicked,
                             onClickReply = threadClickListeners.onReplyClicked,

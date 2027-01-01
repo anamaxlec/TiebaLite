@@ -168,7 +168,7 @@ class ThreadViewModel @AssistedInject constructor(
         }
         viewModelScope.launch {
             hideLike = settingsRepository.habitSettings.snapshot().hideLike
-            if (navKey.postId <= 0 && !navKey.seeLz && from.isEmpty()) {
+            if (navKey.postId <= 0 && from.isEmpty()) {
                 readingProgressHistory = historyRepo.getThreadReadingHistory(threadId)
             }
         }
@@ -574,6 +574,27 @@ class ThreadViewModel @AssistedInject constructor(
         }
     }
 
+    /**
+     * Resumes reading from a saved floor, restoring the saved "see LZ" (is_see_lz) state.
+     * @return true when the page must be reloaded around [history]'s pid (caller should wait for
+     *   data to arrive before scrolling); false when the target post is already loaded.
+     */
+    fun onResumeReading(history: ThreadFloorHistoryPojo): Boolean {
+        val state = currentState
+        val decision = ThreadResumeLogic.decide(
+            currentSeeLz = state.seeLz,
+            loadedPostIds = state.data.mapTo(HashSet()) { it.id },
+            history = history,
+        ) ?: return false
+        if (decision.seeLz != state.seeLz) {
+            _uiState.update { it.copy(seeLz = decision.seeLz) }
+        }
+        if (decision.needsReload) {
+            requestLoad(0, postId = decision.targetPid)
+        }
+        return decision.needsReload
+    }
+
     fun onSeeLzChanged() {
         val newState = _uiState.updateAndGet { it.copy(seeLz = !it.seeLz) }
         val collectMarkPid = newState.thread?.collectMarkPid
@@ -607,6 +628,7 @@ class ThreadViewModel @AssistedInject constructor(
             isSeeLz = state.seeLz,
             pid = post?.id ?: 0,
             timestamp = historyTimeStamp,
+            lastReplyNum = state.thread?.replyNum,
         )
         historyRepo.saveHistory(history)
     }

@@ -44,7 +44,7 @@ import com.huanchengfly.tieba.post.core.database.model.UserProfile
         Timestamp::class,
         UserProfile::class,
     ],
-    version = 5,
+    version = 6,
     autoMigrations = [
         AutoMigration(
             from = 1,
@@ -65,6 +65,11 @@ import com.huanchengfly.tieba.post.core.database.model.UserProfile
             from = 4,
             to = 5,
             spec = DatabaseMigrations.Migration_4_5::class
+        ),
+        AutoMigration(
+            from = 5,
+            to = 6,
+            spec = DatabaseMigrations.Migration_5_6::class
         ),
     ]
 )

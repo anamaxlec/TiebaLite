@@ -1,8 +1,10 @@
 package com.huanchengfly.tieba.post.core.database.dao
 
 import androidx.paging.PagingSource
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
 import androidx.room.Upsert
 import com.huanchengfly.tieba.post.core.database.model.ThreadHistory
 
@@ -46,8 +48,15 @@ interface ThreadHistoryDao {
     @Query("SELECT * FROM thread_history ORDER BY timestamp DESC")
     suspend fun getAllSorted(): List<ThreadHistory>
 
-    @Query("SELECT floor,pid FROM thread_history WHERE id = :threadId LIMIT 1")
+    @Query("SELECT floor, pid, is_see_lz AS isSeeLz FROM thread_history WHERE id = :threadId LIMIT 1")
     suspend fun getFloorHistoryByThreadId(threadId: Long): ThreadFloorHistoryPojo?
+
+    /**
+     * Observes every thread read baseline (thread id -> reply count saved when the thread was left).
+     * A null [ThreadReadBaseline.lastReplyNum] represents a legacy record written before the column existed.
+     */
+    @Query("SELECT id, last_reply_num FROM thread_history")
+    fun observeReadBaselines(): Flow<List<ThreadReadBaseline>>
 
     @Query("""
         SELECT * FROM thread_history
@@ -62,4 +71,11 @@ interface ThreadHistoryDao {
 data class ThreadFloorHistoryPojo(
     val floor: Int,
     val pid: Long,
+    val isSeeLz: Boolean = false,
+)
+
+data class ThreadReadBaseline(
+    val id: Long,
+    @ColumnInfo(name = "last_reply_num")
+    val lastReplyNum: Int?,
 )

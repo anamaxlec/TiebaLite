@@ -44,17 +44,19 @@ import java.util.concurrent.atomic.AtomicInteger
 @OptIn(ExperimentalCoroutinesApi::class)
 class AggregateFeedViewModelRefreshTest {
 
-    private class FakeSettingsLong(initial: Long) : Settings<Long>(MutableStateFlow(initial)) {
-        private val state = flow as MutableStateFlow<Long>
-        override fun set(new: Long) { state.value = new }
-        override fun save(transform: (old: Long) -> Long) { state.value = transform(state.value) }
-        fun emit(value: Long) { state.value = value }
+    private class FakeSettings<T>(initial: T) : Settings<T>(MutableStateFlow(initial)) {
+        private val state = flow as MutableStateFlow<T>
+        override fun set(new: T) { state.value = new }
+        override fun save(transform: (old: T) -> T) { state.value = transform(state.value) }
+        fun emit(value: T) { state.value = value }
     }
 
-    private lateinit var accountUidSetting: FakeSettingsLong
+    private lateinit var accountUidSetting: FakeSettings<Long>
+    private lateinit var habitSettings: FakeSettings<com.huanchengfly.tieba.post.core.data.model.settings.HabitSettings>
     private lateinit var pinnedFlow: MutableStateFlow<List<LikedForum>>
     private lateinit var likedFlow: MutableStateFlow<List<LikedForum>>
     private lateinit var historyFlow: MutableStateFlow<List<com.huanchengfly.tieba.post.core.database.model.ForumHistory>>
+    private lateinit var baselinesFlow: MutableStateFlow<Map<Long, Int?>>
     private lateinit var homeRepo: HomeRepository
     private lateinit var historyRepo: HistoryRepository
     private lateinit var settingsRepo: SettingsRepository
@@ -84,17 +86,21 @@ class AggregateFeedViewModelRefreshTest {
     fun setUp() {
         mainDispatcher = UnconfinedTestDispatcher()
         kotlinx.coroutines.Dispatchers.setMain(mainDispatcher)
-        accountUidSetting = FakeSettingsLong(42L)
+        accountUidSetting = FakeSettings(42L)
+        habitSettings = FakeSettings(com.huanchengfly.tieba.post.core.data.model.settings.HabitSettings())
         pinnedFlow = MutableStateFlow(listOf(LikedForum(id = 10L, name = "测试吧A", avatar = "", level = "12")))
         likedFlow = MutableStateFlow(emptyList())
         historyFlow = MutableStateFlow(emptyList())
+        baselinesFlow = MutableStateFlow(emptyMap())
         homeRepo = mockk(relaxed = true)
         historyRepo = mockk(relaxed = true)
         settingsRepo = mockk(relaxed = true)
         every { settingsRepo.accountUid } returns accountUidSetting
+        every { settingsRepo.habitSettings } returns habitSettings
         every { homeRepo.observePinnedForumsList() } returns pinnedFlow
         every { homeRepo.getLikedForums() } returns likedFlow
         every { historyRepo.getForumHistoryTop10() } returns historyFlow
+        every { historyRepo.observeThreadReadBaselines() } returns baselinesFlow
     }
 
     @After
@@ -104,11 +110,17 @@ class AggregateFeedViewModelRefreshTest {
         kotlinx.coroutines.Dispatchers.resetMain()
     }
 
-    private fun thread(id: Long, time: Long, forumName: String = "测试吧A") = ThreadItem(
+    private fun thread(
+        id: Long,
+        time: Long,
+        forumName: String = "测试吧A",
+        replyNum: Int = 0,
+    ) = ThreadItem(
         id = id,
         author = Author(id = 1L, name = "楼主", avatarUrl = ""),
         title = "标题$id",
         lastTimeMill = time,
+        replyNum = replyNum,
         simpleForum = Triple(10L, forumName, "avatar.png"),
     )
 
@@ -505,4 +517,42 @@ class AggregateFeedViewModelRefreshTest {
         assertFalse(s.isRefreshing)
         assertEquals(listOf(66L), s.data.map { it.id })
     }
+
+    @Test
+    fun readStatesResolveFromBaselinesAndRespectHabitSetting() = runTest(mainDispatcher) {
+        val forumRepo = mockk<ForumRepository>()
+        coEvery { forumRepo.loadPage("测试吧A", 1, any(), true) } returns ThreadItemList(
+            listOf(
+                thread(1L, 300L, replyNum = 10),
+                thread(2L, 200L, replyNum = 20),
+                thread(3L, 100L, replyNum = 30),
+                thread(4L, 50L, replyNum = 40),
+            ),
+            emptyList(),
+            hasMore = false,
+        )
+        baselinesFlow.value = mapOf(1L to 10, 2L to 15, 3L to null)
+        val vm = createVm(forumRepo)
+        advanceUntilIdle()
+
+        val states = vm.uiState.value.readStates
+        assertEquals(com.huanchengfly.tieba.post.ui.models.ThreadTitleVisual.Dimmed, states[1L]!!.titleVisual)
+        assertNull(states[1L]!!.newReplyBadge)
+        assertEquals("+5", states[2L]!!.newReplyBadge)
+        assertEquals(com.huanchengfly.tieba.post.ui.models.ThreadTitleVisual.Normal, states[2L]!!.titleVisual)
+        assertTrue(states[3L]!!.legacyBaselineMissing)
+        assertEquals(com.huanchengfly.tieba.post.ui.models.ThreadTitleVisual.Dimmed, states[3L]!!.titleVisual)
+        assertNull(states[3L]!!.newReplyBadge)
+        assertEquals(com.huanchengfly.tieba.post.ui.models.ThreadTitleVisual.Normal, states[4L]!!.titleVisual)
+        assertFalse(states[4L]!!.isRead)
+
+        habitSettings.emit(com.huanchengfly.tieba.post.core.data.model.settings.HabitSettings(readStateEnabled = false))
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.readStates.values.all {
+            it.titleVisual == com.huanchengfly.tieba.post.ui.models.ThreadTitleVisual.Normal &&
+                it.newReplyBadge == null && !it.isRead
+        })
+    }
+
+
 }

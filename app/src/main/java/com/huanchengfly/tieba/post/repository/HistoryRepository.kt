@@ -20,6 +20,7 @@ import com.huanchengfly.tieba.post.utils.StringUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -95,8 +96,18 @@ class HistoryRepository @Inject constructor(
     }
 
     suspend fun getThreadReadingHistory(threadId: Long): ThreadFloorHistoryPojo? {
-        return threadHistoryDao.getFloorHistoryByThreadId(threadId)?.takeIf { it.floor > 0 }
+        return threadHistoryDao.getFloorHistoryByThreadId(threadId)
+            ?.takeIf { it.floor > 0 && it.pid > 0L }
     }
+
+    /**
+     * Reactive read baselines for the feed: thread id -> reply count saved when the thread was left.
+     * A null value marks a legacy row whose [ThreadHistory.lastReplyNum] was never recorded.
+     */
+    fun observeThreadReadBaselines(): Flow<Map<Long, Int?>> =
+        threadHistoryDao.observeReadBaselines()
+            .map { rows -> rows.associate { it.id to it.lastReplyNum } }
+            .catch { emit(emptyMap()) }
 
     suspend fun saveHistory(history: History) {
         if (!privacySettings.snapshot().keepHistory) return

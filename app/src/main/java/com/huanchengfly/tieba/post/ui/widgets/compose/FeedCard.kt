@@ -99,6 +99,7 @@ import com.huanchengfly.tieba.post.core.network.model.protos.Media
 import com.huanchengfly.tieba.post.core.network.model.protos.OriginThreadInfo
 import com.huanchengfly.tieba.post.core.network.model.protos.VideoInfo
 import com.huanchengfly.tieba.post.core.ui.ProvideContentColorTextStyle
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
 import com.huanchengfly.tieba.post.core.ui.animation.HeroTransitionKeys
 import com.huanchengfly.tieba.post.core.ui.animation.LocalFeedHeroScope
 import com.huanchengfly.tieba.post.ui.common.threadContainerSharedBounds
@@ -113,6 +114,8 @@ import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil
 import com.huanchengfly.tieba.post.ui.models.Author
 import com.huanchengfly.tieba.post.ui.models.SimpleForum
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
+import com.huanchengfly.tieba.post.ui.models.ThreadReadUiState
+import com.huanchengfly.tieba.post.ui.models.ThreadTitleVisual
 import com.huanchengfly.tieba.post.ui.utils.getPhotoViewData
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.EmoticonUtil.emoticonString
@@ -238,6 +241,8 @@ fun MediaSizeBadge(
     }
 }
 
+const val ThreadTitleAnnotationTag = "m3e_thread_title"
+
 fun buildThreadContent(
     title: String?,
     abstractText: String,
@@ -267,7 +272,9 @@ fun buildThreadContent(
                 append(" | ")
             }
 
+            val titleStart = length
             append(title)
+            addStringAnnotation(ThreadTitleAnnotationTag, "", titleStart, length)
         }
     }
     if (showTitle && showAbstract) {
@@ -586,6 +593,7 @@ fun FeedCard(
     sharedBoundsKey: String? = null,
     containerShape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium,
     containerColor: Color? = null,
+    readState: ThreadReadUiState? = null,
     dislikeAction: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -634,8 +642,16 @@ fun FeedCard(
         content = {
             Column(modifier = Modifier.padding(start = contentIndent)) {
                 if (!thread.content.isNullOrEmpty()) {
+                    val dimTitleColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                    val displayContent = remember(thread.content, readState?.titleVisual, dimTitleColor) {
+                        if (readState?.titleVisual == ThreadTitleVisual.Dimmed) {
+                            dimThreadTitle(thread.content, dimTitleColor)
+                        } else {
+                            thread.content
+                        }
+                    }
                     PbContentText(
-                        text = thread.content,
+                        text = displayContent,
                         modifier = Modifier.fillMaxWidth(),
                         fontSize = 14.sp,
                         lineSpacing = 0.6.sp,
@@ -678,6 +694,15 @@ fun FeedCard(
                     }
                 }
 
+                if (readState?.newReplyBadge != null) {
+                    M3EPillTag(
+                        text = readState.newReplyBadge,
+                        modifier = Modifier.padding(end = 6.dp),
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+
                 ThreadActionButtonRow(
                     shares = thread.shareNum,
                     replies = thread.replyNum,
@@ -711,6 +736,17 @@ fun FeedCard(
             .background(containerColor ?: MaterialTheme.colorScheme.m3eCardContainer, containerShape)
             .onCase(cardDivider) { cardBottomDivider(DividerDefaults.color) },
     )
+}
+
+private fun dimThreadTitle(content: AnnotatedString, color: Color): AnnotatedString {
+    val ranges = content.getStringAnnotations(ThreadTitleAnnotationTag, 0, content.length)
+    if (ranges.isEmpty()) return content
+    return buildAnnotatedString {
+        append(content)
+        ranges.forEach { range ->
+            addStyle(SpanStyle(color = color), range.start, range.end)
+        }
+    }
 }
 
 @Composable

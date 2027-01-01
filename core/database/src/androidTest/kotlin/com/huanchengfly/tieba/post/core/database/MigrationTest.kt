@@ -200,6 +200,30 @@ class MigrationTest {
 
     @Test
     @Throws(IOException::class)
+    fun migrate5To6_addLastReplyNumColumnKeepsExistingRows() {
+        helper.createDatabase(TEST_DB, 1).apply {
+            execSQL(SchemaV1CreateThread)
+            execSQL("""
+                INSERT INTO `thread_history` (id, avatar, name, title, is_see_lz, pid, timestamp)
+                VALUES (1, 'avatarUrl', 'Author#0817', 'Test thread #1', 0, 2001, 1769000000000)
+            """.trimIndent())
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, version = 6, validateDroppedTables = true)
+
+        val cursor = db.query("SELECT * FROM thread_history WHERE id = 1")
+        assertTrue("Expected a row for id=1 after migration", cursor.moveToFirst())
+        assertEquals("Existing title must be preserved", "Test thread #1", cursor.getString(cursor.getColumnIndex("title")))
+        assertEquals("Existing pid must be preserved", 2001L, cursor.getLong(cursor.getColumnIndex("pid")))
+        val lastReplyIndex = cursor.getColumnIndex("last_reply_num")
+        assertTrue("Expected last_reply_num column to exist", lastReplyIndex != -1)
+        assertTrue("Legacy rows must keep NULL last_reply_num baseline", cursor.isNull(lastReplyIndex))
+        cursor.close()
+    }
+
+    @Test
+    @Throws(IOException::class)
     fun migrateAll() {
         // Create the earliest version of the database.
         helper.createDatabase(TEST_DB, 1).apply {

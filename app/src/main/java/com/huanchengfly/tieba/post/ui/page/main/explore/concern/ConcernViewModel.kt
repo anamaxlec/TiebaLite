@@ -11,11 +11,15 @@ import com.huanchengfly.tieba.post.arch.TbLiteExceptionHandler
 import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.arch.emitGlobalEventSuspend
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
+import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.core.network.exception.TiebaNotLoggedInException
 import com.huanchengfly.tieba.post.repository.ExploreRepository
+import com.huanchengfly.tieba.post.repository.HistoryRepository
 import com.huanchengfly.tieba.post.repository.ExploreRepository.Companion.distinctById
 import com.huanchengfly.tieba.post.ui.models.Like
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
+import com.huanchengfly.tieba.post.ui.models.ThreadReadUiState
+import com.huanchengfly.tieba.post.ui.models.ThreadReadStateResolver
 import com.huanchengfly.tieba.post.ui.models.explore.ExploreType
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadLikeUiEvent
 import com.huanchengfly.tieba.post.utils.extension.set
@@ -23,7 +27,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -35,7 +44,8 @@ data class ConcernUiState(
     val lastRequestUnix: Long = 0,
     val nextPageTag: String = "",
     val data: List<ThreadItem> = emptyList(),
-    val error: Throwable? = null
+    val error: Throwable? = null,
+    val readStates: Map<Long, ThreadReadUiState> = emptyMap(),
 ): UiState {
 
     val isEmpty: Boolean
@@ -45,8 +55,19 @@ data class ConcernUiState(
 @Stable
 @HiltViewModel
 class ConcernViewModel @Inject constructor(
-    private val exploreRepo: ExploreRepository
+    private val exploreRepo: ExploreRepository,
+    private val historyRepo: HistoryRepository,
+    settingsRepo: SettingsRepository,
 ) : BaseStateViewModel<ConcernUiState>() {
+
+    @Volatile
+    private var latestBaselines: Map<Long, Int?> = emptyMap()
+    @Volatile
+    private var readStateEnabled: Boolean = true
+
+    private fun withReadState(state: ConcernUiState): ConcernUiState = state.copy(
+        readStates = ThreadReadStateResolver.resolveMap(latestBaselines, state.data, readStateEnabled)
+    )
 
     override val errorHandler = TbLiteExceptionHandler(TAG) { _, e, suppressed ->
         // Allow user browse existing content on suppressed exceptions
@@ -65,6 +86,18 @@ class ConcernViewModel @Inject constructor(
     init {
         refreshInternal(cached = true)
         observeThreadLike()
+        viewModelScope.launch {
+            combine(
+                historyRepo.observeThreadReadBaselines(),
+                settingsRepo.habitSettings.map { it.readStateEnabled }.distinctUntilChanged(),
+            ) { baselines, enabled -> baselines to enabled }
+                .catch { emit(emptyMap<Long, Int?>() to readStateEnabled) }
+                .collect { (baselines, enabled) ->
+                    latestBaselines = baselines
+                    readStateEnabled = enabled
+                    _uiState.update { withReadState(it) }
+                }
+        }
     }
 
     private fun refreshInternal(cached: Boolean) = launchInVM(errorHandler) {
@@ -78,7 +111,7 @@ class ConcernViewModel @Inject constructor(
         val rec = exploreRepo.refreshUserLike(lastRequestUnix, cached)
         val data = rec.threads.distinctById()
         _uiState.set {
-            copy(isRefreshing = false, hasMore = rec.hasMore, lastRequestUnix = rec.requestUnix, nextPageTag = rec.pageTag, data = data)
+            withReadState(copy(isRefreshing = false, hasMore = rec.hasMore, lastRequestUnix = rec.requestUnix, nextPageTag = rec.pageTag, data = data))
         }
     }
 
@@ -97,7 +130,7 @@ class ConcernViewModel @Inject constructor(
             val data = (oldState.data + rec.threads).distinctById()
             ensureActive()
             _uiState.update {
-                it.copy(isLoadingMore = false, hasMore = rec.hasMore, lastRequestUnix = rec.requestUnix, nextPageTag = rec.pageTag, data = data)
+                withReadState(it.copy(isLoadingMore = false, hasMore = rec.hasMore, lastRequestUnix = rec.requestUnix, nextPageTag = rec.pageTag, data = data))
             }
         }
     }

@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.BrandingWatermark
 import androidx.compose.material.icons.outlined.CalendarViewDay
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.PhotoSizeSelectActual
 import androidx.compose.material.icons.outlined.SecurityUpdateWarning
 import androidx.compose.material.icons.outlined.SpeakerNotesOff
@@ -76,6 +77,14 @@ fun HabitSettingsPage(
                 title = R.string.title_show_both_username_and_nickname,
                 leadingIcon = Icons.Outlined.Verified,
                 iconTone = PreferenceIconTone.Secondary,
+            )
+
+            toggleablePreference(
+                property = HabitSettings::readStateEnabled,
+                title = R.string.title_settings_read_state,
+                summary = R.string.summary_settings_read_state,
+                leadingIcon = Icons.Outlined.History,
+                iconTone = PreferenceIconTone.Primary,
             )
 
             preference(

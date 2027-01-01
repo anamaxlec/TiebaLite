@@ -19,6 +19,7 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.apply
 import org.gradle.kotlin.dsl.configure
+import org.gradle.kotlin.dsl.withType
 import org.gradle.kotlin.dsl.dependencies
 import com.huanchengfly.tieba.configureKotlinAndroid
 import com.huanchengfly.tieba.libs
@@ -34,6 +35,10 @@ abstract class AndroidLibraryConventionPlugin : Plugin<Project> {
                 lint.targetSdk = 35
                 defaultConfig.testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
                 testOptions.animationsDisabled = true
+            }
+
+            tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+                failOnNoDiscoveredTests.set(false)
             }
 
             dependencies {

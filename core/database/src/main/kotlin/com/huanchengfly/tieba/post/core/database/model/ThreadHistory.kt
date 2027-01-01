@@ -18,6 +18,7 @@ import androidx.room.PrimaryKey
  * @param isSeeLz see lz mode
  * @param pid last visible post
  * @param timestamp timestamp
+ * @param lastReplyNum reply count when the thread was last left; null for legacy records
  * */
 @Entity(
     tableName = "thread_history",
@@ -39,4 +40,6 @@ data class ThreadHistory(
     val isSeeLz: Boolean,
     val pid: Long,
     override val timestamp: Long,
+    @ColumnInfo(name = "last_reply_num", defaultValue = "NULL")
+    val lastReplyNum: Int? = null,
 ): History()

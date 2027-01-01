@@ -49,6 +49,7 @@ import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
+import com.huanchengfly.tieba.post.ui.models.ThreadReadUiState
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
@@ -249,9 +250,10 @@ fun ForumThreadList(
 
                 forumThreadList(
                     threads = uiState.threads,
-                                        threadClickListeners = threadClickListeners,
+                    threadClickListeners = threadClickListeners,
                     onLikeClicked = viewModel::onThreadLikeClicked,
                     hideBlocked = hideBlocked,
+                    readStates = uiState.readStates,
                 )
             }
         }
@@ -264,6 +266,7 @@ fun LazyListScope.forumThreadList(
     threadClickListeners: ThreadClickListeners,
     onLikeClicked: (ThreadItem) -> Unit,
     hideBlocked: Boolean = false,
+    readStates: Map<Long, ThreadReadUiState> = emptyMap(),
 ) {
     // Top pinned block and regular feed block each form their own continuous segmented group.
     val outerH = M3EFeedTokens.OuterHorizontalPadding
@@ -308,6 +311,7 @@ fun LazyListScope.forumThreadList(
                         containerShape = com.huanchengfly.tieba.post.core.designsystem.theme.m3eFeedItemShape(
                             position = M3EGroupPosition.of(index = regularIndex, count = regularCount),
                         ),
+                        readState = readStates[thread.id],
                         onClick = threadClickListeners.onClicked,
                         onLike = onLikeClicked,
                         onClickReply = threadClickListeners.onReplyClicked,

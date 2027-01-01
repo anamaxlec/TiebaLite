@@ -102,6 +102,7 @@ fun ConcernPage(
                             position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(index, uiState.data.size),
                         ),
                         thread = thread,
+                        readState = uiState.readStates[thread.id],
                         onClick = threadClickListeners.onClicked,
                         onLike = viewModel::onThreadLikeClicked,
                         onClickReply = threadClickListeners.onReplyClicked,

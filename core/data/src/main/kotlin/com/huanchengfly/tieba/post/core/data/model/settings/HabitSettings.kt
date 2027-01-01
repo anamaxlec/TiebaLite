@@ -90,6 +90,7 @@ annotation class WaterType {
  * @param showBothName 同时显示用户名和昵称
  * @param stickyHeader 帖子页面是否使用StickyHeader
  * @param videoAutoplay 视频自动播放
+ * @param readStateEnabled 信息流已读置灰与新回复提示（默认开启）
  * */
 data class HabitSettings(
     val collectedDesc: Boolean = false,
@@ -105,4 +106,5 @@ data class HabitSettings(
     val showBothName: Boolean = false,
     val stickyHeader: Boolean = true,
     val videoAutoplay: Boolean = true,
+    val readStateEnabled: Boolean = true,
 )

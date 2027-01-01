@@ -123,7 +123,8 @@ private object HabitSettingsTransformer : PreferenceTransformer<HabitSettings> {
             imageWatermarkType = it[intPreferencesKey(KEY_IMAGE_WATERMARK_TYPE)] ?: WaterType.FORUM_NAME,
             showBothName = it[booleanPreferencesKey(KEY_SHOW_NICKNAME)] == true,
             stickyHeader = it[booleanPreferencesKey(KEY_STICKY_HEADER)] ?: true,
-            videoAutoplay = it[booleanPreferencesKey(KEY_VIDEO_AUTOPLAY)] ?: true
+            videoAutoplay = it[booleanPreferencesKey(KEY_VIDEO_AUTOPLAY)] ?: true,
+            readStateEnabled = it[booleanPreferencesKey(KEY_READ_STATE_ENABLED)] ?: true,
         )
     }
 
@@ -141,6 +142,7 @@ private object HabitSettingsTransformer : PreferenceTransformer<HabitSettings> {
         it[booleanPreferencesKey(KEY_SHOW_NICKNAME)] = habit.showBothName
         it[booleanPreferencesKey(KEY_STICKY_HEADER)] = habit.stickyHeader
         it[booleanPreferencesKey(KEY_VIDEO_AUTOPLAY)] = habit.videoAutoplay
+        it[booleanPreferencesKey(KEY_READ_STATE_ENABLED)] = habit.readStateEnabled
         it -= intPreferencesKey(KEY_FORUM_FAB_FUNCTION)
     }
 
@@ -165,6 +167,7 @@ private object HabitSettingsTransformer : PreferenceTransformer<HabitSettings> {
     private const val KEY_SHOW_NICKNAME = "ui_show_both_name"
     private const val KEY_STICKY_HEADER = "ui_sticky_header"
     private const val KEY_VIDEO_AUTOPLAY = "ui_video_autoplay"
+    private const val KEY_READ_STATE_ENABLED = "ui_feed_read_state_enabled"
 }
 
 private object PrivacySettingsTransformer : PreferenceTransformer<PrivacySettings> {

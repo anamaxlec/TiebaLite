@@ -15,8 +15,11 @@ import com.huanchengfly.tieba.post.core.data.model.settings.ForumSortType
 import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.repository.ExploreRepository.Companion.distinctById
 import com.huanchengfly.tieba.post.repository.ForumRepository
+import com.huanchengfly.tieba.post.repository.HistoryRepository
 import com.huanchengfly.tieba.post.repository.PbPageRepository
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
+import com.huanchengfly.tieba.post.ui.models.ThreadReadUiState
+import com.huanchengfly.tieba.post.ui.models.ThreadReadStateResolver
 import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumThreadListViewModel.Companion.ForumVMFactory
 import com.huanchengfly.tieba.post.ui.page.main.explore.concern.ConcernViewModel.Companion.updateLikeStatus
 import com.huanchengfly.tieba.post.ui.page.main.explore.concern.ConcernViewModel.Companion.updateLikeStatusUiStateCommon
@@ -25,8 +28,12 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.updateAndGet
 import kotlin.math.min
 
@@ -39,8 +46,18 @@ class ForumThreadListViewModel @AssistedInject constructor(
     @Assisted val initialSortType: Int,
     private val forumRepo: ForumRepository,
     private val threadRepo: PbPageRepository,
+    private val historyRepo: HistoryRepository,
     settingsRepo: SettingsRepository,
 ) : BaseStateViewModel<ForumThreadListUiState>() {
+
+    @Volatile
+    private var latestBaselines: Map<Long, Int?> = emptyMap()
+    @Volatile
+    private var readStateEnabled: Boolean = true
+
+    private fun withReadState(state: ForumThreadListUiState): ForumThreadListUiState = state.copy(
+        readStates = ThreadReadStateResolver.resolveMap(latestBaselines, state.threads, readStateEnabled),
+    )
 
     override val errorHandler = TbLiteExceptionHandler(TAG) { _, e, suppressed ->
         // Allow user browse existing content on suppressed exceptions
@@ -64,6 +81,18 @@ class ForumThreadListViewModel @AssistedInject constructor(
             loadInternal(sortType, classifyId = null)
         }
         observeThreadEvent()
+        viewModelScope.launch {
+            combine(
+                historyRepo.observeThreadReadBaselines(),
+                settingsRepo.habitSettings.map { it.readStateEnabled }.distinctUntilChanged(),
+            ) { baselines, enabled -> baselines to enabled }
+                .catch { emit(emptyMap<Long, Int?>() to readStateEnabled) }
+                .collect { (baselines, enabled) ->
+                    latestBaselines = baselines
+                    readStateEnabled = enabled
+                    _uiState.update { withReadState(it) }
+                }
+        }
     }
 
     private suspend fun loadInternal(sortType: Int, classifyId: Int?, forceNew: Boolean = false) {
@@ -74,13 +103,13 @@ class ForumThreadListViewModel @AssistedInject constructor(
             forumRepo.loadGoodPage(forumName, page = 1, classifyId, forceNew)
         }
         _uiState.update {
-            ForumThreadListUiState(
+            withReadState(ForumThreadListUiState(
                 goodClassifyId = it.goodClassifyId,
                 threads = data.threads,
                 threadIds = data.threadIds,
                 currentPage = 1,
                 hasMore = data.hasMore
-            )
+            ))
         }
     }
 
@@ -126,13 +155,13 @@ class ForumThreadListViewModel @AssistedInject constructor(
                 val threadList = (state.threads + newList).distinctById()
 
                 _uiState.update {
-                    it.copy(
+                    withReadState(it.copy(
                         isRefreshing = false,
                         isLoadingMore = false,
                         threads = threadList,
                         threadIds = state.threadIds.drop(size),
                         hasMore = threadList.isNotEmpty()
-                    )
+                    ))
                 }
             } else {
                 val page = state.currentPage + 1
@@ -143,14 +172,14 @@ class ForumThreadListViewModel @AssistedInject constructor(
                 }
                 val threadList = (state.threads + data.threads).distinctById()
                 _uiState.update {
-                    it.copy(
+                    withReadState(it.copy(
                         isRefreshing = false,
                         isLoadingMore = false,
                         threads = threadList,
                         threadIds = data.threadIds,
                         currentPage = page,
                         hasMore = data.hasMore
-                    )
+                    ))
                 }
             }
         }
@@ -162,7 +191,7 @@ class ForumThreadListViewModel @AssistedInject constructor(
             onRequestLikeThread = threadRepo::requestLikeThread,
             onEvent = ::emitGlobalEventSuspend
         ) { threadId, liked, loading ->
-            _uiState.update { it.copy(threads = it.threads.updateLikeStatus(threadId, liked, loading)) }
+            _uiState.update { withReadState(it.copy(threads = it.threads.updateLikeStatus(threadId, liked, loading))) }
         }
     }
 
@@ -174,7 +203,7 @@ class ForumThreadListViewModel @AssistedInject constructor(
     ) {
         val newThreads = currentState.threads.updateLikeStatus(threadId = it.threadId, like = it.like)
         if (newThreads != null) {
-            _uiState.update { s -> s.copy(threads = newThreads) }
+            _uiState.update { s -> withReadState(s.copy(threads = newThreads)) }
         }
     }
 
@@ -201,7 +230,8 @@ data class ForumThreadListUiState(
     val currentPage: Int = 1,
     val hasMore: Boolean = true,
     @ForumSortType val sortType: Int = ForumSortType.BY_REPLY,
-    val error: Throwable? = null
+    val error: Throwable? = null,
+    val readStates: Map<Long, ThreadReadUiState> = emptyMap(),
 ) : UiState
 
 sealed interface ForumThreadListUiEvent : UiEvent {

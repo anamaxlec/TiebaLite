@@ -21,6 +21,7 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.apply
 import org.gradle.kotlin.dsl.configure
+import org.gradle.kotlin.dsl.withType
 
 abstract class AndroidApplicationConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
@@ -32,6 +33,10 @@ abstract class AndroidApplicationConventionPlugin : Plugin<Project> {
                 configureAndroidSigning(this)
                 testOptions.animationsDisabled = true
                 // configureGradleManagedDevices(this)
+            }
+
+            tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+                failOnNoDiscoveredTests.set(false)
             }
         }
     }
