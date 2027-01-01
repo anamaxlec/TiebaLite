@@ -9,9 +9,18 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
@@ -24,6 +33,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -36,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -43,10 +54,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedColumn
+import com.huanchengfly.tieba.post.core.designsystem.component.M3ESegmentedSwitchItem
+import com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.ui.component.FeedLazyVerticalStaggeredGrid
+import com.huanchengfly.tieba.post.core.ui.component.M3EModalBottomSheet
+import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
 import com.huanchengfly.tieba.post.core.ui.component.defaultGridCells
 import com.huanchengfly.tieba.post.core.ui.component.isList
 import com.huanchengfly.tieba.post.core.ui.theme.m3eFeedCardShape
@@ -79,6 +95,14 @@ fun AggregateFeedPage(
     viewModel: AggregateFeedViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showCustomizeSheet by remember { mutableStateOf(false) }
+    val customizeSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    LaunchedEffect(showCustomizeSheet) {
+        if (showCustomizeSheet) customizeSheetState.show() else customizeSheetState.hide()
+    }
 
     LaunchedEffect(viewModel, refreshRequests, isRefreshTarget) {
         val requests = refreshRequests ?: return@LaunchedEffect
@@ -101,80 +125,304 @@ fun AggregateFeedPage(
         return
     }
 
-    StateScreen(
-        modifier = modifier,
-        isEmpty = uiState.data.isEmpty() && !uiState.isInitialLoading,
-        isLoading = uiState.isInitialLoading,
-        error = uiState.error.takeIf { uiState.data.isEmpty() },
-        onReload = { viewModel.refresh(forceReload = true) },
-        screenPadding = contentPadding,
-        emptyScreen = {
-            DefaultEmptyScreen()
-        },
-    ) {
-        val gridColumns = defaultGridCells()
-        val isCardLayout = !gridColumns.isList
-        val showGuide = plan is AggregateFeedMerger.SourcePlan.FollowedFallback
+    val selectedForumFilter = uiState.selectedForumFilter
+    val displayedData = remember(uiState.data, selectedForumFilter) {
+        if (selectedForumFilter == null) uiState.data
+        else uiState.data.filter { it.simpleForum.second == selectedForumFilter }
+    }
 
-        PullToRefreshBox(
-            isRefreshing = uiState.isRefreshing,
-            onRefresh = { viewModel.refresh(forceReload = true) },
-            contentPadding = contentPadding,
-        ) {
-            FeedLazyVerticalStaggeredGrid(
-                columns = gridColumns,
-                state = gridState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = gridContentPadding + PaddingValues(horizontal = outerH, vertical = 2.dp),
-                verticalItemSpacing = if (isCardLayout && outerH != 0.dp) 8.dp else cardGap,
-                horizontalArrangement = Arrangement.spacedBy(if (isCardLayout) 8.dp else 0.dp),
-                isLoading = { uiState.isLoadingMore },
-                onLazyLoad = if (uiState.hasMore && !uiState.isLoadingMore && !uiState.isRefreshing) {
-                    viewModel::loadMore
+    Column(modifier = modifier.fillMaxSize()) {
+        if (uiState.allForums.isNotEmpty()) {
+            AggregateFilterChipRow(
+                forums = uiState.sourcePlan.forums,
+                selectedForum = selectedForumFilter,
+                onSelectForum = viewModel::onForumFilterSelected,
+                onCustomizeClick = { showCustomizeSheet = true },
+            )
+        }
+        StateScreen(
+            modifier = Modifier.fillMaxSize(),
+            isEmpty = uiState.data.isEmpty() && !uiState.isInitialLoading,
+            isLoading = uiState.isInitialLoading,
+            error = uiState.error.takeIf { uiState.data.isEmpty() },
+            onReload = { viewModel.refresh(forceReload = true) },
+            screenPadding = contentPadding,
+            emptyScreen = {
+                if (uiState.sourcePlan.forums.isEmpty() && uiState.allForums.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.aggregate_all_excluded),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 } else {
-                    null
-                },
+                    DefaultEmptyScreen()
+                }
+            },
+        ) {
+            val gridColumns = defaultGridCells()
+            val isCardLayout = !gridColumns.isList
+            val showGuide = plan is AggregateFeedMerger.SourcePlan.FollowedFallback
+
+            PullToRefreshBox(
+                isRefreshing = uiState.isRefreshing,
+                onRefresh = { viewModel.refresh(forceReload = true) },
+                contentPadding = contentPadding,
             ) {
-                if (showGuide) {
-                    item(key = "aggregate_source_guide", contentType = "guide") {
-                        FollowedSourceGuideBar(
-                            onClick = onGoToForums,
-                            modifier = Modifier.padding(bottom = if (outerH != 0.dp) 4.dp else 2.dp),
+                FeedLazyVerticalStaggeredGrid(
+                    columns = gridColumns,
+                    state = gridState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = gridContentPadding + PaddingValues(horizontal = outerH, vertical = 2.dp),
+                    verticalItemSpacing = if (isCardLayout && outerH != 0.dp) 8.dp else cardGap,
+                    horizontalArrangement = Arrangement.spacedBy(if (isCardLayout) 8.dp else 0.dp),
+                    isLoading = { uiState.isLoadingMore },
+                    onLazyLoad = if (uiState.hasMore && !uiState.isLoadingMore && !uiState.isRefreshing) {
+                        viewModel::loadMore
+                    } else {
+                        null
+                    },
+                ) {
+                    if (showGuide) {
+                        item(key = "aggregate_source_guide", contentType = "guide") {
+                            FollowedSourceGuideBar(
+                                onClick = onGoToForums,
+                                modifier = Modifier.padding(bottom = if (outerH != 0.dp) 4.dp else 2.dp),
+                            )
+                        }
+                    }
+
+                    if (displayedData.isEmpty() && selectedForumFilter != null) {
+                        item(key = "aggregate_filter_empty", contentType = "empty") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.aggregate_filter_empty),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    itemsIndexed(
+                        items = displayedData,
+                        key = { _, thread -> thread.id },
+                        contentType = { _, _ -> ThreadContentType },
+                    ) { index, thread ->
+                        FeedCard(
+                            modifier = Modifier.exploreFeedItemModifier(
+                                cardLayout = isCardLayout,
+                                position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(
+                                    index,
+                                    displayedData.size,
+                                ),
+                            ),
+                            containerShape = exploreFeedItemShape(
+                                cardLayout = isCardLayout,
+                                position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(
+                                    index,
+                                    displayedData.size,
+                                ),
+                            ),
+                            thread = thread,
+                            readState = uiState.readStates[thread.id],
+                            onClick = threadClickListeners.onClicked,
+                            onLike = {},
+                            onClickReply = threadClickListeners.onReplyClicked,
+                            onClickUser = threadClickListeners.onAuthorClicked,
+                            onClickForum = threadClickListeners.onForumClicked,
+                            onClickOriginThread = threadClickListeners.onOriginThreadClicked,
                         )
                     }
                 }
+            }
+        }
+    }
 
-                itemsIndexed(
-                    items = uiState.data,
-                    key = { _, thread -> thread.id },
-                    contentType = { _, _ -> ThreadContentType },
-                ) { index, thread ->
-                    FeedCard(
-                        modifier = Modifier.exploreFeedItemModifier(
-                            cardLayout = isCardLayout,
-                            position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(
-                                index,
-                                uiState.data.size,
-                            ),
-                        ),
-                        containerShape = exploreFeedItemShape(
-                            cardLayout = isCardLayout,
-                            position = com.huanchengfly.tieba.post.core.designsystem.theme.M3EGroupPosition.of(
-                                index,
-                                uiState.data.size,
-                            ),
-                        ),
-                        thread = thread,
-                        readState = uiState.readStates[thread.id],
-                        onClick = threadClickListeners.onClicked,
-                        onLike = {},
-                        onClickReply = threadClickListeners.onReplyClicked,
-                        onClickUser = threadClickListeners.onAuthorClicked,
-                        onClickForum = threadClickListeners.onForumClicked,
-                        onClickOriginThread = threadClickListeners.onOriginThreadClicked,
+    if (showCustomizeSheet) {
+        AggregateCustomizeSheet(
+            uiState = uiState,
+            sheetState = customizeSheetState,
+            onDismissRequest = { showCustomizeSheet = false },
+            onForumExcludedChanged = viewModel::onForumExcludedChanged,
+            onMaxItemsPerForumSelected = viewModel::onMaxItemsPerForumSelected,
+            onMaxSharePercentSelected = viewModel::onMaxSharePercentSelected,
+        )
+    }
+}
+
+@Composable
+private fun AggregateFilterChipRow(
+    forums: List<AggregateFeedMerger.SourceForum>,
+    selectedForum: String?,
+    onSelectForum: (String?) -> Unit,
+    onCustomizeClick: () -> Unit,
+) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = M3ESpacing.ScreenHorizontal, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        item(key = "filter_all") {
+            AggregateFilterPill(
+                text = stringResource(R.string.aggregate_filter_all),
+                selected = selectedForum == null,
+                onClick = { onSelectForum(null) },
+            )
+        }
+        items(forums.size, key = { index -> forums[index].name }) { index ->
+            val forum = forums[index]
+            AggregateFilterPill(
+                text = forum.name,
+                selected = selectedForum == forum.name,
+                onClick = { onSelectForum(forum.name) },
+            )
+        }
+        item(key = "filter_customize") {
+            AggregateFilterPill(
+                text = stringResource(R.string.aggregate_filter_customize),
+                selected = false,
+                leadingIcon = Icons.Rounded.Tune,
+                onClick = onCustomizeClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AggregateFilterPill(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    M3EPillTag(
+        text = text,
+        leadingIcon = leadingIcon,
+        onClick = onClick,
+        containerColor = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
+        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun AggregateCustomizeSheet(
+    uiState: AggregateFeedUiState,
+    sheetState: androidx.compose.material3.SheetState,
+    onDismissRequest: () -> Unit,
+    onForumExcludedChanged: (String, Boolean) -> Unit,
+    onMaxItemsPerForumSelected: (Int) -> Unit,
+    onMaxSharePercentSelected: (Int) -> Unit,
+) {
+    M3EModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = sheetState,
+        title = stringResource(R.string.aggregate_customize_title),
+        subtitle = stringResource(R.string.aggregate_customize_subtitle),
+        contentPadding = PaddingValues(horizontal = M3ESpacing.Xl, vertical = M3ESpacing.Lg),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(M3ESpacing.Md),
+        ) {
+            Text(
+                text = stringResource(R.string.aggregate_customize_sources),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            M3EGroupedColumn {
+                val count = uiState.allForums.size
+                uiState.allForums.forEachIndexed { index, forum ->
+                    val excluded = forum.name in uiState.excludedForums
+                    M3ESegmentedSwitchItem(
+                        position = M3EGroupPosition.of(index, count),
+                        checked = !excluded,
+                        onCheckedChange = { included -> onForumExcludedChanged(forum.name, !included) },
+                        headlineContent = { Text(text = forum.name) },
+                        supportingContent = if (excluded) {
+                            { Text(text = stringResource(R.string.aggregate_customize_excluded)) }
+                        } else {
+                            null
+                        },
                     )
                 }
             }
+
+            Text(
+                text = stringResource(R.string.aggregate_customize_limit_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            AggregateOptionRow(
+                options = listOf(
+                    0 to stringResource(R.string.aggregate_option_unlimited),
+                    3 to stringResource(R.string.aggregate_limit_items, 3),
+                    5 to stringResource(R.string.aggregate_limit_items, 5),
+                    8 to stringResource(R.string.aggregate_limit_items, 8),
+                    12 to stringResource(R.string.aggregate_limit_items, 12),
+                ),
+                selectedValue = uiState.maxItemsPerForum,
+                onSelect = onMaxItemsPerForumSelected,
+            )
+
+            Text(
+                text = stringResource(R.string.aggregate_customize_share_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            AggregateOptionRow(
+                options = listOf(
+                    0 to stringResource(R.string.aggregate_option_unlimited),
+                    25 to stringResource(R.string.aggregate_share_percent, 25),
+                    33 to stringResource(R.string.aggregate_share_percent, 33),
+                    50 to stringResource(R.string.aggregate_share_percent, 50),
+                ),
+                selectedValue = uiState.maxSharePercent,
+                onSelect = onMaxSharePercentSelected,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AggregateOptionRow(
+    options: List<Pair<Int, String>>,
+    selectedValue: Int,
+    onSelect: (Int) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { (value, label) ->
+            M3EPillTag(
+                text = label,
+                modifier = Modifier.weight(1f),
+                onClick = { onSelect(value) },
+                containerColor = if (value == selectedValue) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                contentColor = if (value == selectedValue) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
         }
     }
 }

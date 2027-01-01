@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.core.data.repository.user
 
+import com.huanchengfly.tieba.post.core.data.model.settings.AggregateFeedSettings
 import com.huanchengfly.tieba.post.core.data.model.settings.BlockSettings
 import com.huanchengfly.tieba.post.core.data.model.settings.ClientConfig
 import com.huanchengfly.tieba.post.core.data.model.settings.HabitSettings
@@ -18,6 +19,8 @@ interface SettingsRepository {
      * Settings of current user account ID, ``-1`` if no user logged-in
      * */
     val accountUid: Settings<Long>
+
+    val aggregateFeedSettings: Settings<AggregateFeedSettings>
 
     val blockSettings: Settings<BlockSettings>
 

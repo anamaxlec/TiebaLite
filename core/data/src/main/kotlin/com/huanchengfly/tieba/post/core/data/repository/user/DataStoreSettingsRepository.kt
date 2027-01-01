@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.huanchengfly.tieba.post.core.common.Dispatcher
 import com.huanchengfly.tieba.post.core.common.TbDispatchers.IO
 import com.huanchengfly.tieba.post.core.common.ktx.packFloats
@@ -17,6 +18,7 @@ import com.huanchengfly.tieba.post.core.common.ktx.unpackFloat1
 import com.huanchengfly.tieba.post.core.common.ktx.unpackFloat2
 import com.huanchengfly.tieba.post.core.common.ktx.unsafeLazy
 import com.huanchengfly.tieba.post.core.data.model.HmTime
+import com.huanchengfly.tieba.post.core.data.model.settings.AggregateFeedSettings
 import com.huanchengfly.tieba.post.core.data.model.settings.BlockSettings
 import com.huanchengfly.tieba.post.core.data.model.settings.ClientConfig
 import com.huanchengfly.tieba.post.core.data.model.settings.DarkPreference
@@ -88,6 +90,8 @@ internal class DataStoreSettingsRepository @Inject constructor(
     override val clientConfig: Settings<ClientConfig> = ComplexSettings(ClientConfigTransformer)
 
     override val accountUid: Settings<Long> = SimpleSettings(longPreferencesKey("account_uid"), -1)
+
+    override val aggregateFeedSettings: Settings<AggregateFeedSettings> = ComplexSettings(AggregateFeedSettingsTransformer)
 
     override val blockSettings: Settings<BlockSettings> = ComplexSettings(BlockTransformer)
 
@@ -168,6 +172,26 @@ private object HabitSettingsTransformer : PreferenceTransformer<HabitSettings> {
     private const val KEY_STICKY_HEADER = "ui_sticky_header"
     private const val KEY_VIDEO_AUTOPLAY = "ui_video_autoplay"
     private const val KEY_READ_STATE_ENABLED = "ui_feed_read_state_enabled"
+}
+
+private object AggregateFeedSettingsTransformer : PreferenceTransformer<AggregateFeedSettings> {
+    override val get: (Preferences) -> AggregateFeedSettings = {
+        AggregateFeedSettings(
+            excludedForums = it[stringSetPreferencesKey(KEY_AGGREGATE_EXCLUDED_FORUMS)] ?: emptySet(),
+            maxItemsPerForum = (it[intPreferencesKey(KEY_AGGREGATE_MAX_ITEMS_PER_FORUM)] ?: 0).coerceAtLeast(0),
+            maxSharePercent = (it[intPreferencesKey(KEY_AGGREGATE_MAX_SHARE_PERCENT)] ?: 0).coerceIn(0, 100),
+        )
+    }
+
+    override val set: (MutablePreferences, AggregateFeedSettings) -> Unit = { it, settings ->
+        it[stringSetPreferencesKey(KEY_AGGREGATE_EXCLUDED_FORUMS)] = settings.excludedForums
+        it[intPreferencesKey(KEY_AGGREGATE_MAX_ITEMS_PER_FORUM)] = settings.maxItemsPerForum
+        it[intPreferencesKey(KEY_AGGREGATE_MAX_SHARE_PERCENT)] = settings.maxSharePercent
+    }
+
+    private const val KEY_AGGREGATE_EXCLUDED_FORUMS = "aggregate_feed_excluded_forums"
+    private const val KEY_AGGREGATE_MAX_ITEMS_PER_FORUM = "aggregate_feed_max_items_per_forum"
+    private const val KEY_AGGREGATE_MAX_SHARE_PERCENT = "aggregate_feed_max_share_percent"
 }
 
 private object PrivacySettingsTransformer : PreferenceTransformer<PrivacySettings> {

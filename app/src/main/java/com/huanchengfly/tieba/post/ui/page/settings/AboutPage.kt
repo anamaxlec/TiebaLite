@@ -15,9 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -25,7 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,10 +54,12 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
+import com.huanchengfly.tieba.post.core.ui.component.M3EAlertDialog
 import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
 import com.huanchengfly.tieba.post.core.ui.component.M3EStatPillBar
 import com.huanchengfly.tieba.post.core.ui.component.M3EStatItem
 import com.huanchengfly.tieba.post.core.ui.component.NegativeButton
+import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.getColorCompat
 import com.huanchengfly.tieba.post.ui.page.welcome.UaWebView
 import com.huanchengfly.tieba.post.ui.widgets.compose.AlertDialog
@@ -61,6 +68,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.TiebaLiteAppIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.TiebaLiteIconVariant
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.preference
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -75,6 +83,7 @@ fun AboutPage(
     onDisclaimerClicked: () -> Unit = {},
     onHomePageClicked: () -> Unit = {},
     onLicenseClicked: () -> Unit = {},
+    onCheckUpdateClicked: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val iconVariants = remember { TiebaLiteIconVariant.entries }
@@ -98,6 +107,20 @@ fun AboutPage(
         }
 
         group(title = R.string.title_about) {
+            preference(
+                onClick = onCheckUpdateClicked,
+                title = { Text(text = stringResource(R.string.about_check_update)) },
+                summary = {
+                    Text(
+                        text = stringResource(
+                            R.string.about_current_version,
+                            BuildConfig.VERSION_NAME,
+                        )
+                    )
+                },
+                icon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+            )
+
             preference(
                 onClick = onDisclaimerClicked,
                 title = { Text(text = stringResource(R.string.title_disclaimer)) },
@@ -226,9 +249,22 @@ private fun AboutHeroCard(
 fun AboutPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val disclaimerDialogState = rememberDialogState()
+    val coroutineScope = rememberCoroutineScope()
+    val updateClient = remember { GitHubUpdateClient() }
+    var updateState by remember { mutableStateOf<UpdateCheckState>(UpdateCheckState.Idle) }
+    val checkingHint = stringResource(R.string.about_checking_update)
 
     fun launchCustomTab(url: String) {
         TiebaWebView.launchCustomTab(context, Uri.parse(url))
+    }
+
+    fun checkUpdate() {
+        if (updateState is UpdateCheckState.Checking) return
+        updateState = UpdateCheckState.Checking
+        context.toastShort(checkingHint)
+        coroutineScope.launch {
+            updateState = updateClient.checkLatest(BuildConfig.VERSION_NAME)
+        }
     }
 
     Container {
@@ -237,6 +273,71 @@ fun AboutPage(onBack: () -> Unit) {
             onDisclaimerClicked = disclaimerDialogState::show,
             onHomePageClicked = { launchCustomTab(URL_PROJECT_GITHUB) },
             onLicenseClicked = { launchCustomTab("${URL_PROJECT_GITHUB}/blob/main/LICENSE") },
+            onCheckUpdateClicked = ::checkUpdate,
+        )
+    }
+
+    when (val state = updateState) {
+        UpdateCheckState.Idle, UpdateCheckState.Checking -> Unit
+        is UpdateCheckState.UpToDate -> M3EAlertDialog(
+            onDismissRequest = { updateState = UpdateCheckState.Idle },
+            title = stringResource(R.string.about_update_latest_title),
+            confirmText = stringResource(R.string.btn_close),
+            onConfirm = { updateState = UpdateCheckState.Idle },
+            icon = Icons.Rounded.Refresh,
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.about_update_latest_message,
+                        state.currentVersion,
+                    )
+                )
+            },
+        )
+
+        is UpdateCheckState.UpdateAvailable -> {
+            val release = state.release
+            M3EAlertDialog(
+                onDismissRequest = { updateState = UpdateCheckState.Idle },
+                title = stringResource(R.string.about_update_available_title, release.versionName),
+                confirmText = stringResource(R.string.about_update_download),
+                onConfirm = {
+                    updateState = UpdateCheckState.Idle
+                    launchCustomTab(release.htmlUrl)
+                },
+                cancelText = stringResource(R.string.about_update_later),
+                onCancel = { updateState = UpdateCheckState.Idle },
+                icon = Icons.Rounded.Refresh,
+                text = {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(M3ESpacing.Sm),
+                    ) {
+                        if (release.name.isNotBlank() && release.name != release.tagName) {
+                            Text(
+                                text = release.name,
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                        }
+                        Text(
+                            text = release.body ?: stringResource(R.string.about_update_no_notes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+            )
+        }
+
+        is UpdateCheckState.Failed -> M3EAlertDialog(
+            onDismissRequest = { updateState = UpdateCheckState.Idle },
+            title = stringResource(R.string.about_update_failed_title),
+            confirmText = stringResource(R.string.btn_close),
+            onConfirm = { updateState = UpdateCheckState.Idle },
+            icon = Icons.Rounded.Refresh,
+            text = {
+                Text(text = stringResource(R.string.about_update_failed_message, state.message))
+            },
         )
     }
 

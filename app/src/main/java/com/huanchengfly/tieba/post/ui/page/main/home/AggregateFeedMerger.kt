@@ -51,6 +51,54 @@ object AggregateFeedMerger {
 
     fun parseLevel(level: String): Int = level.filter(Char::isDigit).toIntOrNull() ?: 0
 
+    /** Applies the user's manually excluded forum set to a source plan. */
+    fun SourcePlan.withExcludedForums(excludedForums: Set<String>): SourcePlan {
+        if (excludedForums.isEmpty()) return this
+        return when (this) {
+            is SourcePlan.Pinned -> copy(forums = forums.filterNot { it.name in excludedForums })
+            is SourcePlan.FollowedFallback -> copy(forums = forums.filterNot { it.name in excludedForums })
+            is SourcePlan.RecentHistory -> copy(forums = forums.filterNot { it.name in excludedForums })
+            SourcePlan.GuestEmpty -> this
+        }
+    }
+
+    /**
+     * Applies per-forum anti-domination caps while preserving the existing order:
+     * - [maxItemsPerForum] hard-caps how many items a single forum may contribute (0 = unlimited).
+     * - [maxSharePercent] caps a forum's share of the feed (1..99; 0 = unlimited), with a floor of 1
+     *   item so a single-forum feed never disappears entirely.
+     */
+    fun <T> applyFeedLimits(
+        items: List<T>,
+        maxItemsPerForum: Int,
+        maxSharePercent: Int,
+        forumKeySelector: (T) -> Any,
+    ): List<T> {
+        if (items.isEmpty()) return items
+        if (maxItemsPerForum <= 0 && maxSharePercent <= 0) return items
+        val total = items.size
+        val shareLimit = if (maxSharePercent in 1..99) {
+            kotlin.math.ceil(total * maxSharePercent / 100.0).toInt().coerceAtLeast(1)
+        } else {
+            Int.MAX_VALUE
+        }
+        val allowed = minOf(
+            if (maxItemsPerForum > 0) maxItemsPerForum else Int.MAX_VALUE,
+            shareLimit,
+        )
+        val counts = HashMap<Any, Int>()
+        return items.filter { item ->
+            val key = forumKeySelector(item)
+            val count = counts[key] ?: 0
+            if (count < allowed) {
+                counts[key] = count + 1
+                true
+            } else {
+                false
+            }
+        }
+    }
+
     fun selectSourcePlan(
         isLoggedIn: Boolean,
         pinned: List<SourceForum>,

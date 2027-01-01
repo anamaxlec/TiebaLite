@@ -7,6 +7,7 @@ import com.huanchengfly.tieba.post.components.SessionManager
 import com.huanchengfly.tieba.post.core.common.Dispatcher
 import com.huanchengfly.tieba.post.core.common.TbDispatchers.Default
 import com.huanchengfly.tieba.post.core.common.TbDispatchers.IO
+import com.huanchengfly.tieba.post.core.data.model.settings.AggregateFeedSettings
 import com.huanchengfly.tieba.post.core.data.model.settings.ForumSortType
 import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.core.network.exception.NoConnectivityException
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -57,6 +59,13 @@ data class AggregateFeedUiState(
     val hasMore: Boolean = true,
     val error: Throwable? = null,
     val refreshTimestamp: Long = 0L,
+    /** Unfiltered source plan (before user exclusions) used by the per-forum management sheet. */
+    val allForums: List<AggregateFeedMerger.SourceForum> = emptyList(),
+    val excludedForums: Set<String> = emptySet(),
+    val maxItemsPerForum: Int = 0,
+    val maxSharePercent: Int = 0,
+    /** In-place "filter by forum" chip selection; null = 全部. */
+    val selectedForumFilter: String? = null,
     val readStates: Map<Long, ThreadReadUiState> = emptyMap(),
 )
 
@@ -189,7 +198,7 @@ class AggregateFeedViewModel @Inject constructor(
     private val forumRepo: ForumRepository,
     homeRepo: HomeRepository,
     historyRepo: HistoryRepository,
-    settingsRepo: SettingsRepository,
+    private val settingsRepo: SettingsRepository,
     @Dispatcher(IO) private val ioDispatcher: CoroutineDispatcher,
     @Dispatcher(Default) private val defaultDispatcher: CoroutineDispatcher,
     private val sessionManager: SessionManager,
@@ -209,7 +218,7 @@ class AggregateFeedViewModel @Inject constructor(
      * Cold source-plan pipeline over REAL first emissions (all upstream Room/Settings flows are
      * cold flows backed by database queries — none of them needs a synthetic `onStart` placeholder).
      */
-    private val planWithUidFlow: Flow<Pair<Long, AggregateFeedMerger.SourcePlan>> = run {
+    private val planWithUidFlow: Flow<AggregatePlanSnapshot> = run {
         val accountUid = settingsRepo.accountUid
             .map { it }
             .distinctUntilChanged()
@@ -231,7 +240,7 @@ class AggregateFeedViewModel @Inject constructor(
             .map { list -> list.map { AggregateFeedMerger.SourceForum(it.id, it.name, it.avatar, 0) } }
             .catch { emit(emptyList()) }
 
-        combine(accountUid, pinned, liked, recent) { uid, p, l, r ->
+        val basePlan = combine(accountUid, pinned, liked, recent) { uid, p, l, r ->
             uid to AggregateFeedMerger.selectSourcePlan(
                 isLoggedIn = uid > 0L,
                 pinned = p,
@@ -239,20 +248,71 @@ class AggregateFeedViewModel @Inject constructor(
                 recent = r,
             )
         }
-            .distinctUntilChanged { old, new -> old.first == new.first && old.second.sourceKey() == new.second.sourceKey() }
-            .catch { emit(-1L to AggregateFeedMerger.SourcePlan.GuestEmpty) }
+        combine(
+            basePlan,
+            settingsRepo.aggregateFeedSettings.map { it.excludedForums }.distinctUntilChanged(),
+        ) { (uid, plan), excluded ->
+            AggregatePlanSnapshot(
+                uid = uid,
+                basePlan = plan,
+                activePlan = AggregateFeedMerger.run { plan.withExcludedForums(excluded) },
+                excluded = excluded,
+            )
+        }
+            .distinctUntilChanged { old, new ->
+                old.uid == new.uid &&
+                    old.basePlan.sourceKey() == new.basePlan.sourceKey() &&
+                    old.activePlan.sourceKey() == new.activePlan.sourceKey()
+            }
+            .catch { emit(AggregatePlanSnapshot(-1L, AggregateFeedMerger.SourcePlan.GuestEmpty, AggregateFeedMerger.SourcePlan.GuestEmpty)) }
     }
 
+    private data class AggregatePlanSnapshot(
+        val uid: Long,
+        val basePlan: AggregateFeedMerger.SourcePlan,
+        val activePlan: AggregateFeedMerger.SourcePlan,
+        val excluded: Set<String> = emptySet(),
+    )
+
+    @Volatile
+    private var feedSettings: AggregateFeedSettings = AggregateFeedSettings()
     @Volatile
     private var latestBaselines: Map<Long, Int?> = emptyMap()
     @Volatile
     private var readStateEnabled: Boolean = true
+    private var rawItems: List<ThreadItem> = emptyList()
 
     private fun withReadState(state: AggregateFeedUiState): AggregateFeedUiState = state.copy(
         readStates = ThreadReadStateResolver.resolveMap(latestBaselines, state.data, readStateEnabled)
     )
 
+    private fun applyCaps(items: List<ThreadItem>): List<ThreadItem> = AggregateFeedMerger.applyFeedLimits(
+        items = items,
+        maxItemsPerForum = feedSettings.maxItemsPerForum,
+        maxSharePercent = feedSettings.maxSharePercent,
+        forumKeySelector = { it.simpleForum.second },
+    )
+
     init {
+        viewModelScope.launch {
+            settingsRepo.aggregateFeedSettings.collect { settings ->
+                val capsChanged = settings.maxItemsPerForum != feedSettings.maxItemsPerForum ||
+                    settings.maxSharePercent != feedSettings.maxSharePercent
+                feedSettings = settings
+                _uiState.update { state -> withReadState(state.copy(
+                    excludedForums = settings.excludedForums,
+                    maxItemsPerForum = settings.maxItemsPerForum,
+                    maxSharePercent = settings.maxSharePercent,
+                )) }
+                if (capsChanged) {
+                    _uiState.update { state ->
+                        withReadState(state.copy(data = applyCaps(rawItems), selectedForumFilter = state.selectedForumFilter?.takeIf { name ->
+                            state.sourcePlan.forums.any { it.name == name }
+                        }))
+                    }
+                }
+            }
+        }
         viewModelScope.launch {
             combine(
                 historyRepo.observeThreadReadBaselines(),
@@ -266,10 +326,21 @@ class AggregateFeedViewModel @Inject constructor(
                 }
         }
         viewModelScope.launch {
-            planWithUidFlow.collect { (uid, plan) ->
+            planWithUidFlow.collect { snapshot ->
+                val uid = snapshot.uid
+                val plan = snapshot.activePlan
                 latestAccountUid = uid
                 val previousKey = _uiState.value.sourcePlan.sourceKey()
-                _uiState.update { withReadState(it.copy(sourcePlan = plan)) }
+                _uiState.update { state ->
+                    withReadState(state.copy(
+                        sourcePlan = plan,
+                        allForums = snapshot.basePlan.forums,
+                        excludedForums = snapshot.excluded,
+                        selectedForumFilter = state.selectedForumFilter?.takeIf { name ->
+                            plan.forums.any { it.name == name }
+                        },
+                    ))
+                }
                 val key = plan.sourceKey()
                 if (plan.forums.isEmpty()) {
                     lastAutoRefreshedPlanKey = null
@@ -279,6 +350,7 @@ class AggregateFeedViewModel @Inject constructor(
                     loadMoreJob?.cancel()
                     cursors = emptyMap()
                     // GuestEmpty renders its own guide card; logged-in empty sources are truly empty.
+                    rawItems = emptyList()
                     val guestEmpty = plan is AggregateFeedMerger.SourcePlan.GuestEmpty
                     _uiState.update {
                         withReadState(it.copy(
@@ -327,6 +399,35 @@ class AggregateFeedViewModel @Inject constructor(
         refresh(forceReload = true)
     }
 
+    fun onForumFilterSelected(forumName: String?) {
+        _uiState.update { state ->
+            val resolved = forumName?.takeIf { name -> state.sourcePlan.forums.any { it.name == name } }
+            state.copy(selectedForumFilter = resolved)
+        }
+    }
+
+    fun onForumExcludedChanged(forumName: String, excluded: Boolean) {
+        if (forumName.isBlank()) return
+        viewModelScope.launch {
+            settingsRepo.aggregateFeedSettings.save { current ->
+                val updated = if (excluded) current.excludedForums + forumName else current.excludedForums - forumName
+                current.copy(excludedForums = updated)
+            }
+        }
+    }
+
+    fun onMaxItemsPerForumSelected(value: Int) {
+        viewModelScope.launch {
+            settingsRepo.aggregateFeedSettings.save { it.copy(maxItemsPerForum = value.coerceAtLeast(0)) }
+        }
+    }
+
+    fun onMaxSharePercentSelected(percent: Int) {
+        viewModelScope.launch {
+            settingsRepo.aggregateFeedSettings.save { it.copy(maxSharePercent = percent.coerceIn(0, 100)) }
+        }
+    }
+
     private fun startRefresh(
         silent: Boolean,
         allowAutoRetry: Boolean,
@@ -342,7 +443,8 @@ class AggregateFeedViewModel @Inject constructor(
                 val resolvedPair = currentPlan?.let {
                     (expectedUidHint ?: latestAccountUid.takeIf { u -> u > 0L } ?: 0L) to it
                 } ?: withTimeoutOrNull(PLAN_AWAIT_TIMEOUT_MS) {
-                    planWithUidFlow.first { (_, p) -> p.forums.isNotEmpty() }
+                    planWithUidFlow.first { it.activePlan.forums.isNotEmpty() }
+                        .let { it.uid to it.activePlan }
                 }
 
                 if (refreshGeneration != gen) return@launch
@@ -441,7 +543,7 @@ class AggregateFeedViewModel @Inject constructor(
         if (refreshGeneration != gen) return null
         if (_uiState.value.sourcePlan.sourceKey() != planKey) return null
 
-        val previous = _uiState.value.data
+        val previous = rawItems
         val outcome = withContext(defaultDispatcher) {
             AggregateRefreshEngine.computeRefreshOutcome(
                 planForums = plan.forums,
@@ -452,9 +554,10 @@ class AggregateFeedViewModel @Inject constructor(
         }
         if (refreshGeneration != gen) return null
         cursors = outcome.cursors
+        rawItems = outcome.items
         _uiState.update {
             withReadState(it.copy(
-                data = outcome.items,
+                data = applyCaps(outcome.items),
                 hasMore = outcome.hasMore,
                 error = outcome.error,
                 refreshTimestamp = it.refreshTimestamp + 1,
@@ -493,12 +596,13 @@ class AggregateFeedViewModel @Inject constructor(
                         planForums = plan.forums,
                         currentCursors = cursors,
                         fetchResults = fetchResults,
-                        currentData = _uiState.value.data,
+                        currentData = rawItems,
                     )
                 }
                 cursors = outcome.cursors
+                rawItems = outcome.items
                 _uiState.update {
-                    withReadState(it.copy(data = outcome.items, hasMore = outcome.hasMore))
+                    withReadState(it.copy(data = applyCaps(outcome.items), hasMore = outcome.hasMore))
                 }
             } catch (ce: CancellationException) {
                 throw ce

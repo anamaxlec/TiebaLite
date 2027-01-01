@@ -282,4 +282,79 @@ class AggregateFeedMergerTest {
         assertEquals(listOf("A"), nextReqs.map { it.first.forumName })
         assertEquals(listOf(3), nextReqs.map { it.second })
     }
+
+    @Test
+    fun sourcePlanExclusionFiltersForumsAndPreservesOthers() {
+        val forums = listOf(forum(1, "吧A"), forum(2, "吧B"), forum(3, "吧C"))
+        val plan = AggregateFeedMerger.SourcePlan.Pinned(forums)
+        val filtered = AggregateFeedMerger.run { plan.withExcludedForums(setOf("吧B")) }
+        assertEquals(listOf("吧A", "吧C"), filtered.forums.map { it.name })
+
+        val untouched = AggregateFeedMerger.run { plan.withExcludedForums(emptySet()) }
+        assertEquals(plan, untouched)
+
+        val allExcluded = AggregateFeedMerger.run {
+            plan.withExcludedForums(setOf("吧A", "吧B", "吧C"))
+        }
+        assertTrue(allExcluded.forums.isEmpty())
+        assertTrue(allExcluded is AggregateFeedMerger.SourcePlan.Pinned)
+    }
+
+    @Test
+    fun applyFeedLimitsCapsItemsPerForumKeepingOrder() {
+        val items = (1..6).map { id -> FakeThread(id.toLong(), 1L, "A", 100L - id) } +
+            (7..8).map { id -> FakeThread(id.toLong(), 99L, "B", 100L - id) }
+        val limited = AggregateFeedMerger.applyFeedLimits(
+            items = items,
+            maxItemsPerForum = 2,
+            maxSharePercent = 0,
+            forumKeySelector = { it.forumId },
+        )
+        assertEquals(listOf(1L, 2L, 7L, 8L), limited.map { it.id })
+    }
+
+    @Test
+    fun applyFeedLimitsCapsSharePercentWithFloorOfOne() {
+        val items = (1..10).map { id -> FakeThread(id.toLong(), 1L, "A", 0L) } +
+            (11..14).map { id -> FakeThread(id.toLong(), 2L, "B", 0L) }
+        val limited = AggregateFeedMerger.applyFeedLimits(
+            items = items,
+            maxItemsPerForum = 0,
+            maxSharePercent = 30,
+            forumKeySelector = { it.forumId },
+        )
+        // total = 14 -> ceil(14 * 30%) = 5 allowed for forum A, forum B only has 4.
+        assertEquals(5, limited.count { it.forumId == 1L })
+        assertEquals(4, limited.count { it.forumId == 2L })
+        assertEquals(9, limited.size)
+
+        val singleForum = (1..4).map { id -> FakeThread(id.toLong(), 1L, "A", 0L) }
+        val floored = AggregateFeedMerger.applyFeedLimits(
+            items = singleForum,
+            maxItemsPerForum = 0,
+            maxSharePercent = 10,
+            forumKeySelector = { it.forumId },
+        )
+        assertEquals(1, floored.size)
+    }
+
+    @Test
+    fun applyFeedLimitsDisabledReturnsAllItems() {
+        val items = (1..10).map { id -> FakeThread(id.toLong(), 1L, "A", 0L) }
+        val result = AggregateFeedMerger.applyFeedLimits(
+            items = items,
+            maxItemsPerForum = 0,
+            maxSharePercent = 0,
+            forumKeySelector = { it.forumId },
+        )
+        assertEquals(items, result)
+        assertTrue(
+            AggregateFeedMerger.applyFeedLimits(
+                emptyList<FakeThread>(),
+                maxItemsPerForum = 3,
+                maxSharePercent = 10,
+                forumKeySelector = { it.forumId },
+            ).isEmpty()
+        )
+    }
 }

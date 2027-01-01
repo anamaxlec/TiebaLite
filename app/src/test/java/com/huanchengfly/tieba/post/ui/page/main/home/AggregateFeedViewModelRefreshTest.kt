@@ -52,6 +52,7 @@ class AggregateFeedViewModelRefreshTest {
     }
 
     private lateinit var accountUidSetting: FakeSettings<Long>
+    private lateinit var aggregateSettings: FakeSettings<com.huanchengfly.tieba.post.core.data.model.settings.AggregateFeedSettings>
     private lateinit var habitSettings: FakeSettings<com.huanchengfly.tieba.post.core.data.model.settings.HabitSettings>
     private lateinit var pinnedFlow: MutableStateFlow<List<LikedForum>>
     private lateinit var likedFlow: MutableStateFlow<List<LikedForum>>
@@ -87,6 +88,7 @@ class AggregateFeedViewModelRefreshTest {
         mainDispatcher = UnconfinedTestDispatcher()
         kotlinx.coroutines.Dispatchers.setMain(mainDispatcher)
         accountUidSetting = FakeSettings(42L)
+        aggregateSettings = FakeSettings(com.huanchengfly.tieba.post.core.data.model.settings.AggregateFeedSettings())
         habitSettings = FakeSettings(com.huanchengfly.tieba.post.core.data.model.settings.HabitSettings())
         pinnedFlow = MutableStateFlow(listOf(LikedForum(id = 10L, name = "测试吧A", avatar = "", level = "12")))
         likedFlow = MutableStateFlow(emptyList())
@@ -96,6 +98,7 @@ class AggregateFeedViewModelRefreshTest {
         historyRepo = mockk(relaxed = true)
         settingsRepo = mockk(relaxed = true)
         every { settingsRepo.accountUid } returns accountUidSetting
+        every { settingsRepo.aggregateFeedSettings } returns aggregateSettings
         every { settingsRepo.habitSettings } returns habitSettings
         every { homeRepo.observePinnedForumsList() } returns pinnedFlow
         every { homeRepo.getLikedForums() } returns likedFlow
@@ -554,5 +557,81 @@ class AggregateFeedViewModelRefreshTest {
         })
     }
 
+    @Test
+    fun excludingForumPersistsAndRemovesItFromActivePlanButKeepsAllForums() = runTest(mainDispatcher) {
+        val forumRepo = mockk<ForumRepository>()
+        coEvery { forumRepo.loadPage(any(), any(), any(), any()) } returns ThreadItemList(
+            listOf(thread(1L, 100L)), emptyList(), hasMore = false
+        )
+        val vm = createVm(forumRepo)
+        advanceUntilIdle()
+        vm.onForumFilterSelected("测试吧A")
+        assertEquals("测试吧A", vm.uiState.value.selectedForumFilter)
 
+        vm.onForumExcludedChanged("测试吧A", true)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertTrue("测试吧A" in state.excludedForums)
+        assertTrue(state.allForums.any { it.name == "测试吧A" })
+        assertTrue(state.sourcePlan.forums.none { it.name == "测试吧A" })
+        assertNull(state.selectedForumFilter)
+        assertTrue(state.data.isEmpty())
+        assertTrue(aggregateSettings.snapshot().excludedForums.contains("测试吧A"))
+
+        vm.onForumExcludedChanged("测试吧A", false)
+        advanceUntilIdle()
+        assertEquals(listOf("测试吧A"), vm.uiState.value.sourcePlan.forums.map { it.name })
+        assertFalse(aggregateSettings.snapshot().excludedForums.contains("测试吧A"))
+    }
+
+    @Test
+    fun maxItemsPerForumSettingCapsFeedImmediately() = runTest(mainDispatcher) {
+        val forumRepo = mockk<ForumRepository>()
+        val items = (1..8).map { index -> thread(index.toLong(), 1000L - index, replyNum = index) }
+        coEvery { forumRepo.loadPage(any(), any(), any(), any()) } returns ThreadItemList(
+            items, emptyList(), hasMore = false
+        )
+        val vm = createVm(forumRepo)
+        advanceUntilIdle()
+        assertEquals(8, vm.uiState.value.data.size)
+
+        aggregateSettings.save { it.copy(maxItemsPerForum = 3) }
+        advanceUntilIdle()
+        val state = vm.uiState.value
+        assertEquals(3, state.maxItemsPerForum)
+        assertEquals(3, state.data.size)
+        assertEquals(listOf(1L, 2L, 3L), state.data.map { it.id })
+
+        vm.onMaxItemsPerForumSelected(0)
+        advanceUntilIdle()
+        assertEquals(0, vm.uiState.value.maxItemsPerForum)
+        assertEquals(8, vm.uiState.value.data.size)
+    }
+
+    @Test
+    fun sharePercentSettingAndForumFilterValidation() = runTest(mainDispatcher) {
+        val forumRepo = mockk<ForumRepository>()
+        val items = (1..6).map { index -> thread(index.toLong(), 1000L - index) } +
+            (7..10).map { index -> thread(index.toLong(), 1000L - index, forumName = "测试吧B") }
+        coEvery { forumRepo.loadPage("测试吧A", 1, any(), true) } returns ThreadItemList(
+            items.filter { it.simpleForum.second == "测试吧A" }, emptyList(), hasMore = false
+        )
+        val vm = createVm(forumRepo)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.data.isNotEmpty())
+
+        vm.onMaxSharePercentSelected(150)
+        advanceUntilIdle()
+        assertEquals(100, aggregateSettings.snapshot().maxSharePercent)
+
+        vm.onMaxSharePercentSelected(-5)
+        advanceUntilIdle()
+        assertEquals(0, aggregateSettings.snapshot().maxSharePercent)
+
+        vm.onForumFilterSelected("不存在的吧")
+        assertNull(vm.uiState.value.selectedForumFilter)
+        vm.onForumFilterSelected("测试吧A")
+        assertEquals("测试吧A", vm.uiState.value.selectedForumFilter)
+    }
 }
