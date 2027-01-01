@@ -118,6 +118,10 @@ class ThreadViewModel @AssistedInject constructor(
      * */
     private var collectionsJob: Job? = null
 
+    /** Generation + job of page-level initial/refresh loads to allow forced reloads to win. */
+    private var pageLoadJob: Job? = null
+    private var pageLoadGeneration: Long = 0L
+
     /** Session font scale multiplier for reader comfort (0.85x..1.2x). */
     var readerFontScale by mutableFloatStateOf(1f)
         private set
@@ -174,15 +178,33 @@ class ThreadViewModel @AssistedInject constructor(
         }
     }
 
-    fun requestLoad(page: Int = 1, postId: Long, scrollToReply: Boolean = true) {
-        if (isRefreshing) return // Check refreshing
+    /**
+     * Starts a page-level load. Cancels any previous page-level load and bumps [pageLoadGeneration]
+     * so stale responses can never overwrite newer state.
+     */
+    private fun launchPageLoad(block: suspend kotlinx.coroutines.CoroutineScope.(generation: Long) -> Unit) {
+        val generation = ++pageLoadGeneration
+        pageLoadJob?.cancel()
+        pageLoadJob = launchJobInVM {
+            block(generation)
+        }
+    }
+
+    fun requestLoad(
+        page: Int = 1,
+        postId: Long,
+        scrollToReply: Boolean = true,
+        force: Boolean = false,
+    ) {
+        if (isRefreshing && !force) return // Check refreshing
 
         val oldState = _uiState.updateAndGet { it.copy(isRefreshing = true, error = null) }
-        launchInVM {
+        launchPageLoad { generation ->
             val sortType = oldState.sortType
             val fromType = from.takeIf { it == FROM_STORE }.orEmpty()
             val response = threadRepo
                 .pbPage(threadId, page, postId, forumId, oldState.seeLz, sortType, from = fromType)
+            if (generation != pageLoadGeneration) return@launchPageLoad
             val pageData = response.page.let {
                 it.mapToUiModel(
                     previous = it.current_page,
@@ -204,14 +226,15 @@ class ThreadViewModel @AssistedInject constructor(
         }
     }
 
-    fun requestLoadFirstPage() {
-        if (isRefreshing) return // Check refreshing
+    fun requestLoadFirstPage(force: Boolean = false) {
+        if (isRefreshing && !force) return // Check refreshing
 
         val oldState = _uiState.updateAndGet { it.copy(isRefreshing = true, error = null) }
-        launchInVM {
+        launchPageLoad { generation ->
             val sortType = oldState.sortType
             val isAscSorting = sortType == ThreadSortType.BY_ASC
             val response = threadRepo.pbPage(threadId, 0, 0, forumId, oldState.seeLz, sortType)
+            if (generation != pageLoadGeneration) return@launchPageLoad
             val pageData = response.page.run {
                 mapToUiModel(
                     previous = total_page,
@@ -586,11 +609,13 @@ class ThreadViewModel @AssistedInject constructor(
             loadedPostIds = state.data.mapTo(HashSet()) { it.id },
             history = history,
         ) ?: return false
-        if (decision.seeLz != state.seeLz) {
-            _uiState.update { it.copy(seeLz = decision.seeLz) }
-        }
         if (decision.needsReload) {
-            requestLoad(0, postId = decision.targetPid)
+            // Sync seeLz together with a forced load: even if the initial/refresh page request is
+            // still in flight, the resume request supersedes it instead of being silently dropped.
+            if (decision.seeLz != state.seeLz) {
+                _uiState.update { it.copy(seeLz = decision.seeLz) }
+            }
+            requestLoad(0, postId = decision.targetPid, force = true)
         }
         return decision.needsReload
     }
@@ -600,21 +625,22 @@ class ThreadViewModel @AssistedInject constructor(
         val collectMarkPid = newState.thread?.collectMarkPid
         // Jump to collectMarkPid when seeLz switched off
         if (!newState.seeLz && collectMarkPid != null && collectMarkPid != newState.firstPost?.id) {
-            requestLoad(0, postId = newState.thread.collectMarkPid)
+            requestLoad(0, postId = newState.thread.collectMarkPid, force = true)
         } else {
-            requestLoadFirstPage()
+            requestLoadFirstPage(force = true)
         }
     }
 
     fun onSortChanged(@ThreadSortType sortType: Int) {
         _uiState.update { it.copy(sortType = sortType) }
-        requestLoadFirstPage()
+        requestLoadFirstPage(force = true)
     }
 
     fun onSaveHistory(lastVisiblePost: PostData?) = launchInVM {
         val state = currentState
         val author = state.lz ?: return@launchInVM
-        val title = state.thread?.title ?: return@launchInVM
+        val thread = state.thread ?: return@launchInVM
+        val title = thread.title
         val post = lastVisiblePost?.takeIf { it.id > 0 && it.floor > 5 } // 大于 5 楼
 
         val history = ThreadHistory(
@@ -628,7 +654,7 @@ class ThreadViewModel @AssistedInject constructor(
             isSeeLz = state.seeLz,
             pid = post?.id ?: 0,
             timestamp = historyTimeStamp,
-            lastReplyNum = state.thread?.replyNum,
+            lastReplyNum = thread.replyNum.takeIf { it > 0 },
         )
         historyRepo.saveHistory(history)
     }

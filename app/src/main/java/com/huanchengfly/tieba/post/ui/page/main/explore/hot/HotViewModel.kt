@@ -20,6 +20,7 @@ import com.huanchengfly.tieba.post.ui.models.Like
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.models.ThreadReadUiState
 import com.huanchengfly.tieba.post.ui.models.ThreadReadStateResolver
+import com.huanchengfly.tieba.post.ui.models.observeThreadReadState
 import com.huanchengfly.tieba.post.ui.models.explore.ExploreType
 import com.huanchengfly.tieba.post.ui.models.explore.HotTab
 import com.huanchengfly.tieba.post.ui.models.explore.RecommendTopic
@@ -90,14 +91,10 @@ class HotViewModel @Inject constructor(
         refreshInternal(cached = true)
         observeThreadLike()
         viewModelScope.launch {
-            combine(
-                historyRepo.observeThreadReadBaselines(),
-                settingsRepo.habitSettings.map { it.readStateEnabled }.distinctUntilChanged(),
-            ) { baselines, enabled -> baselines to enabled }
-                .catch { emit(emptyMap<Long, Int?>() to readStateEnabled) }
-                .collect { (baselines, enabled) ->
-                    latestBaselines = baselines
-                    readStateEnabled = enabled
+            historyRepo.observeThreadReadState(settingsRepo)
+                .collect { snapshot ->
+                    latestBaselines = snapshot.baselines
+                    readStateEnabled = snapshot.readStateEnabled
                     _uiState.update { withReadState(it) }
                 }
         }
@@ -138,12 +135,13 @@ class HotViewModel @Inject constructor(
             memCache.clear() // force-refresh, clear in-memory cache
         }
         val data = exploreRepo.loadHotTopic(cached)
-        updateCache(defaultTab, data.threads)
+        val threads = data.threads.filterNot { it.blocked }
+        updateCache(defaultTab, threads)
         // defaultTab + tabs
         val tabs = listOf(defaultTab, *data.tabs.toTypedArray())
         defaultTab.isLoading = false
         _uiState.update {
-            withReadState(it.copy(isRefreshing = false, topics = data.topics, tabs = tabs, threads = data.threads))
+            withReadState(it.copy(isRefreshing = false, topics = data.topics, tabs = tabs, threads = threads))
         }
     }
 
@@ -162,7 +160,7 @@ class HotViewModel @Inject constructor(
             try {
                 if (threads == null) {
                     val data = exploreRepo.loadHotThreads(tab.tabCode, cached = true)
-                    threads = data.threads
+                    threads = data.threads.filterNot { it.blocked }
                     topics = data.topics
                     updateCache(tab, threads)
                 }

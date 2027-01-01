@@ -20,6 +20,7 @@ import com.huanchengfly.tieba.post.ui.models.Like
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.models.ThreadReadUiState
 import com.huanchengfly.tieba.post.ui.models.ThreadReadStateResolver
+import com.huanchengfly.tieba.post.ui.models.observeThreadReadState
 import com.huanchengfly.tieba.post.ui.models.explore.ExploreType
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadLikeUiEvent
 import com.huanchengfly.tieba.post.utils.extension.set
@@ -87,14 +88,10 @@ class ConcernViewModel @Inject constructor(
         refreshInternal(cached = true)
         observeThreadLike()
         viewModelScope.launch {
-            combine(
-                historyRepo.observeThreadReadBaselines(),
-                settingsRepo.habitSettings.map { it.readStateEnabled }.distinctUntilChanged(),
-            ) { baselines, enabled -> baselines to enabled }
-                .catch { emit(emptyMap<Long, Int?>() to readStateEnabled) }
-                .collect { (baselines, enabled) ->
-                    latestBaselines = baselines
-                    readStateEnabled = enabled
+            historyRepo.observeThreadReadState(settingsRepo)
+                .collect { snapshot ->
+                    latestBaselines = snapshot.baselines
+                    readStateEnabled = snapshot.readStateEnabled
                     _uiState.update { withReadState(it) }
                 }
         }
@@ -113,7 +110,7 @@ class ConcernViewModel @Inject constructor(
         }
         loadMoreJob?.cancel()
         val rec = exploreRepo.refreshUserLike(lastRequestUnix, cached)
-        val data = rec.threads.distinctById()
+        val data = rec.threads.filterNot { it.blocked }.distinctById()
         _uiState.set {
             withReadState(copy(isRefreshing = false, hasMore = rec.hasMore, lastRequestUnix = rec.requestUnix, nextPageTag = rec.pageTag, data = data))
         }
@@ -131,7 +128,7 @@ class ConcernViewModel @Inject constructor(
         loadMoreJob?.cancel()
         loadMoreJob = launchJobInVM {
             val rec = exploreRepo.loadUserLike(oldState.nextPageTag, oldState.lastRequestUnix)
-            val data = (oldState.data + rec.threads).distinctById()
+            val data = (oldState.data + rec.threads.filterNot { it.blocked }).distinctById()
             ensureActive()
             _uiState.update {
                 withReadState(it.copy(isLoadingMore = false, hasMore = rec.hasMore, lastRequestUnix = rec.requestUnix, nextPageTag = rec.pageTag, data = data))

@@ -211,17 +211,23 @@ class ExploreRepository @Inject constructor(
          * Convert thread info to UI Model.
          *
          * @param showBothName show both username and nickname
-         * @param isBlocked check thread author, title or content is blocked
+         * @param isBlocked check forum name, thread author, title or content is blocked
          * @param threadDislikeMap associated dislike resource map, used in personalized page
+         * @param fallbackForumName forum name supplied by the caller when the payload omits it
          * */
         suspend fun ThreadInfo.mapUiModel(
             showBothName: Boolean,
-            isBlocked: suspend (uid: Long, content: Array<String>) -> Boolean,
-            threadDislikeMap: Map<Long, List<Dislike>>?
+            isBlocked: suspend (forumName: String, uid: Long, content: Array<String>) -> Boolean,
+            threadDislikeMap: Map<Long, List<Dislike>>?,
+            fallbackForumName: String? = null,
         ): ThreadItem {
             val author = with(this.author!!) {
                 val nameShow = StringUtil.getUserNameString(showBothName, name, nameShow)
                 Author(id = this.id, name = nameShow, avatarUrl = StringUtil.getAvatarUrl(portrait))
+            }
+            val simpleForum = getCachedSimpleForum()
+            val blockedForumName = simpleForum.second.ifBlank {
+                fallbackForumName?.takeIf { it.isNotBlank() } ?: this.forumName
             }
             return if (this.isTop != 1) {
                 val abstractText = this.abstractText
@@ -229,7 +235,7 @@ class ExploreRepository @Inject constructor(
                     id = this.id,
                     firstPostId = this.firstPostId,
                     author = author,
-                    blocked = isBlocked(author.id, arrayOf(title, abstractText)),
+                    blocked = isBlocked(blockedForumName, author.id, arrayOf(title, abstractText)),
                     content = buildThreadContent(title, abstractText, tabName, isGood = false),
                     isGood = this.isGood == 1,
                     title = this.title,
@@ -241,7 +247,7 @@ class ExploreRepository @Inject constructor(
                     medias = this.media,
                     video = this.videoInfo?.wrapImmutable(),
                     originThreadInfo = origin_thread_info?.takeIf { is_share_thread == 1 }?.wrapImmutable(),
-                    simpleForum = getCachedSimpleForum(),
+                    simpleForum = simpleForum,
                     dislikeResource = threadDislikeMap?.get(this.id)
                 )
             } else { // 置顶贴: 不可拉黑, 无内容, 无图
@@ -252,14 +258,14 @@ class ExploreRepository @Inject constructor(
                     isTop = true,
                     title = this.title,
                     lastTimeMill = DateTimeUtils.fixTimestamp(lastTimeInt.toLong()),
-                    simpleForum = getCachedSimpleForum()
+                    simpleForum = simpleForum
                 )
             }
         }
 
         private suspend fun HotThreadListResponseData.mapUiModel(
             showBothName: Boolean,
-            isBlocked: suspend (uid: Long, content: Array<String>) -> Boolean,
+            isBlocked: suspend (forumName: String, uid: Long, content: Array<String>) -> Boolean,
         ): HotTopicData {
             return withContext(Dispatchers.Default) {
                 HotTopicData(
@@ -290,10 +296,7 @@ class ExploreRepository @Inject constructor(
                     .map {
                         it.mapUiModel(
                             showBothName = showBothName,
-                            isBlocked = { uid, content ->
-                                // 4.0.0-beta.4.4: Add forum name filter
-                                isBlocked(it.forumName, uid, content)
-                            },
+                            isBlocked = isBlocked,
                             threadDislikeMap = threadDislikeMap
                         )
                     }
@@ -302,7 +305,7 @@ class ExploreRepository @Inject constructor(
 
         private suspend fun List<ConcernData>.mapUiModel(
             showBothName: Boolean,
-            isBlocked: suspend (uid: Long, content: Array<String>) -> Boolean,
+            isBlocked: suspend (forumName: String, uid: Long, content: Array<String>) -> Boolean,
         ): List<ThreadItem> {
             return withContext(Dispatchers.Default) {
                 mapNotNull {

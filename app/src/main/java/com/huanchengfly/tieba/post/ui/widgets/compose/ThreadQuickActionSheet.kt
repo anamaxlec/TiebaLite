@@ -53,6 +53,7 @@ import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.repository.BlockRepository
 import com.huanchengfly.tieba.post.repository.HistoryRepository
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
+import com.huanchengfly.tieba.post.utils.StringUtil.normalized
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -72,14 +73,13 @@ object ThreadQuickActionLogic {
 
     private val KEYWORD_SPLIT_REGEX =
         Regex("[\\s\\p{Punct}，。！？、；：“”‘’（）【】《》…—·|#]+")
-    private val CONTROL_CHARS_REGEX = Regex("[\\u0000-\\u001F\\u007F]")
 
     fun normalizeForumName(raw: String): String = raw.trim().let { name ->
         if (name.endsWith("吧") && name.length > 1) name.dropLast(1) else name
     }
 
     fun normalizeKeyword(raw: String): String? =
-        raw.replace(CONTROL_CHARS_REGEX, "").trim().takeIf { it.isNotEmpty() }
+        raw.normalized().trim().takeIf { it.isNotEmpty() }
 
     fun extractKeywordCandidates(text: String?, limit: Int = 6): List<String> {
         if (text.isNullOrBlank()) return emptyList()
@@ -98,7 +98,7 @@ object ThreadQuickActionLogic {
 
     fun ruleMatches(rule: ThreadBlockRule, thread: ThreadItem): Boolean = when (rule) {
         is ThreadBlockRule.Forum -> normalizeForumName(thread.simpleForum.second) == rule.forumName
-        is ThreadBlockRule.Author -> thread.author.id == rule.uid
+        is ThreadBlockRule.Author -> rule.uid > 0L && thread.author.id == rule.uid
         is ThreadBlockRule.Keyword -> {
             val keyword = rule.keyword
             keyword.isNotEmpty() && (
@@ -126,6 +126,8 @@ class ThreadQuickActionViewModel @Inject constructor(
     }
 
     fun blockAuthor(thread: ThreadItem, onSuccess: (ThreadBlockRule.Author) -> Unit) {
+        // Anonymous / missing author (uid <= 0) must never be written as a block rule.
+        if (thread.author.id <= 0L) return
         val rule = ThreadBlockRule.Author(uid = thread.author.id)
         viewModelScope.launch {
             blockRepository.upsertUser(

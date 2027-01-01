@@ -602,10 +602,10 @@ fun ThreadPage(
                     }
                 }
 
-                // Lightweight auto-fade after a few seconds of inactivity.
+                // Lightweight auto-fade after 10 seconds of inactivity.
                 LaunchedEffect(resumePromptFloor) {
                     if (resumePromptFloor != null) {
-                        kotlinx.coroutines.delay(6_000L)
+                        kotlinx.coroutines.delay(10_000L)
                         resumePromptFloor = null
                         resumePromptPostId = null
                     }
@@ -876,7 +876,7 @@ fun ThreadPage(
                                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     ) {
                                         Text(
-                                            text = "上次看到 ${resumeFloor} 楼 · 继续",
+                                            text = stringResource(R.string.thread_resume_prompt, resumeFloor),
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFeatureSettings = "tnum",
                                             ),
@@ -914,7 +914,7 @@ fun ThreadPage(
                                 selected = state.seeLz,
                                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                 selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                label = if (state.seeLz) "楼主" else null,
+                                label = if (state.seeLz) stringResource(R.string.tip_lz) else null,
                                 animateIconSwap = true,
                                 onClick = viewModel::onSeeLzChanged,
                             )
@@ -1067,7 +1067,7 @@ fun ThreadPage(
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                         modifier = Modifier.weight(1f),
                                     ) {
-                                        Text("首页", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                        Text(stringResource(R.string.thread_page_first), style = MaterialTheme.typography.labelLarge, maxLines = 1)
                                     }
                                     Button(
                                         onClick = {
@@ -1086,7 +1086,7 @@ fun ThreadPage(
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                         modifier = Modifier.weight(1f),
                                     ) {
-                                        Text("上一页", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                        Text(stringResource(R.string.thread_page_prev), style = MaterialTheme.typography.labelLarge, maxLines = 1)
                                     }
                                     Button(
                                         onClick = {
@@ -1105,7 +1105,7 @@ fun ThreadPage(
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                         modifier = Modifier.weight(1f),
                                     ) {
-                                        Text("下一页", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                        Text(stringResource(R.string.thread_page_next), style = MaterialTheme.typography.labelLarge, maxLines = 1)
                                     }
                                     Button(
                                         onClick = { viewModel.requestLoad(totalPages); showBottomSheet = false },
@@ -1120,7 +1120,7 @@ fun ThreadPage(
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                         modifier = Modifier.weight(1f),
                                     ) {
-                                        Text("末页", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                        Text(stringResource(R.string.thread_page_last), style = MaterialTheme.typography.labelLarge, maxLines = 1)
                                     }
                                 }
 
@@ -1156,7 +1156,12 @@ fun ThreadPage(
                                         style = MaterialTheme.typography.labelLarge,
                                         modifier = Modifier.padding(end = 6.dp),
                                     )
-                                    listOf(0.9f to "A−", 1.0f to "标准", 1.12f to "A+").forEach { (scale, label) ->
+                                    val fontScaleOptions = listOf(
+                                        0.9f to "A−",
+                                        1.0f to stringResource(R.string.thread_font_scale_standard),
+                                        1.12f to "A+",
+                                    )
+                                    fontScaleOptions.forEach { (scale, label) ->
                                         val active = kotlin.math.abs(viewModel.readerFontScale - scale) < 0.03f
                                         com.huanchengfly.tieba.post.core.ui.component.M3EPillTag(
                                             text = label,
@@ -1195,13 +1200,15 @@ fun ThreadPage(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(stringResource(R.string.title_sort), style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        text = if (isDesc) "倒序查看（最新回复在前）" else "正序查看（从一楼开始）",
+                                        text = stringResource(
+                                            if (isDesc) R.string.thread_sort_desc_summary else R.string.thread_sort_asc_summary
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 com.huanchengfly.tieba.post.core.ui.component.M3EPillTag(
-                                    text = if (isDesc) "倒序" else "正序",
+                                    text = stringResource(if (isDesc) R.string.title_desc else R.string.title_asc),
                                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 )

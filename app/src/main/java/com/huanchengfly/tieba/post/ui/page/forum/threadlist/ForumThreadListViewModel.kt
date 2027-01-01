@@ -20,6 +20,7 @@ import com.huanchengfly.tieba.post.repository.PbPageRepository
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.models.ThreadReadUiState
 import com.huanchengfly.tieba.post.ui.models.ThreadReadStateResolver
+import com.huanchengfly.tieba.post.ui.models.observeThreadReadState
 import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumThreadListViewModel.Companion.ForumVMFactory
 import com.huanchengfly.tieba.post.ui.page.main.explore.concern.ConcernViewModel.Companion.updateLikeStatus
 import com.huanchengfly.tieba.post.ui.page.main.explore.concern.ConcernViewModel.Companion.updateLikeStatusUiStateCommon
@@ -82,14 +83,10 @@ class ForumThreadListViewModel @AssistedInject constructor(
         }
         observeThreadEvent()
         viewModelScope.launch {
-            combine(
-                historyRepo.observeThreadReadBaselines(),
-                settingsRepo.habitSettings.map { it.readStateEnabled }.distinctUntilChanged(),
-            ) { baselines, enabled -> baselines to enabled }
-                .catch { emit(emptyMap<Long, Int?>() to readStateEnabled) }
-                .collect { (baselines, enabled) ->
-                    latestBaselines = baselines
-                    readStateEnabled = enabled
+            historyRepo.observeThreadReadState(settingsRepo)
+                .collect { snapshot ->
+                    latestBaselines = snapshot.baselines
+                    readStateEnabled = snapshot.readStateEnabled
                     _uiState.update { withReadState(it) }
                 }
         }

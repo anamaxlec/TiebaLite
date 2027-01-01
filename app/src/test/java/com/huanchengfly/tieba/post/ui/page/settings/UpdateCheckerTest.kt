@@ -83,4 +83,21 @@ class UpdateCheckerTest {
         assertTrue(upToDate is UpdateCheckState.UpToDate)
         assertEquals("1.0.4", (upToDate as UpdateCheckState.UpToDate).currentVersion)
     }
+
+    @Test
+    fun failureMessageMapsHttpParseAndIoErrorsToFriendlyChinese() {
+        assertEquals("请求过于频繁，请稍后再试", UpdateChecker.failureMessage(UpdateHttpException(403)))
+        assertEquals("请求过于频繁，请稍后再试", UpdateChecker.failureMessage(UpdateHttpException(429)))
+        assertEquals("未找到发布版本，请稍后再试", UpdateChecker.failureMessage(UpdateHttpException(404)))
+        assertEquals("服务器暂时不可用，请稍后重试", UpdateChecker.failureMessage(UpdateHttpException(503)))
+        assertEquals("服务暂时不可用，请稍后重试", UpdateChecker.failureMessage(UpdateHttpException(400)))
+        assertEquals("无法解析版本信息", UpdateChecker.failureMessage(UpdateParseException()))
+        assertEquals("网络异常，请检查网络后重试", UpdateChecker.failureMessage(java.io.IOException("timeout")))
+        assertEquals("检查更新失败，请稍后重试", UpdateChecker.failureMessage(IllegalStateException("boom")))
+    }
+
+    @Test
+    fun sharedHttpClientIsReusedAcrossClients() {
+        assertEquals(UpdateChecker.sharedHttpClient, UpdateChecker.sharedHttpClient)
+    }
 }

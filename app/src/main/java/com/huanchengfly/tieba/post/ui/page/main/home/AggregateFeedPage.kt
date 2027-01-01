@@ -99,13 +99,20 @@ fun AggregateFeedPage(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showCustomizeSheet by remember { mutableStateOf(false) }
+    var renderedCustomizeSheet by remember { mutableStateOf(false) }
     var quickActionThread by remember { mutableStateOf<ThreadItem?>(null) }
     val customizeSheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
     LaunchedEffect(showCustomizeSheet) {
-        if (showCustomizeSheet) customizeSheetState.show() else customizeSheetState.hide()
+        if (showCustomizeSheet) {
+            renderedCustomizeSheet = true
+            customizeSheetState.show()
+        } else if (renderedCustomizeSheet) {
+            customizeSheetState.hide()
+            renderedCustomizeSheet = false
+        }
     }
 
     LaunchedEffect(viewModel, refreshRequests, isRefreshTarget) {
@@ -252,7 +259,7 @@ fun AggregateFeedPage(
         }
     }
 
-    if (showCustomizeSheet) {
+    if (renderedCustomizeSheet) {
         AggregateCustomizeSheet(
             uiState = uiState,
             sheetState = customizeSheetState,

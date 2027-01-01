@@ -79,7 +79,12 @@ class ForumRepository @Inject constructor(
         var forumManagers: List<ForumManager>? = null
         val showBothName = habitSettings.first().showBothName
         val typedThreads = ThreadItemList(
-            threads = data.thread_list.mapUiModel(blockedSettings.first(), showBothName, blockRepo::isBlocked),
+            threads = data.thread_list.mapUiModel(
+                blockedSetting = blockedSettings.first(),
+                showBothName = showBothName,
+                isBlocked = blockRepo::isBlocked,
+                forumName = forumName,
+            ),
             threadIds = data.thread_id_list,
             hasMore = data.page!!.has_more == 1
         )
@@ -189,7 +194,12 @@ class ForumRepository @Inject constructor(
         )
         val blockedSettings = blockedSettings.first()
         val showBothName = habitSettings.first().showBothName
-        val threadList = data.general_list.mapUiModel(blockedSettings, showBothName, blockRepo::isBlocked)
+        val threadList = data.general_list.mapUiModel(
+            blockedSetting = blockedSettings,
+            showBothName = showBothName,
+            isBlocked = blockRepo::isBlocked,
+            forumName = forumName,
+        )
         val result = ThreadItemList(threadList, threadIds = emptyList(), hasMore = data.has_more == 1)
         if (cacheKey != null) {
             generalThreadCache.put(cacheKey, result)
@@ -232,6 +242,7 @@ class ForumRepository @Inject constructor(
                 showBothName = habitSettings.first().showBothName,
                 blockedSetting = blockedSettings.first(),
                 isBlocked = blockRepo::isBlocked,
+                forumName = forumName,
             )
     }
 
@@ -319,13 +330,23 @@ private fun List<FrsTabInfo>?.filterNavTab(): List<FrsTabInfo> = if (!isNullOrEm
 private suspend fun List<ThreadInfo>.mapUiModel(
     blockedSetting: BlockSettings,
     showBothName: Boolean,
-    isBlocked: suspend (uid: Long, content: Array<String>) -> Boolean,
+    isBlocked: suspend (forumName: String, uid: Long, content: Array<String>) -> Boolean,
+    forumName: String,
 ): List<ThreadItem> {
     return if (isNotEmpty()) {
         withContext(Dispatchers.Default) {
             mapNotNull {
                 val notBlocked = !blockedSetting.blockVideo || it.videoInfo == null
-                if (notBlocked) it.mapUiModel(showBothName, isBlocked, threadDislikeMap = null) else null
+                if (notBlocked) {
+                    it.mapUiModel(
+                        showBothName = showBothName,
+                        isBlocked = isBlocked,
+                        threadDislikeMap = null,
+                        fallbackForumName = forumName,
+                    )
+                } else {
+                    null
+                }
             }
             .distinctById()
         }

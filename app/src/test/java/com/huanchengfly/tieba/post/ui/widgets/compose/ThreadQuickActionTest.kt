@@ -118,6 +118,29 @@ class ThreadQuickActionTest {
     }
 
     @Test
+    fun blockAuthorRejectsNonPositiveUidAndKeywordRuleMatchesNormalizedText() {
+        val blockRepo = mockk<BlockRepository>(relaxed = true)
+        val historyRepo = mockk<HistoryRepository>(relaxed = true)
+        val vm = ThreadQuickActionViewModel(blockRepo, historyRepo)
+
+        var callbackInvoked = false
+        vm.blockAuthor(thread(authorId = 0L)) { callbackInvoked = true }
+        vm.blockAuthor(thread(authorId = -1L)) { callbackInvoked = true }
+        assertFalse(callbackInvoked)
+        coVerify(exactly = 0) { blockRepo.upsertUser(any()) }
+
+        val normalizedKeyword = ThreadQuickActionLogic.normalizeKeyword("手\u0000机\u0007壳")
+        assertEquals("手机壳", normalizedKeyword)
+        assertTrue(
+            ThreadQuickActionLogic.ruleMatches(
+                ThreadBlockRule.Keyword(normalizedKeyword!!),
+                thread(title = "手机壳推荐", contentText = null),
+            )
+        )
+        assertFalse(ThreadQuickActionLogic.ruleMatches(ThreadBlockRule.Author(0L), thread(authorId = 0L)))
+    }
+
+    @Test
     fun viewModelBlockActionsCallRepositoriesAndInvokeCallbacks() {
         val blockRepo = mockk<BlockRepository>(relaxed = true)
         val historyRepo = mockk<HistoryRepository>(relaxed = true)

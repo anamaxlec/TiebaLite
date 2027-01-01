@@ -18,6 +18,7 @@ import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.models.ThreadItemList
 import com.huanchengfly.tieba.post.ui.models.ThreadReadUiState
 import com.huanchengfly.tieba.post.ui.models.ThreadReadStateResolver
+import com.huanchengfly.tieba.post.ui.models.observeThreadReadState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -262,7 +263,8 @@ class AggregateFeedViewModel @Inject constructor(
             .distinctUntilChanged { old, new ->
                 old.uid == new.uid &&
                     old.basePlan.sourceKey() == new.basePlan.sourceKey() &&
-                    old.activePlan.sourceKey() == new.activePlan.sourceKey()
+                    old.activePlan.sourceKey() == new.activePlan.sourceKey() &&
+                    old.excluded == new.excluded
             }
             .catch { emit(AggregatePlanSnapshot(-1L, AggregateFeedMerger.SourcePlan.GuestEmpty, AggregateFeedMerger.SourcePlan.GuestEmpty)) }
     }
@@ -314,14 +316,10 @@ class AggregateFeedViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            combine(
-                historyRepo.observeThreadReadBaselines(),
-                settingsRepo.habitSettings.map { it.readStateEnabled }.distinctUntilChanged(),
-            ) { baselines, enabled -> baselines to enabled }
-                .catch { emit(emptyMap<Long, Int?>() to readStateEnabled) }
-                .collect { (baselines, enabled) ->
-                    latestBaselines = baselines
-                    readStateEnabled = enabled
+            historyRepo.observeThreadReadState(settingsRepo)
+                .collect { snapshot ->
+                    latestBaselines = snapshot.baselines
+                    readStateEnabled = snapshot.readStateEnabled
                     _uiState.update { withReadState(it) }
                 }
         }
@@ -395,7 +393,7 @@ class AggregateFeedViewModel @Inject constructor(
     fun onReselectRefresh() {
         val state = _uiState.value
         if (state.isRefreshing || state.isInitialLoading) return
-        if (state.sourcePlan is AggregateFeedMerger.SourcePlan.GuestEmpty) return
+        if (state.sourcePlan.forums.isEmpty()) return
         refresh(forceReload = true)
     }
 
@@ -441,6 +439,15 @@ class AggregateFeedViewModel @Inject constructor(
         allowAutoRetry: Boolean,
         expectedUidHint: Long?,
     ) {
+        val snapshot = _uiState.value
+        if (snapshot.sourcePlan.forums.isEmpty() && snapshot.allForums.isNotEmpty()) {
+            // Every source forum has been manually excluded: keep the "all excluded" empty state
+            // instead of waiting 8s for a plan that can never become non-empty and timing out.
+            _uiState.update {
+                it.copy(isRefreshing = false, isInitialLoading = false, error = null)
+            }
+            return
+        }
         refreshJob?.cancel()
         loadMoreJob?.cancel()
         val gen = ++refreshGeneration
@@ -661,7 +668,7 @@ class AggregateFeedViewModel @Inject constructor(
                     ForumPageFetchResult(
                         forum = forum,
                         pageLoaded = targetPage,
-                        threads = list?.threads?.map { t ->
+                        threads = list?.threads?.filterNot { it.blocked }?.map { t ->
                             if (t.simpleForum.second.isBlank() || t.simpleForum.third.isNullOrBlank()) {
                                 t.copy(
                                     simpleForum = Triple(

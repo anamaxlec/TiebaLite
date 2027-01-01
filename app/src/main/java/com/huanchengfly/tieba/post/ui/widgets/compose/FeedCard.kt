@@ -642,7 +642,7 @@ fun FeedCard(
         content = {
             Column(modifier = Modifier.padding(start = contentIndent)) {
                 if (!thread.content.isNullOrEmpty()) {
-                    val dimTitleColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                    val dimTitleColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.84f)
                     val displayContent = remember(thread.content, readState?.titleVisual, dimTitleColor) {
                         if (readState?.titleVisual == ThreadTitleVisual.Dimmed) {
                             dimThreadTitle(thread.content, dimTitleColor)

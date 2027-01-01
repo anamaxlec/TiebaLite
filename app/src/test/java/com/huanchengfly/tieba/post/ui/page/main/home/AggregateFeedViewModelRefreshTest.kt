@@ -118,12 +118,14 @@ class AggregateFeedViewModelRefreshTest {
         time: Long,
         forumName: String = "测试吧A",
         replyNum: Int = 0,
+        blocked: Boolean = false,
     ) = ThreadItem(
         id = id,
         author = Author(id = 1L, name = "楼主", avatarUrl = ""),
         title = "标题$id",
         lastTimeMill = time,
         replyNum = replyNum,
+        blocked = blocked,
         simpleForum = Triple(10L, forumName, "avatar.png"),
     )
 
@@ -633,6 +635,69 @@ class AggregateFeedViewModelRefreshTest {
         assertNull(vm.uiState.value.selectedForumFilter)
         vm.onForumFilterSelected("测试吧A")
         assertEquals("测试吧A", vm.uiState.value.selectedForumFilter)
+    }
+
+    @Test
+    fun refreshAndLoadMoreDropThreadsBlockedByForumAuthorOrKeyword() = runTest(mainDispatcher) {
+        val forumRepo = mockk<ForumRepository>()
+        coEvery { forumRepo.loadPage(any(), any(), any(), any()) } answers {
+            val page = arg<Int>(1)
+            ThreadItemList(
+                listOf(
+                    thread(1L, 1000L, replyNum = 5, blocked = true),
+                    thread(2L, 900L, replyNum = 5),
+                ),
+                emptyList(),
+                hasMore = page == 1,
+            )
+        }
+        val vm = createVm(forumRepo)
+        advanceUntilIdle()
+        assertEquals(listOf(2L), vm.uiState.value.data.map { it.id })
+
+        vm.refresh(forceReload = true)
+        advanceUntilIdle()
+        assertEquals(listOf(2L), vm.uiState.value.data.map { it.id })
+
+        vm.loadMore()
+        advanceUntilIdle()
+        assertEquals(listOf(2L), vm.uiState.value.data.map { it.id })
+    }
+
+    @Test
+    fun allForumsExcludedRefreshAndReselectNeverSurfaceTimeoutError() = runTest(mainDispatcher) {
+        val forumRepo = mockk<ForumRepository>()
+        val calls = AtomicInteger(0)
+        coEvery { forumRepo.loadPage(any(), any(), any(), any()) } answers {
+            calls.incrementAndGet()
+            ThreadItemList(listOf(thread(1L, 1000L)), emptyList(), hasMore = false)
+        }
+        val vm = createVm(forumRepo)
+        advanceUntilIdle()
+
+        vm.onForumExcludedChanged("测试吧A", true)
+        advanceUntilIdle()
+        val excludedState = vm.uiState.value
+        assertTrue(excludedState.sourcePlan.forums.isEmpty())
+        assertTrue(excludedState.allForums.isNotEmpty())
+        val callsAfterExclude = calls.get()
+
+        vm.onReselectRefresh()
+        advanceUntilIdle()
+        assertNull("all-excluded reselect refresh must not set timeout error", vm.uiState.value.error)
+        assertFalse(vm.uiState.value.isRefreshing)
+        assertTrue(vm.uiState.value.sourcePlan.forums.isEmpty())
+        assertEquals(callsAfterExclude, calls.get())
+
+        vm.refresh(forceReload = true)
+        advanceUntilIdle()
+        val refreshedState = vm.uiState.value
+        assertNull("all-excluded manual refresh must not set timeout error", refreshedState.error)
+        assertFalse(refreshedState.isRefreshing)
+        assertFalse(refreshedState.isInitialLoading)
+        assertTrue(refreshedState.sourcePlan.forums.isEmpty())
+        assertTrue(refreshedState.allForums.isNotEmpty())
+        assertEquals(callsAfterExclude, calls.get())
     }
 
     @Test

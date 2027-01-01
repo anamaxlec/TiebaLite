@@ -98,7 +98,15 @@ class BlockRepository @Inject constructor(
     }
 
     suspend fun isBlocked(forumName: String, uid: Long, vararg contents: String): Boolean {
-        return if (localDataSource.getForum(forumName) != null) {
+        val trimmed = forumName.trim()
+        val normalized = if (trimmed.endsWith("吧") && trimmed.length > 1) {
+            trimmed.dropLast(1)
+        } else {
+            trimmed
+        }
+        val forumBlocked = localDataSource.getForum(forumName) != null ||
+            (normalized.isNotEmpty() && normalized != forumName && localDataSource.getForum(normalized) != null)
+        return if (forumBlocked) {
             true
         } else {
             isBlocked(uid, *contents)

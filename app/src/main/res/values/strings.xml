@@ -596,6 +596,14 @@
     <string name="tip_thread_read_progress">已读 %1$d%%</string>
     <string name="title_settings_read_state">已读置灰与新回复提示</string>
     <string name="summary_settings_read_state">已读帖子标题置灰，有新回复时高亮并显示 +N 徽标；关闭后仅保留断点续读</string>
+    <string name="thread_resume_prompt">上次看到 %1$d 楼 · 继续</string>
+    <string name="thread_page_first">首页</string>
+    <string name="thread_page_prev">上一页</string>
+    <string name="thread_page_next">下一页</string>
+    <string name="thread_page_last">末页</string>
+    <string name="thread_font_scale_standard">标准</string>
+    <string name="thread_sort_desc_summary">倒序查看（最新回复在前）</string>
+    <string name="thread_sort_asc_summary">正序查看（从一楼开始）</string>
     <string name="aggregate_filter_all">全部</string>
     <string name="aggregate_filter_customize">定制</string>
     <string name="aggregate_customize_title">聚合首页定制</string>
@@ -618,7 +626,7 @@
     <string name="about_update_download">前往下载</string>
     <string name="about_update_later">稍后</string>
     <string name="about_update_failed_title">检查更新失败</string>
-    <string name="about_update_failed_message">网络异常，请稍后重试：%1$s</string>
+    <string name="about_update_failed_message">检查更新失败：%1$s</string>
     <string name="about_update_no_notes">暂无更新说明</string>
     <string name="quick_action_title">帖子快捷操作</string>
     <string name="quick_action_block_forum">屏蔽该贴吧</string>

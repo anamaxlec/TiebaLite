@@ -52,6 +52,25 @@ interface ThreadHistoryDao {
     suspend fun getFloorHistoryByThreadId(threadId: Long): ThreadFloorHistoryPojo?
 
     /**
+     * Updates only the read baseline of an existing history row without touching its resume floor,
+     * timestamp or any other column. A null or non-positive [replyNum] keeps the stored baseline.
+     *
+     * @return the number of updated rows (0 when the thread has no history row yet).
+     */
+    @Query("""
+        UPDATE thread_history
+        SET last_reply_num = CASE
+            WHEN :replyNum IS NOT NULL AND :replyNum > 0 THEN :replyNum
+            ELSE last_reply_num
+        END
+        WHERE id = :threadId
+    """)
+    suspend fun updateLastReplyNum(threadId: Long, replyNum: Int?): Int
+
+    @Query("SELECT last_reply_num FROM thread_history WHERE id = :threadId LIMIT 1")
+    suspend fun getLastReplyNum(threadId: Long): Int?
+
+    /**
      * Observes every thread read baseline (thread id -> reply count saved when the thread was left).
      * A null [ThreadReadBaseline.lastReplyNum] represents a legacy record written before the column existed.
      */

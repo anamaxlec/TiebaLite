@@ -116,22 +116,29 @@ class HistoryRepository @Inject constructor(
     suspend fun markThreadRead(thread: ThreadItem) {
         if (!privacySettings.snapshot().keepHistory) return
         withContext(NonCancellable) {
-            val (_, forumName, _) = thread.simpleForum
-            threadHistoryDao.upsert(
-                ThreadHistory(
-                    id = thread.id,
-                    avatar = thread.author.avatarUrl,
-                    name = thread.author.name,
-                    forum = forumName.takeIf { it.isNotBlank() },
-                    floor = 0,
-                    thumbnail = null,
-                    title = thread.title,
-                    isSeeLz = false,
-                    pid = 0L,
-                    timestamp = System.currentTimeMillis(),
-                    lastReplyNum = thread.replyNum,
+            val replyBaseline = thread.replyNum.takeIf { it > 0 }
+            // Prefer a targeted update so existing resume floor / pid / seeLz / thumbnail /
+            // timestamp are preserved intact. Only fall back to inserting a baseline row when the
+            // thread has never been saved to history before.
+            val updated = threadHistoryDao.updateLastReplyNum(thread.id, replyBaseline)
+            if (updated == 0) {
+                val (_, forumName, _) = thread.simpleForum
+                threadHistoryDao.upsert(
+                    ThreadHistory(
+                        id = thread.id,
+                        avatar = thread.author.avatarUrl,
+                        name = thread.author.name,
+                        forum = forumName.takeIf { it.isNotBlank() },
+                        floor = 0,
+                        thumbnail = null,
+                        title = thread.title,
+                        isSeeLz = false,
+                        pid = 0L,
+                        timestamp = System.currentTimeMillis(),
+                        lastReplyNum = replyBaseline,
+                    )
                 )
-            )
+            }
         }
     }
 
@@ -149,7 +156,16 @@ class HistoryRepository @Inject constructor(
 
         withContext(NonCancellable) {
             when (history) {
-                is ThreadHistory -> threadHistoryDao.upsert(history)
+                is ThreadHistory -> {
+                    // Never let a missing/default-0 reply count erase a positive saved baseline
+                    // (proto3 scalar defaults to 0 on page responses). Keep the previous baseline.
+                    val incoming = history.lastReplyNum?.takeIf { it > 0 }
+                    val resolved = history.copy(
+                        lastReplyNum = incoming
+                            ?: threadHistoryDao.getLastReplyNum(history.id)?.takeIf { it > 0 },
+                    )
+                    threadHistoryDao.upsert(resolved)
+                }
 
                 is ForumHistory -> forumHistoryDao.upsert(history)
 
