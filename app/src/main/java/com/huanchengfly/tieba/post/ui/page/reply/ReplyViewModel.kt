@@ -1,25 +1,16 @@
 package com.huanchengfly.tieba.post.ui.page.reply
 
 import android.content.Context
-import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
-import android.text.Editable
-import android.text.Spannable
-import android.text.style.ImageSpan
 import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.util.fastForEach
-import androidx.core.text.getSpans
 import androidx.lifecycle.viewModelScope
 import com.huanchengfly.tieba.post.arch.BaseStateViewModel
-import com.huanchengfly.tieba.post.arch.ControlledRunner
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.UiEvent
 import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
-import com.huanchengfly.tieba.post.components.spans.EmoticonSpanV2
 import com.huanchengfly.tieba.post.core.common.di.ApplicationScope
 import com.huanchengfly.tieba.post.core.data.repository.AddPostRepository
 import com.huanchengfly.tieba.post.core.database.dao.DraftDao
@@ -30,20 +21,14 @@ import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyViewModel.Companion.ReplyVmFactory
 import com.huanchengfly.tieba.post.utils.Emoticon
 import com.huanchengfly.tieba.post.utils.EmoticonManager
-import com.huanchengfly.tieba.post.utils.EmoticonManager.getEmoticonIdByName
-import com.huanchengfly.tieba.post.utils.EmoticonUtil
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Stable
 @HiltViewModel(assistedFactory = ReplyVmFactory::class)
@@ -78,10 +63,6 @@ class ReplyViewModel @AssistedInject constructor(
      * @see deleteDraft
      * */
     private var userDraft: CharSequence? = null
-
-    private val emoticonContentRunner = ControlledRunner<Unit>()
-
-    private var emoticonSize = -1
 
     init {
         emoticons = EmoticonManager.getAllEmoticon()
@@ -193,31 +174,14 @@ class ReplyViewModel @AssistedInject constructor(
         }
     }
 
-    fun setEmoticonSpans(s: Editable?) {
-        val input = s?.toString() ?: ""
-        userDraft = input
-
-        if (s.isNullOrEmpty()) {
-            emoticonContentRunner.cancelCurrent()
-            return
-        }
-
-        viewModelScope.launch {
-            emoticonContentRunner.cancelPreviousThenRun {
-                val spans = getEmoticonSpans(context, emoticonSize, source = input)
-                withContext(Dispatchers.Main) {
-                    s.getSpans<ImageSpan>().forEach { s.removeSpan(it) }
-                    ensureActive()
-                    spans.fastForEach {
-                        s.setSpan(it.item, it.start, it.end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    }
-                }
-            }
-        }
-    }
-
-    fun setEmoticonSize(size: Int) {
-        emoticonSize = size
+    /**
+     * Keeps the in-memory draft in sync with the Compose reply input.
+     *
+     * The draft is persisted to [DraftDao] in [onCleared] and used as the payload for
+     * [onSendReply] / [onSendReplyWithImage].
+     */
+    fun onDraftChanged(text: String) {
+        userDraft = text
     }
 
     suspend fun getDraft(): CharSequence? {
@@ -232,7 +196,6 @@ class ReplyViewModel @AssistedInject constructor(
     }
 
     override fun onCleared() {
-        emoticonContentRunner.cancelCurrent()
         if (isTopicThread) return
         val draft = userDraft?.toString()?.trim() ?: return
         coroutineScope.launch {
@@ -260,40 +223,6 @@ class ReplyViewModel @AssistedInject constructor(
 
         const val MAX_SELECTABLE_IMAGE = 9
 
-        private suspend fun getEmoticonSpans(
-            context: Context,
-            size: Int,
-            source: CharSequence?,
-            emoticonType: Int = EmoticonUtil.EMOTICON_ALL_TYPE
-        ): List<AnnotatedString.Range<ImageSpan>> = withContext(Dispatchers.Default) {
-            if (source == null || source.length < 4) { // Minimum emotion text length
-                return@withContext emptyList()
-            }
-
-            val spans = mutableListOf<AnnotatedString.Range<ImageSpan>>()
-            try {
-                val patternEmoticon = EmoticonUtil.getRegexPattern(emoticonType)
-                val matcherEmoticon = patternEmoticon.matcher(source)
-                while (matcherEmoticon.find()) {
-                    val key = matcherEmoticon.group()
-                    val start = matcherEmoticon.start()
-                    val end = start + key.length
-                    val group1 = matcherEmoticon.group(1) ?: ""
-                    val id = getEmoticonIdByName(group1) ?: continue
-                    val rec = runCatching { EmoticonManager.getEmoticonBitmap(id, size) }
-                    val bitmap = rec.getOrNull() ?: continue
-                    val emoticonDrawable = BitmapDrawable(context.resources, bitmap)
-                    val span = EmoticonSpanV2(emoticonDrawable, size)
-                    spans.add(AnnotatedString.Range(item = span, start = start, end = end))
-                    ensureActive()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                e.printStackTrace()
-            }
-            return@withContext spans
-        }
     }
 }
 

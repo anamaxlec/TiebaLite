@@ -12,10 +12,7 @@
     <color name="tieba">#4477E0</color>
 
     <color name="default_color_primary">#FF4477E0</color>
-    <color name="default_color_accent">#FF4477E0</color>
-    <color name="default_color_text">#FF31343C</color>
     <color name="default_color_text_on_primary">#FFFFFFFF</color>
-    <color name="default_color_text_secondary">#FF545967</color>
 
     <color name="colorSplashBg">#ffffff</color>
 </resources>

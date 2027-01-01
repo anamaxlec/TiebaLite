@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -29,7 +28,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -40,7 +38,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.EmojiEmotions
@@ -65,34 +66,35 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.widget.doAfterTextChanged
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -119,7 +121,6 @@ import androidx.compose.material3.TextButton
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.core.ui.modifier.block
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
-import com.huanchengfly.tieba.post.core.ui.util.DisplayUtil.toDpSize
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyPanelType.EMOJI
@@ -139,16 +140,14 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.EmoticonInlineImage
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.StrongBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
-import com.huanchengfly.tieba.post.ui.widgets.edittext.widget.UndoableEditText
 import com.huanchengfly.tieba.post.utils.Emoticon
 import com.huanchengfly.tieba.post.utils.EmoticonUtil
 import com.huanchengfly.tieba.post.utils.LocalAccount
 import com.huanchengfly.tieba.post.utils.StringUtil
-import com.huanchengfly.tieba.post.utils.hideKeyboard
 import com.huanchengfly.tieba.post.utils.keyboardAnimationHeight
 import com.huanchengfly.tieba.post.utils.keyboardMaxHeight
-import com.huanchengfly.tieba.post.utils.showKeyboard
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -223,8 +222,11 @@ private fun ReplyPageContent(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isTopicThread = viewModel.isTopicThread
 
-    var inputLength by remember { mutableIntStateOf(0) }
-    var editTextView by remember { mutableStateOf<UndoableEditText?>(null) }
+    val textFieldState = rememberTextFieldState()
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val inputLength = textFieldState.text.length
     val (threadTitle, setThreadTitle) = remember { mutableStateOf("") }
 
     viewModel.uiEvent.collectUiEventWithLifecycle {
@@ -248,17 +250,13 @@ private fun ReplyPageContent(
     }
 
     fun showKeyboard() {
-        editTextView?.apply {
-            showKeyboard(this)
-            requestFocus()
-        }
+        runCatching { focusRequester.requestFocus() }
+        keyboardController?.show()
     }
 
     fun hideKeyboard() {
-        editTextView?.apply {
-            hideKeyboard(this)
-            clearFocus()
-        }
+        focusManager.clearFocus()
+        keyboardController?.hide()
     }
 
     var curKeyboardType by remember { mutableStateOf(NONE) }
@@ -286,20 +284,20 @@ private fun ReplyPageContent(
         }
     }
 
-    val density = LocalDensity.current
     val textStyle = LocalTextStyle.current
-    val textMeasurer = rememberTextMeasurer()
-
-    val minHeight: Dp = remember(textStyle, density) {
-        textMeasurer.measure(
-            text = AnnotatedString("\n\n"),
-            style = textStyle.copy(fontSize = 14.sp * density.fontScale)
-        )
-        .size.toDpSize(density).height
-    }
-    val maxHeight: Dp = minHeight * 3
-
     val textFieldScrollState = rememberScrollState()
+
+    // Restore a saved draft once, then mirror every edit into the ViewModel's in-memory draft.
+    LaunchedEffect(textFieldState) {
+        viewModel.getDraft()?.toString()?.takeIf { it.isNotEmpty() }?.let { draft ->
+            if (textFieldState.text.isEmpty()) {
+                textFieldState.setTextAndPlaceCursorAtEnd(draft)
+            }
+        }
+        snapshotFlow { textFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collect { viewModel.onDraftChanged(it) }
+    }
 
     Column(
         modifier = Modifier
@@ -351,76 +349,44 @@ private fun ReplyPageContent(
                 .wrapContentHeight()
                 .imeNestedScroll(textFieldScrollState),
         ) {
+            val replyHint = when {
+                isTopicThread -> stringResource(R.string.tip_thread_content)
+                subPostId != null && subPostId != 0L && replyUserName != null ->
+                    stringResource(R.string.hint_reply, replyUserName)
+                else -> stringResource(R.string.tip_reply)
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
-                    .requiredHeightIn(min = minHeight, max = maxHeight)
-                    .verticalScroll(textFieldScrollState)
             ) {
-                AndroidView(
-                    factory = { ctx ->
-                        (View.inflate(
-                            ctx,
-                            R.layout.layout_reply_edit_text,
-                            null
-                        ) as UndoableEditText).apply {
-                            editTextView = this
-                            hint = when {
-                                isTopicThread -> ctx.getString(R.string.tip_thread_content)
-                                subPostId != null && subPostId != 0L && replyUserName != null ->
-                                    ctx.getString(R.string.hint_reply, replyUserName)
-                                else -> ctx.getString(R.string.tip_reply)
-                            }
-
-                            setOnFocusChangeListener { _, hasFocus ->
-                                if (hasFocus) {
-                                    switchToPanel(NONE)
-                                }
-                            }
-
-                            doAfterTextChanged { inputLength = it?.length ?: 0 }
-                            doAfterTextChanged(viewModel::setEmoticonSpans)
-
-                            val emoticonSize = (-paint.ascent() + paint.descent()).roundToInt()
-                            viewModel.setEmoticonSize(emoticonSize)
-
-                            // Restore draft if exists
-                            coroutineScope.launch {
-                                viewModel.getDraft()?.let { setText(it) }
-                            }
-
-                        }
-                    },
+                if (textFieldState.text.isEmpty()) {
+                    Text(
+                        text = replyHint,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = textStyle.copy(fontSize = 14.sp),
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                BasicTextField(
+                    state = textFieldState,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .wrapContentHeight(align = Alignment.Top),
-                    update = {
-                        it.setTextColor(colors.onSurface.toArgb())
-                        it.setHintTextColor(colors.onSurfaceVariant.toArgb())
-                    }
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { focusState ->
+                            if (focusState.isFocused) {
+                                switchToPanel(NONE)
+                            }
+                        },
+                    textStyle = textStyle.copy(fontSize = 14.sp, color = colors.onSurface),
+                    cursorBrush = SolidColor(colors.primary),
+                    lineLimits = TextFieldLineLimits.MultiLine(
+                        minHeightInLines = 2,
+                        maxHeightInLines = 3,
+                    ),
+                    scrollState = textFieldScrollState,
                 )
             }
-
-//            b/135556699 Support for text editing with AnnotatedString (multi style text editing / sometimes rich text editing)
-//
-//            BaseTextField(
-//                value = text,
-//                onValueChange = { text = it },
-//                modifier = Modifier
-//                    .fillMaxWidth()
-//                    .padding(16.dp)
-//                    .requiredHeightIn(min = minResult, max = maxResult)
-//                    .focusRequester(focusRequester)
-//                    .verticalScroll(textFieldScrollState)
-//                    .onFocusChanged {
-//                        Log.i("ReplyPage", "onFocusChanged: $it")
-//                        if (it.hasFocus) {
-//                            switchToKeyboard(NONE)
-//                        }
-//                    },
-//                placeholder = { Text(text = stringResource(id = R.string.tip_reply)) },
-//            )
         }
 
         ImeActionRow(
@@ -431,6 +397,7 @@ private fun ReplyPageContent(
                 inputLength > 0 || uiState.selectedImageList.isNotEmpty()
             },
             onReplyClicked = {
+                viewModel.onDraftChanged(textFieldState.text.toString())
                 if (uiState.selectedImageList.isEmpty()) {
                     viewModel.onSendReply(threadTitle)
                 } else {
@@ -460,13 +427,18 @@ private fun ReplyPageContent(
                         modifier = Modifier.height(panelHeightAni),
                         emoticons = viewModel.emoticons,
                         onEmoticonClick = { emoticon ->
-                            editTextView?.let {
-                                val start = it.selectionStart
-                                val emoText = EmoticonUtil.inlineTextFormat(name = emoticon.name)
-                                it.text?.insert(start, emoText)
-                                it.setSelection(start + emoText.length)
-                                haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                            val emoText = EmoticonUtil.inlineTextFormat(name = emoticon.name)
+                            val edited = ReplyTextEditLogic.insertEmoticon(
+                                text = textFieldState.text.toString(),
+                                selectionStart = textFieldState.selection.min,
+                                selectionEnd = textFieldState.selection.max,
+                                emoticonCode = emoText,
+                            )
+                            textFieldState.edit {
+                                replace(0, length, edited.text)
+                                selection = TextRange(edited.selectionStart, edited.selectionEnd)
                             }
+                            haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
                         }
                     )
                 }
