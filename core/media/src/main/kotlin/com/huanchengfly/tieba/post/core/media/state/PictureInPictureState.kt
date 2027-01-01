@@ -145,8 +145,7 @@ class PictureInPictureState(
         if (rect.width() <= 0 || rect.height() <= 0) return
 
         val sourceRectHint = Rect(rect)
-        val aspectRatio = Rational(videoSize.width, videoSize.height)
-            .takeIf { it.toFloat() in 0.5f..2.39f }
+        val aspectRatio = safePipRational(videoSize.width, videoSize.height)
 
         var pictureInPictureParamsChanged = false
 
@@ -286,6 +285,9 @@ class PictureInPictureState(
             activity.setPictureInPictureParams(pictureInPictureParamsBuilder.build())
         } catch (e: IllegalStateException) {
             e.printStackTrace()
+        } catch (e: IllegalArgumentException) {
+            // Some OEMs reject borderline aspect ratios even after clamping.
+            e.printStackTrace()
         }
     }
 
@@ -309,6 +311,24 @@ class PictureInPictureState(
                 PendingIntent.FLAG_IMMUTABLE,
             ),
         )
+    }
+}
+
+/**
+ * Builds a [Rational] guaranteed to sit inside the valid PiP aspect-ratio window
+ * ([PipGeometry.MIN_ASPECT_RATIO]..[PipGeometry.MAX_ASPECT_RATIO]). Extreme portrait/landscape
+ * videos are clamped to the nearest valid boundary instead of being dropped or crashing.
+ */
+private fun safePipRational(width: Int, height: Int): Rational {
+    if (width <= 0 || height <= 0) return Rational(16, 9)
+    val raw = Rational(width, height)
+    val ratio = PipGeometry.clampAspectRatio(width, height) ?: PipGeometry.DEFAULT_ASPECT_RATIO
+    val rawRatio = raw.toFloat()
+    if (PipGeometry.isWithinRange(rawRatio)) return raw
+    return if (ratio <= PipGeometry.MIN_ASPECT_RATIO) {
+        Rational(PipGeometry.MIN_RATIONAL_NUMERATOR, PipGeometry.MIN_RATIONAL_DENOMINATOR)
+    } else {
+        Rational(PipGeometry.MIN_RATIONAL_DENOMINATOR, PipGeometry.MIN_RATIONAL_NUMERATOR)
     }
 }
 

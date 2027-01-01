@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.Rational
 import androidx.activity.SystemBarStyle
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -56,7 +58,9 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.media.TopControls
 import com.huanchengfly.tieba.post.core.media.VideoPlayer
 import com.huanchengfly.tieba.post.core.media.retainVideoPlayer
+import com.huanchengfly.tieba.post.core.media.state.PictureInPictureState
 import com.huanchengfly.tieba.post.core.media.state.VideoPreviewState
+import com.huanchengfly.tieba.post.core.media.state.rememberPictureInPictureState
 import com.huanchengfly.tieba.post.core.media.state.rememberPlayerGestureState
 import com.huanchengfly.tieba.post.core.media.util.DownloadUtil
 import com.huanchengfly.tieba.post.core.media.util.DownloadUtil.downloadManager
@@ -84,6 +88,9 @@ import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.seconds
 
 class VideoViewActivity: AppCompatActivity() {
+
+    private var playerRef: androidx.media3.common.Player? = null
+    private var pipStateRef: PictureInPictureState? = null
 
     private var downloadId: Long by mutableLongStateOf(-1)
     private var downloadBroadcastReceiver: DownloadBroadcastReceiver? = null
@@ -132,6 +139,11 @@ class VideoViewActivity: AppCompatActivity() {
                 playWhenReady = initPositionMs == C.TIME_UNSET,
             )
             val gestureState = rememberPlayerGestureState(player)
+            val pipState = rememberPictureInPictureState(player)
+            SideEffect {
+                playerRef = player
+                pipStateRef = pipState
+            }
             val colorScheme by darkColorSchemeFlow.collectAsStateWithLifecycle(DefaultDarkColors)
 
             TiebaLiteTheme(colorSchemeExt = colorScheme) {
@@ -139,6 +151,7 @@ class VideoViewActivity: AppCompatActivity() {
                     player = player,
                     modifier = Modifier.fillMaxSize(),
                     gestureState = gestureState,
+                    pipState = pipState,
                     thumbnailUrl = thumbnailUrl,
                     topControls = { pipState ->
                         val downloadable by collectDownloadableStatusAsState(downloadId)
@@ -206,6 +219,19 @@ class VideoViewActivity: AppCompatActivity() {
             ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
         } else {
             ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Android 12+ enters PiP automatically via setAutoEnterEnabled(true); older versions need
+        // an explicit request when the user presses Home / switches away while playing.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
+            !isInPictureInPictureMode &&
+            !isFinishing &&
+            playerRef?.isPlaying == true
+        ) {
+            runCatching { pipStateRef?.enterPictureInPictureMode() }
         }
     }
 

@@ -147,9 +147,9 @@ private fun PlaybackSpeedBottomSheet(
   onDismissRequest: () -> Unit,
   modifier: Modifier = Modifier,
   sheetState: SheetState = rememberModalBottomSheetState(),
-  presetSpeeds: List<Float> = listOf(0.25f, 1.0f, 1.25f, 1.5f, 2.0f),
+  presetSpeeds: List<Float> = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f),
   speedStep: Float = 0.05f,
-  speedRange: ClosedFloatingPointRange<Float> = 0.25f..2.0f,
+  speedRange: ClosedFloatingPointRange<Float> = 0.5f..2.0f,
   header: @Composable PlaybackSpeedState.() -> Unit = defaultPlaybackSpeedText,
   controls: @Composable PlaybackSpeedState.() -> Unit = {
     PlaybackSpeedSliderWithAdjusters(state = this, speedStep, speedRange)

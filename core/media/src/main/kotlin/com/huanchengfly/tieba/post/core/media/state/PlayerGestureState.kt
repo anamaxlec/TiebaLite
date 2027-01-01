@@ -16,6 +16,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.media3.common.C
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
@@ -110,6 +111,12 @@ class PlayerGestureState(
     var controlsVisible: Boolean by mutableStateOf(true)
         private set
 
+    var speedBoostState: SpeedBoostState by mutableStateOf(SpeedBoostState())
+        private set
+
+    val isTemporaryBoostActive: Boolean
+        get() = speedBoostState.isBoosting
+
     internal var draggingProgress: DraggingProgress? by mutableStateOf(null)
 
     internal var quickSeekAction: QuickSeekDirection by mutableStateOf(QuickSeekDirection.None)
@@ -155,6 +162,32 @@ class PlayerGestureState(
                 delay(timeout)
                 controlsVisible = false
             }
+        }
+    }
+
+    fun onLongPressBoostStart() {
+        if (!isEnabled) return
+        val player = player ?: return
+        val currentSpeed = if (player.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH)) {
+            player.playbackParameters.speed
+        } else {
+            1.0f
+        }
+        val next = speedBoostState.start(currentSpeed)
+        if (!next.isBoosting || next == speedBoostState) return
+        speedBoostState = next
+        if (player.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH)) {
+            player.playbackParameters = PlaybackParameters(next.boostedSpeed(), 1.0f)
+        }
+    }
+
+    fun onLongPressBoostEnd() {
+        if (!speedBoostState.isBoosting) return
+        val next = speedBoostState.stop()
+        speedBoostState = next
+        val player = player ?: return
+        if (player.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH)) {
+            player.playbackParameters = PlaybackParameters(next.restoreSpeed(), 1.0f)
         }
     }
 

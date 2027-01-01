@@ -28,4 +28,5 @@
     <string name="toast_photo_saved">图片保存在 %1$s</string>
     <string name="toast_download_mgr_enqueued">已提交至系统下载器, 请查看通知</string>
     <string name="toast_download_mgr_enqueue_err">提交下载任务时发生错误</string>
+    <string name="text_speed_boost_active">2.0x 倍速播放中</string>
 </resources>

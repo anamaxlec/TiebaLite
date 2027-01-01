@@ -311,6 +311,31 @@ fun VideoPlayer(
 
             MediaControlGestures(Modifier.matchParentSize(), gestureState)
 
+            AnimatedVisibility(
+                visible = gestureState.isTemporaryBoostActive,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(TopAppBarDefaults.windowInsets)
+                    .padding(top = 12.dp),
+            ) {
+                androidx.compose.material3.Surface(
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                ) {
+                    androidx.compose.material3.Text(
+                        text = stringResource(R.string.text_speed_boost_active),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                    )
+                }
+            }
+
             CompositionLocalProvider(LocalPlayerGestureState provides gestureState) {
                 AnimatedVisibility(gestureState.controlsVisible, enter = fadeIn(), exit = fadeOut()) {
                     Box(

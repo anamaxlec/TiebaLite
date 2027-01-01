@@ -142,6 +142,12 @@ private fun GestureBox(
                         controller.showControls(autoHide = controller.isPlaying)
                     }
                 },
+                onLongPress = {
+                    controller.onLongPressBoostStart()
+                },
+                onPressFinish = {
+                    controller.onLongPressBoostEnd()
+                },
                 onDragStart = {
                     wasPlaying = controller.isPlaying
                     val pos = controller.onSeekGestureStart()
@@ -219,6 +225,8 @@ private fun GestureBox(
 private suspend fun PointerInputScope.detectMediaPlayerGesture(
     onTap: (Offset) -> Unit,
     onDoubleTap: (Offset) -> Unit,
+    onLongPress: () -> Unit,
+    onPressFinish: () -> Unit,
     onDragStart: (Offset) -> Unit,
     onDragEnd: () -> Unit,
     onDrag: (Float) -> Unit,
@@ -251,7 +259,12 @@ private suspend fun PointerInputScope.detectMediaPlayerGesture(
 
         detectTapGestures(
             onTap = onTap,
-            onDoubleTap = onDoubleTap
+            onDoubleTap = onDoubleTap,
+            onLongPress = { onLongPress() },
+            onPress = {
+                tryAwaitRelease()
+                onPressFinish()
+            }
         )
     }
 }
