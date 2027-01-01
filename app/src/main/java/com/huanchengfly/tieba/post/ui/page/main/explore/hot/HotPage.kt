@@ -30,6 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,7 +76,10 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
 import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemShape
+import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadQuickActionHost
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadQuickActionLogic
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCardPlaceholder
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalGrid
@@ -100,6 +106,7 @@ fun HotPage(
     viewModel: HotViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var quickActionThread by remember { mutableStateOf<ThreadItem?>(null) }
     val isRefreshing = uiState.isRefreshing
 
     LaunchedEffect(viewModel, refreshRequests, isRefreshTarget) {
@@ -278,6 +285,7 @@ fun HotPage(
                             thread = thread,
                             readState = uiState.readStates[thread.id],
                             onClick = threadClickListeners.onClicked,
+                            onLongClick = { quickActionThread = thread },
                             onLike = viewModel::onThreadLikeClicked,
                             onClickReply = threadClickListeners.onReplyClicked,
                             onClickUser = threadClickListeners.onAuthorClicked,
@@ -292,6 +300,14 @@ fun HotPage(
             }
         }
     }
+
+    ThreadQuickActionHost(
+        thread = quickActionThread,
+        onDismissRequest = { quickActionThread = null },
+        onBlocked = { rule ->
+            viewModel.onThreadBlocked { thread -> ThreadQuickActionLogic.ruleMatches(rule, thread) }
+        },
+    )
 }
 
 enum class TopicTagType { Hot, Boiling, New }

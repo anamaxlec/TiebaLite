@@ -16,6 +16,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.flow.Flow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -30,7 +33,10 @@ import com.huanchengfly.tieba.post.ui.page.main.explore.LaunchedFabStateEffect
 import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
 import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemModifier
 import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemShape
+import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadQuickActionHost
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadQuickActionLogic
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadContentType
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
@@ -47,6 +53,7 @@ fun ConcernPage(
     viewModel: ConcernViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var quickActionThread by remember { mutableStateOf<ThreadItem?>(null) }
 
     LaunchedEffect(viewModel, refreshRequests, isRefreshTarget) {
         val requests = refreshRequests ?: return@LaunchedEffect
@@ -104,6 +111,7 @@ fun ConcernPage(
                         thread = thread,
                         readState = uiState.readStates[thread.id],
                         onClick = threadClickListeners.onClicked,
+                        onLongClick = { quickActionThread = thread },
                         onLike = viewModel::onThreadLikeClicked,
                         onClickReply = threadClickListeners.onReplyClicked,
                         onClickUser = threadClickListeners.onAuthorClicked,
@@ -115,4 +123,12 @@ fun ConcernPage(
             }
         }
     }
+
+    ThreadQuickActionHost(
+        thread = quickActionThread,
+        onDismissRequest = { quickActionThread = null },
+        onBlocked = { rule ->
+            viewModel.onThreadBlocked { thread -> ThreadQuickActionLogic.ruleMatches(rule, thread) }
+        },
+    )
 }

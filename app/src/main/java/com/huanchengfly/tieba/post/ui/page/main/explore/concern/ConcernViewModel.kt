@@ -100,6 +100,10 @@ class ConcernViewModel @Inject constructor(
         }
     }
 
+    fun onThreadBlocked(predicate: (ThreadItem) -> Boolean) {
+        _uiState.update { withReadState(it.copy(data = it.data.filterNot(predicate))) }
+    }
+
     private fun refreshInternal(cached: Boolean) = launchInVM(errorHandler) {
         var lastRequestUnix: Long? = null
         _uiState.update {

@@ -95,6 +95,12 @@ class ForumThreadListViewModel @AssistedInject constructor(
         }
     }
 
+    fun onThreadBlocked(predicate: (ThreadItem) -> Boolean) {
+        _uiState.update { state ->
+            withReadState(state.copy(threads = state.threads.map { if (predicate(it)) it.copy(blocked = true) else it }))
+        }
+    }
+
     private suspend fun loadInternal(sortType: Int, classifyId: Int?, forceNew: Boolean = false) {
         _uiState.update { it.copy(isRefreshing = true, sortType = sortType) }
         val data = if (type == ForumType.Latest) {

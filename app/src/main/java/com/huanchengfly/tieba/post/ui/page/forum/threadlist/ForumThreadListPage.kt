@@ -22,6 +22,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +54,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.models.ThreadReadUiState
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadQuickActionHost
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadQuickActionLogic
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadContentType
@@ -170,6 +175,7 @@ fun ForumThreadList(
     }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var quickActionThread by remember { mutableStateOf<ThreadItem?>(null) }
 
     PullToRefreshBox(
         isRefreshing = uiState.isRefreshing,
@@ -254,11 +260,20 @@ fun ForumThreadList(
                     onLikeClicked = viewModel::onThreadLikeClicked,
                     hideBlocked = hideBlocked,
                     readStates = uiState.readStates,
+                    onThreadLongClick = { quickActionThread = it },
                 )
             }
         }
     }
 }
+
+    ThreadQuickActionHost(
+        thread = quickActionThread,
+        onDismissRequest = { quickActionThread = null },
+        onBlocked = { rule ->
+            viewModel.onThreadBlocked { thread -> ThreadQuickActionLogic.ruleMatches(rule, thread) }
+        },
+    )
 }
 
 fun LazyListScope.forumThreadList(
@@ -267,6 +282,7 @@ fun LazyListScope.forumThreadList(
     onLikeClicked: (ThreadItem) -> Unit,
     hideBlocked: Boolean = false,
     readStates: Map<Long, ThreadReadUiState> = emptyMap(),
+    onThreadLongClick: ((ThreadItem) -> Unit)? = null,
 ) {
     // Top pinned block and regular feed block each form their own continuous segmented group.
     val outerH = M3EFeedTokens.OuterHorizontalPadding
@@ -313,6 +329,7 @@ fun LazyListScope.forumThreadList(
                         ),
                         readState = readStates[thread.id],
                         onClick = threadClickListeners.onClicked,
+                        onLongClick = onThreadLongClick?.let { callback -> { callback(thread) } },
                         onLike = onLikeClicked,
                         onClickReply = threadClickListeners.onReplyClicked,
                         onClickUser = threadClickListeners.onAuthorClicked,

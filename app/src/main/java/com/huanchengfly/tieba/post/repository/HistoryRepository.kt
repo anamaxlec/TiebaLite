@@ -16,6 +16,7 @@ import com.huanchengfly.tieba.post.core.database.model.ForumHistory
 import com.huanchengfly.tieba.post.core.database.model.History
 import com.huanchengfly.tieba.post.core.database.model.ThreadHistory
 import com.huanchengfly.tieba.post.core.database.model.UserProfile
+import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.utils.StringUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -108,6 +109,40 @@ class HistoryRepository @Inject constructor(
         threadHistoryDao.observeReadBaselines()
             .map { rows -> rows.associate { it.id to it.lastReplyNum } }
             .catch { emit(emptyMap()) }
+
+    /**
+     * Marks a feed thread as read up to its current reply count (without touching its resume floor).
+     */
+    suspend fun markThreadRead(thread: ThreadItem) {
+        if (!privacySettings.snapshot().keepHistory) return
+        withContext(NonCancellable) {
+            val (_, forumName, _) = thread.simpleForum
+            threadHistoryDao.upsert(
+                ThreadHistory(
+                    id = thread.id,
+                    avatar = thread.author.avatarUrl,
+                    name = thread.author.name,
+                    forum = forumName.takeIf { it.isNotBlank() },
+                    floor = 0,
+                    thumbnail = null,
+                    title = thread.title,
+                    isSeeLz = false,
+                    pid = 0L,
+                    timestamp = System.currentTimeMillis(),
+                    lastReplyNum = thread.replyNum,
+                )
+            )
+        }
+    }
+
+    /**
+     * Clears the read/resume history record of a thread.
+     */
+    suspend fun clearThreadRead(threadId: Long) {
+        withContext(NonCancellable) {
+            threadHistoryDao.deleteById(threadId)
+        }
+    }
 
     suspend fun saveHistory(history: History) {
         if (!privacySettings.snapshot().keepHistory) return

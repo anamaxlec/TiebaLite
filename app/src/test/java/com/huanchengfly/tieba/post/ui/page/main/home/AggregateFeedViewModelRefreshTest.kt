@@ -634,4 +634,20 @@ class AggregateFeedViewModelRefreshTest {
         vm.onForumFilterSelected("测试吧A")
         assertEquals("测试吧A", vm.uiState.value.selectedForumFilter)
     }
+
+    @Test
+    fun onThreadBlockedRemovesMatchingThreadsImmediately() = runTest(mainDispatcher) {
+        val forumRepo = mockk<ForumRepository>()
+        coEvery { forumRepo.loadPage(any(), any(), any(), any()) } returns ThreadItemList(
+            listOf(thread(1L, 300L), thread(2L, 200L), thread(3L, 100L)),
+            emptyList(),
+            hasMore = false,
+        )
+        val vm = createVm(forumRepo)
+        advanceUntilIdle()
+        assertEquals(3, vm.uiState.value.data.size)
+
+        vm.onThreadBlocked { it.id == 2L }
+        assertEquals(listOf(1L, 3L), vm.uiState.value.data.map { it.id })
+    }
 }

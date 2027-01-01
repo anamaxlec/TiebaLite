@@ -428,6 +428,14 @@ class AggregateFeedViewModel @Inject constructor(
         }
     }
 
+    /** Immediately removes threads matching a freshly created block rule from the current feed. */
+    fun onThreadBlocked(predicate: (ThreadItem) -> Boolean) {
+        rawItems = rawItems.filterNot(predicate)
+        _uiState.update { state ->
+            withReadState(state.copy(data = state.data.filterNot(predicate)))
+        }
+    }
+
     private fun startRefresh(
         silent: Boolean,
         allowAutoRetry: Boolean,

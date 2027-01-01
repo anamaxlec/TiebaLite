@@ -103,6 +103,16 @@ class HotViewModel @Inject constructor(
         }
     }
 
+    fun onThreadBlocked(predicate: (ThreadItem) -> Boolean) {
+        val state = currentState
+        val filtered = state.threads?.filterNot(predicate)
+        if (filtered != null && filtered !== state.threads) {
+            _uiState.update { withReadState(it.copy(threads = filtered)) }
+            val selectedTab = state.selectedTab
+            scope.launch { updateCache(selectedTab, filtered) }
+        }
+    }
+
     override fun createInitialState(): HotUiState {
         return HotUiState(isRefreshing = true, selectedTab = defaultTab)
     }

@@ -71,6 +71,9 @@ import com.huanchengfly.tieba.post.core.ui.theme.m3eFeedOuterHorizontalPadding
 import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
 import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemModifier
 import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemShape
+import com.huanchengfly.tieba.post.ui.models.ThreadItem
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadQuickActionHost
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadQuickActionLogic
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadContentType
@@ -96,6 +99,7 @@ fun AggregateFeedPage(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showCustomizeSheet by remember { mutableStateOf(false) }
+    var quickActionThread by remember { mutableStateOf<ThreadItem?>(null) }
     val customizeSheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
@@ -235,6 +239,7 @@ fun AggregateFeedPage(
                             thread = thread,
                             readState = uiState.readStates[thread.id],
                             onClick = threadClickListeners.onClicked,
+                            onLongClick = { quickActionThread = thread },
                             onLike = {},
                             onClickReply = threadClickListeners.onReplyClicked,
                             onClickUser = threadClickListeners.onAuthorClicked,
@@ -257,6 +262,14 @@ fun AggregateFeedPage(
             onMaxSharePercentSelected = viewModel::onMaxSharePercentSelected,
         )
     }
+
+    ThreadQuickActionHost(
+        thread = quickActionThread,
+        onDismissRequest = { quickActionThread = null },
+        onBlocked = { rule ->
+            viewModel.onThreadBlocked { thread -> ThreadQuickActionLogic.ruleMatches(rule, thread) }
+        },
+    )
 }
 
 @Composable
