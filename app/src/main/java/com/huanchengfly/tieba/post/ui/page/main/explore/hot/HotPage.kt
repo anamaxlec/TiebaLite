@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +81,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.itemsIndexed
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.trace
+import kotlinx.coroutines.flow.Flow
 
 private enum class HotType {
     TopicHeader, TopicList, ThreadTabs, Thread, PlaceHolder
@@ -93,10 +95,18 @@ fun HotPage(
     threadClickListeners: ThreadClickListeners,
     onHideFab: (Boolean) -> Unit,
     onNavigateHotTopic: (Destination.HotTopicDetail) -> Unit,
+    refreshRequests: Flow<Unit>? = null,
+    isRefreshTarget: Boolean = true,
     viewModel: HotViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isRefreshing = uiState.isRefreshing
+
+    LaunchedEffect(viewModel, refreshRequests, isRefreshTarget) {
+        val requests = refreshRequests ?: return@LaunchedEffect
+        if (!isRefreshTarget) return@LaunchedEffect
+        requests.collect { viewModel.onRefresh() }
+    }
     val error = uiState.error
 
     viewModel.uiEvent.collectCommonUiEventWithLifecycle()

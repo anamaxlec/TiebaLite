@@ -14,8 +14,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.flow.Flow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.arch.collectCommonUiEventWithLifecycle
@@ -40,9 +42,17 @@ fun ConcernPage(
     threadClickListeners: ThreadClickListeners,
     gridState: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
     onHideFab: (Boolean) -> Unit,
+    refreshRequests: Flow<Unit>? = null,
+    isRefreshTarget: Boolean = true,
     viewModel: ConcernViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(viewModel, refreshRequests, isRefreshTarget) {
+        val requests = refreshRequests ?: return@LaunchedEffect
+        if (!isRefreshTarget) return@LaunchedEffect
+        requests.collect { viewModel.onRefresh() }
+    }
     val isRefreshing = uiState.isRefreshing
     val isEmpty = uiState.isEmpty
     val error = uiState.error

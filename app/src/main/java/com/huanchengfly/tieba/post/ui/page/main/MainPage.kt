@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.main
 
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
@@ -247,6 +248,32 @@ fun MainPage(
     val navigationState = navigator.state
     val account = LocalAccount.current
     val loggedIn = account != null
+    val homeDoubleTapDetector = remember { HomeDoubleTapRefreshDetector() }
+
+    val onSelectMainDestination: (MainDestination) -> Unit = { dest ->
+        // Selecting any tab (including returning to Home) clears any pending Home first-tap.
+        homeDoubleTapDetector.reset()
+        navigator.navigate(key = dest)
+        if (dest === MainDestination.Notification && loggedIn) vm.onNavigateNotification()
+    }
+    val onReselectMainDestination: (MainDestination) -> Unit = { dest ->
+        if (dest === MainDestination.Home) {
+            val triggerRefresh = homeDoubleTapDetector.onHomeTap(
+                nowMs = SystemClock.uptimeMillis(),
+                isOnHome = navigationState.currentTopLevelKey == MainDestination.Home,
+            )
+            coroutineScope.emitGlobalEvent(
+                if (triggerRefresh) {
+                    GlobalEvent.DoubleTapRefresh(MainDestination.Home)
+                } else {
+                    GlobalEvent.ScrollToTop(MainDestination.Home)
+                }
+            )
+        } else {
+            homeDoubleTapDetector.reset()
+            coroutineScope.emitGlobalEvent(GlobalEvent.ScrollToTop(dest))
+        }
+    }
     // Boss-decided: bottom navigation always shows 4 tabs (Home / Forums / Notification / User)
     // regardless of login state; NotificationsPage renders an M3E login prompt when logged out.
     val mainDestinations: List<MainDestination> = remember { MainPageTopDestinations }
@@ -289,6 +316,9 @@ fun MainPage(
     // Ensure floating dock springs back into view whenever active destination changes
     LaunchedEffect(navigationState.currentKey) {
         floatingDockState.show()
+        if (navigationState.currentKey !== MainDestination.Home) {
+            homeDoubleTapDetector.reset()
+        }
     }
 
     // Immediately restore dock + search FAB when user disables scroll-to-hide (or reduces motion).
@@ -527,15 +557,8 @@ fun MainPage(
                     } else {
                         currentTopLevel
                     },
-                    onSelect = { item ->
-                        val dest = item.key as MainDestination
-                        navigator.navigate(key = dest)
-                        if (dest === MainDestination.Notification && loggedIn) vm.onNavigateNotification()
-                    },
-                    onReselect = { item ->
-                        val dest = item.key as MainDestination
-                        coroutineScope.emitGlobalEvent(GlobalEvent.ScrollToTop(dest))
-                    },
+                    onSelect = { item -> onSelectMainDestination(item.key as MainDestination) },
+                    onReselect = { item -> onReselectMainDestination(item.key as MainDestination) },
                     modifier = Modifier.align(Alignment.BottomCenter),
                     showLabels = !isWindowHeightCompact() && uiSettings.bottomNavLabel != NavigationLabel.NONE,
                     showLabelOnlyWhenSelected = uiSettings.bottomNavLabel == NavigationLabel.SELECTED,
@@ -554,13 +577,8 @@ fun MainPage(
                         items = mainDestinations,
                         userAvatar = userAvatar,
                         isSelected = { it === navigationState.currentTopLevelKey },
-                        onSelect = { dest ->
-                            navigator.navigate(key = dest)
-                            if (dest === MainDestination.Notification && loggedIn) vm.onNavigateNotification()
-                        },
-                        onReSelect = { dest ->
-                            coroutineScope.emitGlobalEvent(GlobalEvent.ScrollToTop(dest))
-                        },
+                        onSelect = onSelectMainDestination,
+                        onReSelect = onReselectMainDestination,
                         mainNavigationSuiteType = scaffoldState.layoutType,
                         navigationRailState = navigationRailState,
                         bottomNavLabel = uiSettings.bottomNavLabel,

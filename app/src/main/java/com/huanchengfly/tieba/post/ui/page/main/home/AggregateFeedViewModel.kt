@@ -291,6 +291,18 @@ class AggregateFeedViewModel @Inject constructor(
         )
     }
 
+    /**
+     * Double-tap on the Home bottom-bar item.
+     * Silently ignores the request while a refresh is already in flight (no reentry), and when
+     * there are no feed sources to refresh (guest empty state).
+     */
+    fun onReselectRefresh() {
+        val state = _uiState.value
+        if (state.isRefreshing || state.isInitialLoading) return
+        if (state.sourcePlan is AggregateFeedMerger.SourcePlan.GuestEmpty) return
+        refresh(forceReload = true)
+    }
+
     private fun startRefresh(
         silent: Boolean,
         allowAutoRetry: Boolean,

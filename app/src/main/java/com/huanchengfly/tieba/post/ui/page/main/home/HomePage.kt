@@ -17,6 +17,8 @@ import com.huanchengfly.tieba.post.core.ui.animation.LocalHeroTransitionCoordina
 import com.huanchengfly.tieba.post.core.ui.util.m3eSmoothScrollToTop
 import com.huanchengfly.tieba.post.ui.sharedForumAvatar
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
@@ -204,6 +206,7 @@ fun AggregateHomePage(
     val canvasColor = MaterialTheme.colorScheme.m3ePageCanvas
     val dockState = LocalM3EFloatingDockState.current
     val dockClearance = LocalM3EFloatingDockClearance.current
+    val refreshRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
 
     val pinnedForumsOrNull by viewModel.pinnedForums.collectAsStateWithLifecycle()
     val pinnedForums = pinnedForumsOrNull.orEmpty()
@@ -385,11 +388,7 @@ fun AggregateHomePage(
         }
     }
 
-    // Reselect handling: smoothly scroll active feed to top and restore the pill layer once at top.
-    com.huanchengfly.tieba.post.arch.onGlobalEvent<GlobalEvent.ScrollToTop>(
-        coroutineScope,
-        filter = { it.tag is MainDestination.Home },
-    ) {
+    val scrollHomeToTop: () -> Unit = {
         dockState?.show()
         settleJob?.cancel()
         coroutineScope.launch {
@@ -400,6 +399,23 @@ fun AggregateHomePage(
             }
             settleCollapseTo(0f)
         }
+    }
+
+    // Reselect handling: smoothly scroll active feed to top and restore the pill layer once at top.
+    com.huanchengfly.tieba.post.arch.onGlobalEvent<GlobalEvent.ScrollToTop>(
+        coroutineScope,
+        filter = { it.tag is MainDestination.Home },
+    ) {
+        scrollHomeToTop()
+    }
+
+    // Double-tap Home: scroll to top + refresh the currently active Home tab content.
+    com.huanchengfly.tieba.post.arch.onGlobalEvent<GlobalEvent.DoubleTapRefresh>(
+        coroutineScope,
+        filter = { it.tag is MainDestination.Home },
+    ) {
+        scrollHomeToTop()
+        refreshRequests.tryEmit(Unit)
     }
 
     val heroCoordinator = LocalHeroTransitionCoordinator.current
@@ -537,6 +553,8 @@ fun AggregateHomePage(
                                     threadClickListeners = threadClickListeners,
                                     gridState = gridState,
                                     onHideFab = {},
+                                    refreshRequests = refreshRequests,
+                                    isRefreshTarget = pagerState.currentPage == index,
                                 )
                             } else {
                                 GuestPromptFeedState(
@@ -553,6 +571,8 @@ fun AggregateHomePage(
                             onGoToForums = onGoToForums,
                             onSearchClicked = onSearchClicked,
                             onLoginClicked = onLoginClicked,
+                            refreshRequests = refreshRequests,
+                            isRefreshTarget = pagerState.currentPage == index,
                         )
 
                         AggregateTab.Hot -> HotPage(
@@ -561,6 +581,8 @@ fun AggregateHomePage(
                             threadClickListeners = threadClickListeners,
                             onNavigateHotTopic = { topic -> onNavigate(topic) },
                             onHideFab = {},
+                            refreshRequests = refreshRequests,
+                            isRefreshTarget = pagerState.currentPage == index,
                         )
                     }
                     }

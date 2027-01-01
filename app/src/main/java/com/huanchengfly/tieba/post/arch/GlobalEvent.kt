@@ -20,6 +20,9 @@ sealed interface GlobalEvent : UiEvent {
 
     class ScrollToTop(val tag: Any) : GlobalEvent
 
+    /** Double-tap on a bottom-bar item: scroll to top and refresh the active page content. */
+    class DoubleTapRefresh(val tag: Any) : GlobalEvent
+
     data class ReplySuccess(
         val threadId: Long,
         val newPostId: Long,

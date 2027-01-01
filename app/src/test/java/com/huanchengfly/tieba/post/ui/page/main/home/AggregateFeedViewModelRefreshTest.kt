@@ -17,6 +17,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -443,6 +444,42 @@ class AggregateFeedViewModelRefreshTest {
         assertNull(s.error)
         assertFalse(s.isInitialLoading)
         assertFalse(s.isRefreshing)
+    }
+
+    @Test
+    fun reselectRefreshIsIgnoredWhileRefreshInFlightAndRunsWhenIdle() = runTest(mainDispatcher) {
+        val forumRepo = mockk<ForumRepository>()
+        val invocation = AtomicInteger(0)
+        val gate = CompletableDeferred<Unit>()
+        coEvery { forumRepo.loadPage("测试吧A", 1, any(), true) } coAnswers {
+            val n = invocation.incrementAndGet()
+            if (n == 2) gate.await()
+            ThreadItemList(listOf(thread(n.toLong(), 1000L + n)), emptyList(), hasMore = true)
+        }
+        val vm = createVm(forumRepo)
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.isRefreshing)
+        val initialCalls = invocation.get()
+
+        vm.onReselectRefresh()
+        runCurrent()
+        assertTrue(vm.uiState.value.isRefreshing)
+        assertEquals(initialCalls + 1, invocation.get())
+
+        // Reentry while refreshing must not start a second fetch or restart the indicator.
+        vm.onReselectRefresh()
+        runCurrent()
+        assertEquals(initialCalls + 1, invocation.get())
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.isRefreshing)
+        val callsAfterFirst = invocation.get()
+
+        vm.onReselectRefresh()
+        advanceUntilIdle()
+        assertEquals(callsAfterFirst + 1, invocation.get())
+        assertFalse(vm.uiState.value.isRefreshing)
     }
 
     @Test

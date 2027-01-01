@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadContentType
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.DefaultEmptyScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Re:Source / Flare multi-pinned-forum aggregate feed page (`聚合` tab, index 0 on Home).
@@ -72,9 +74,17 @@ fun AggregateFeedPage(
     onSearchClicked: () -> Unit,
     onLoginClicked: () -> Unit,
     gridState: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
+    refreshRequests: Flow<Unit>? = null,
+    isRefreshTarget: Boolean = true,
     viewModel: AggregateFeedViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(viewModel, refreshRequests, isRefreshTarget) {
+        val requests = refreshRequests ?: return@LaunchedEffect
+        if (!isRefreshTarget) return@LaunchedEffect
+        requests.collect { viewModel.onReselectRefresh() }
+    }
     val plan = uiState.sourcePlan
     val outerH = m3eFeedOuterHorizontalPadding
     val cardGap = m3eFeedCardVerticalGap
