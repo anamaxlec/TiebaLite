@@ -19,6 +19,9 @@ data class PicItem(
     val picIndex: Int = 1,
     val originUrl: String,
     val postId: Long? = null,
+    val isGif: Boolean = false,
+    val isLongPic: Boolean = false,
+    val originSize: Int = 0,
 ) : Parcelable
 
 @Serializable

@@ -6,7 +6,42 @@ import com.huanchengfly.tieba.post.core.data.model.PicItem
 import com.huanchengfly.tieba.post.core.network.model.protos.Media
 import com.huanchengfly.tieba.post.core.network.model.protos.Post
 import com.huanchengfly.tieba.post.ui.common.PicContentRender
+import com.huanchengfly.tieba.post.ui.page.photoview.SubsamplingGeometry
 import com.huanchengfly.tieba.post.utils.ImageUtil
+
+private fun isGifUrl(url: String): Boolean {
+    val path = url.substringBefore('?').substringBefore('#')
+    return path.endsWith(".gif", ignoreCase = true)
+}
+
+private fun isLongDimensions(width: Int, height: Int): Boolean =
+    SubsamplingGeometry.isLongImage(width, height)
+
+private fun PicContentRender.toPicItem(postId: Long, picIndex: Int): PicItem {
+    val longPic = isLongPic || dimensions?.let { isLongDimensions(it.width, it.height) } == true
+    return PicItem(
+        picId = picId,
+        picIndex = picIndex,
+        originUrl = originUrl,
+        postId = postId,
+        isGif = isGifUrl(originUrl) || isGifUrl(picUrl),
+        isLongPic = longPic,
+        originSize = originSize,
+    )
+}
+
+private fun Media.toPicItem(picIndex: Int): PicItem {
+    val longPic = isLongPic == 1 || isLongDimensions(width, height)
+    return PicItem(
+        picId = ImageUtil.getPicId(originPic),
+        picIndex = picIndex,
+        originUrl = originPic,
+        postId = postId,
+        isGif = isGifUrl(originPic) || isGifUrl(bigPic) || isGifUrl(srcPic),
+        isLongPic = longPic,
+        originSize = originSize,
+    )
+}
 
 fun getPhotoViewData(
     post: Post,
@@ -26,14 +61,7 @@ fun getPhotoViewData(
             seeLz = seeLz,
             originUrl = content.originUrl,
         ),
-        picItems = listOf(
-            PicItem(
-                picId = content.picId,
-                picIndex = 1,
-                originUrl = content.originUrl,
-                postId = post.id
-            )
-        )
+        picItems = listOf(content.toPicItem(postId = post.id, picIndex = 1))
     )
 }
 
@@ -58,12 +86,7 @@ fun getPhotoViewData(
             originUrl = media.originPic
         ),
         picItems = medias.mapIndexed { mediaIndex, mediaItem ->
-            PicItem(
-                picId = ImageUtil.getPicId(mediaItem.originPic),
-                picIndex = mediaIndex + 1,
-                originUrl = mediaItem.originPic,
-                postId = mediaItem.postId
-            )
+            mediaItem.toPicItem(picIndex = mediaIndex + 1)
         },
         index = index
     )

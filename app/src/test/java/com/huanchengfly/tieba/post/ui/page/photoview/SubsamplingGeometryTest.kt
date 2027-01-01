@@ -189,6 +189,110 @@ class SubsamplingGeometryTest {
     }
 
     @Test
+    fun basePreviewStaysAtFitAndTilesStartOnlyWhenZoomedOrBlurry() {
+        // Long image 1080x20000, base preview sampled to ~1024 longest side, displayed in 130x2400 box.
+        assertFalse(
+            SubsamplingGeometry.shouldDecodeTiles(
+                baseWidth = 54,
+                baseHeight = 1000,
+                imageWidth = 1080,
+                imageHeight = 20_000,
+                dstWidthPx = 130f,
+                dstHeightPx = 2400f,
+                scale = 1f,
+            )
+        )
+        // Zooming in enough triggers tiles.
+        assertTrue(
+            SubsamplingGeometry.shouldDecodeTiles(
+                baseWidth = 54,
+                baseHeight = 1000,
+                imageWidth = 1080,
+                imageHeight = 20_000,
+                dstWidthPx = 130f,
+                dstHeightPx = 2400f,
+                scale = 2f,
+            )
+        )
+        // A base decode already at full source resolution never needs tiles.
+        assertFalse(
+            SubsamplingGeometry.shouldDecodeTiles(
+                baseWidth = 800,
+                baseHeight = 600,
+                imageWidth = 800,
+                imageHeight = 600,
+                dstWidthPx = 1000f,
+                dstHeightPx = 1500f,
+                scale = 4f,
+            )
+        )
+        // When the base preview is larger than the zoomed display, no tiles are needed.
+        assertFalse(
+            SubsamplingGeometry.shouldDecodeTiles(
+                baseWidth = 1024,
+                baseHeight = 1024,
+                imageWidth = 5000,
+                imageHeight = 5000,
+                dstWidthPx = 1080f,
+                dstHeightPx = 1080f,
+                scale = 1.5f,
+            )
+        )
+        // Invalid inputs degrade to base-only instead of spawning decodes.
+        assertFalse(SubsamplingGeometry.shouldDecodeTiles(0, 100, 100, 100, 100f, 100f, 2f))
+        assertFalse(SubsamplingGeometry.shouldDecodeTiles(10, 10, 100, 100, 0f, 100f, 2f))
+    }
+
+    @Test
+    fun visibleTilesCanBeCappedToClosestTilesAroundViewportCenter() {
+        val capped = SubsamplingGeometry.visibleTiles(
+            imageWidth = 1080,
+            imageHeight = 20_000,
+            boxWidthPx = 130f,
+            boxHeightPx = 2400f,
+            viewportWidthPx = 1080f,
+            viewportHeightPx = 2400f,
+            scale = 1f,
+            translationX = 0f,
+            translationY = 0f,
+            maxTiles = 10,
+        )
+        assertEquals(10, capped.size)
+        assertTrue(capped.size <= SubsamplingGeometry.MAX_VISIBLE_TILES)
+        capped.forEach {
+            assertTrue(it.left >= 0 && it.right <= 1080 && it.top >= 0 && it.bottom <= 20_000)
+        }
+        assertTrue(
+            SubsamplingGeometry.visibleTiles(
+                imageWidth = 1080,
+                imageHeight = 20_000,
+                boxWidthPx = 130f,
+                boxHeightPx = 2400f,
+                viewportWidthPx = 1080f,
+                viewportHeightPx = 2400f,
+                scale = 1f,
+                translationX = 0f,
+                translationY = 0f,
+                maxTiles = 0,
+            ).isEmpty()
+        )
+    }
+
+    @Test
+    fun exifRotationOnlySupportsLosslessRotations() {
+        assertEquals(0, SubsamplingGeometry.rotationDegreesForExif(0))
+        assertEquals(0, SubsamplingGeometry.rotationDegreesForExif(1))
+        assertEquals(180, SubsamplingGeometry.rotationDegreesForExif(3))
+        assertEquals(90, SubsamplingGeometry.rotationDegreesForExif(6))
+        assertEquals(270, SubsamplingGeometry.rotationDegreesForExif(8))
+        // Mirrored / transposed variants must fall back to the normal Coil painter.
+        listOf(2, 4, 5, 7).forEach { orientation ->
+            assertNull(SubsamplingGeometry.rotationDegreesForExif(orientation))
+        }
+        assertNull(SubsamplingGeometry.rotationDegreesForExif(99))
+    }
+
+    @Test
     fun tileRectAndCountHandleEdgesAndInvalidInputs() {
         assertEquals(6, SubsamplingGeometry.tileCount(1080, 1000, tileSize = 512))
         assertEquals(0, SubsamplingGeometry.tileCount(0, 1000))

@@ -262,6 +262,13 @@ fun VideoPlayer(
         }
     }
 
+    // Entering PiP removes/overlays the gesture layer; always end any active long-press boost.
+    LaunchedEffect(pipState.isInPictureInPictureMode) {
+        if (pipState.isInPictureInPictureMode) {
+            gestureState.onLongPressBoostEnd()
+        }
+    }
+
     Grid(config = gridConfig, modifier = modifier) {
         Box(
             modifier = Modifier
@@ -554,7 +561,12 @@ private fun PictureInPictureButton(
                 pipState.openPictureInPictureSettings()
             } else {
                 gestureState?.hideControls()
-                pipState.enterPictureInPictureMode()
+                // enterPictureInPictureMode() reports failure via `false` (it does not throw for a
+                // rejected PiP request), so restore the controls whenever it did not actually enter.
+                val entered = runCatching { pipState.enterPictureInPictureMode() }.getOrDefault(false)
+                if (!entered) {
+                    gestureState?.showControls(autoHide = false)
+                }
             }
         },
         icon = Icons.Rounded.PictureInPictureAlt,

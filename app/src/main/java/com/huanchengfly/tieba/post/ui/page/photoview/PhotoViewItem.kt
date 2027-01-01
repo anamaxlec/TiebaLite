@@ -24,5 +24,10 @@ data class PhotoViewItem(
         originUrl = item.originUrl,
         overallIndex = overallIndex,
         postId = item.postId ?: 0,
+        isSubsampling = SubsamplingGeometry.shouldSubsample(
+            isGif = item.isGif,
+            isLongPic = item.isLongPic,
+            originByteSize = item.originSize,
+        ),
     )
 }

@@ -164,6 +164,13 @@ fun PbContent.getPicSize(): IntSize? {
     return null
 }
 
+/** Falls back to the structured width/height fields when [bsize] is missing or malformed. */
+fun PbContent.getPicFallbackSize(): IntSize? {
+    val w = width
+    val h = height
+    return if (w > 0 && h > 0) IntSize(w, h) else null
+}
+
 private val PureTextType = arrayOf(0, 9, 27, 35/*传送门?*/, 40)
 
 // 显示为贴吧链接实际是外部链接, 这种情况应直接标记为恶意链接
@@ -220,10 +227,11 @@ fun List<PbContent>.buildRenders(imageLoadType: Int): ImmutableList<PbContentRen
                             picUrl = it.getPicUrl(imageLoadType),
                             originUrl = it.originSrc,
                             originSize = it.originSize,
-                            dimensions = it.getPicSize(),
+                            dimensions = it.getPicSize() ?: it.getPicFallbackSize(),
                             picId = ImageUtil.getPicId(
                                 it.originSrc.ifEmpty { it.getPicUrl(imageLoadType) }
                             ),
+                            isLongPic = it.isLongPic != 0,
                         )
                     )
                 }
@@ -285,8 +293,9 @@ fun List<PbContent>.buildRenders(imageLoadType: Int): ImmutableList<PbContentRen
                             picUrl = it.src,
                             originUrl = it.src,
                             originSize = it.originSize,
-                            dimensions = it.getPicSize(),
-                            picId = ImageUtil.getPicId(it.src)
+                            dimensions = it.getPicSize() ?: it.getPicFallbackSize(),
+                            picId = ImageUtil.getPicId(it.src),
+                            isLongPic = it.isLongPic != 0,
                         )
                     )
                 }

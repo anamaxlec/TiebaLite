@@ -16,10 +16,14 @@ object SubsamplingGeometry {
     const val TILE_SIZE = 512
     const val MAX_BASE_DIMENSION = 1024
     const val MAX_TILE_DECODE_DIMENSION = 1024
+    const val MAX_FALLBACK_DECODE_DIMENSION = 2048
+    const val MAX_VISIBLE_TILES = 24
     const val MAX_IMAGE_SIDE = 100_000
     const val MAX_IMAGE_PIXELS = 200_000_000L
     const val LARGE_IMAGE_BYTES = 2 * 1024 * 1024
     private const val MAX_SAMPLE_SIZE = 64
+    private const val BASE_PREVIEW_FIT_SCALE = 1.05f
+    private const val BASE_PREVIEW_MAX_UPSCALE = 2.5f
 
     data class FloatRect(
         val left: Float,
@@ -64,6 +68,51 @@ object SubsamplingGeometry {
         if (width <= 0 || height <= 0) return false
         if (width > MAX_IMAGE_SIDE || height > MAX_IMAGE_SIDE) return false
         return width.toLong() * height.toLong() <= MAX_IMAGE_PIXELS
+    }
+
+    /**
+     * Whether the base preview should be replaced/augmented with per-tile decodes.
+     *
+     * At fit / low zoom the base bitmap already spans the viewport; decoding every intersecting
+     * tile there would launch dozens of region decodes for no visible gain. Tiles are only decoded
+     * once the user zooms enough that the base preview becomes noticeably blurred. Images whose
+     * base decode is already full resolution never need tiles at all.
+     */
+    fun shouldDecodeTiles(
+        baseWidth: Int,
+        baseHeight: Int,
+        imageWidth: Int,
+        imageHeight: Int,
+        dstWidthPx: Float,
+        dstHeightPx: Float,
+        scale: Float,
+        maxBaseUpscale: Float = BASE_PREVIEW_MAX_UPSCALE,
+    ): Boolean {
+        if (baseWidth <= 0 || baseHeight <= 0 || imageWidth <= 0 || imageHeight <= 0 ||
+            dstWidthPx <= 0f || dstHeightPx <= 0f || !dstWidthPx.isFinite() || !dstHeightPx.isFinite()
+        ) {
+            return false
+        }
+        if (baseWidth >= imageWidth && baseHeight >= imageHeight) return false
+        val safeScale = if (scale.isFinite() && scale > 0f) scale else 1f
+        if (safeScale <= BASE_PREVIEW_FIT_SCALE) return false
+        val upscaleX = dstWidthPx * safeScale / baseWidth
+        val upscaleY = dstHeightPx * safeScale / baseHeight
+        val upscale = max(upscaleX, upscaleY)
+        return upscale.isFinite() && upscale > maxBaseUpscale
+    }
+
+    /**
+     * Maps EXIF orientation to clockwise rotation for the supported lossless cases.
+     * Mirrored / transposed orientations (2, 4, 5, 7) return null so the caller can cleanly
+     * fall back to the normal Coil painter instead of rendering a wrongly oriented image.
+     */
+    fun rotationDegreesForExif(orientation: Int): Int? = when (orientation) {
+        0, 1 -> 0
+        3 -> 180
+        6 -> 90
+        8 -> 270
+        else -> null
     }
 
     fun tileCount(imageWidth: Int, imageHeight: Int, tileSize: Int = TILE_SIZE): Int {
@@ -193,8 +242,9 @@ object SubsamplingGeometry {
         translationX: Float,
         translationY: Float,
         tileSize: Int = TILE_SIZE,
+        maxTiles: Int = Int.MAX_VALUE,
     ): List<TileRect> {
-        if (tileSize <= 0 || imageWidth <= 0 || imageHeight <= 0) return emptyList()
+        if (tileSize <= 0 || imageWidth <= 0 || imageHeight <= 0 || maxTiles <= 0) return emptyList()
         val src = visibleSourceRect(
             imageWidth, imageHeight, boxWidthPx, boxHeightPx,
             viewportWidthPx, viewportHeightPx, scale, translationX, translationY,
@@ -213,6 +263,13 @@ object SubsamplingGeometry {
                 tileRect(col, row, imageWidth, imageHeight, tileSize)?.let(result::add)
             }
         }
-        return result
+        if (result.size <= maxTiles) return result
+        val centerX = (src.left + src.right) * 0.5f
+        val centerY = (src.top + src.bottom) * 0.5f
+        return result.sortedBy { tile ->
+            val dx = (tile.left + tile.right) * 0.5f - centerX
+            val dy = (tile.top + tile.bottom) * 0.5f - centerY
+            dx * dx + dy * dy
+        }.take(maxTiles)
     }
 }

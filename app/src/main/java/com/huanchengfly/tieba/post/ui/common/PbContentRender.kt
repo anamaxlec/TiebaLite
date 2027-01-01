@@ -135,6 +135,7 @@ value class TextContentRender(val value: AnnotatedString) : PbContentRender {
     val dimensions: IntSize?,
     val picId: String,
     val photoViewData: PhotoViewData? = null,
+    val isLongPic: Boolean = false,
 ) : PbContentRender {
 
     @Composable
@@ -162,8 +163,9 @@ value class TextContentRender(val value: AnnotatedString) : PbContentRender {
         dimensions: IntSize? = this.dimensions,
         picId: String = this.picId,
         photoViewData: PhotoViewData? = this.photoViewData,
+        isLongPic: Boolean = this.isLongPic,
     ): PicContentRender {
-        return PicContentRender(picUrl,  originUrl, originSize, dimensions, picId, photoViewData)
+        return PicContentRender(picUrl, originUrl, originSize, dimensions, picId, photoViewData, isLongPic)
     }
 
     override fun toString(): String = PbContentRender.MEDIA_PICTURE

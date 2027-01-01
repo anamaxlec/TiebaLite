@@ -164,6 +164,41 @@ class ThreadViewModelResumeTest {
     }
 
     @Test
+    fun resumeRestoringSeeLzClearsOnlyAuthorFilter() = runTest(dispatcher) {
+        val threadRepo = mockk<PbPageRepository>()
+        coEvery {
+            threadRepo.pbPage(any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } returns pageResponse("标题", 10)
+
+        val vm = createVm(threadRepo)
+        runCurrent()
+
+        val author = UserData(
+            id = 42L,
+            name = "层主",
+            nameShow = "层主",
+            showBothName = false,
+            avatarUrl = "",
+            portrait = "",
+            ip = "",
+            levelId = 1,
+            bawuType = null,
+            isLz = false,
+        )
+        vm.onOnlyAuthorSelected(author)
+        assertTrue(vm.uiState.value.onlyAuthor.isActive)
+        assertFalse(vm.uiState.value.seeLz)
+
+        vm.onResumeReading(
+            ThreadFloorHistoryPojo(floor = 10, pid = 999L, isSeeLz = true)
+        )
+        runCurrent()
+
+        assertTrue(vm.uiState.value.seeLz)
+        assertFalse("restoring seeLz must clear only-author filter", vm.uiState.value.onlyAuthor.isActive)
+    }
+
+    @Test
     fun onSaveHistoryUsesNullBaselineWhenThreadReplyNumIsZero() = runTest(dispatcher) {
         val author = UserData(
             id = 7L,

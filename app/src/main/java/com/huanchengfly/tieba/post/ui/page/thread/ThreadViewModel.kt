@@ -612,8 +612,15 @@ class ThreadViewModel @AssistedInject constructor(
         if (decision.needsReload) {
             // Sync seeLz together with a forced load: even if the initial/refresh page request is
             // still in flight, the resume request supersedes it instead of being silently dropped.
-            if (decision.seeLz != state.seeLz) {
-                _uiState.update { it.copy(seeLz = decision.seeLz) }
+            // Restoring "only LZ" is mutually exclusive with the client-side "only TA" filter.
+            val clearOnlyAuthor = decision.seeLz && state.onlyAuthor.isActive
+            if (decision.seeLz != state.seeLz || clearOnlyAuthor) {
+                _uiState.update {
+                    it.copy(
+                        seeLz = decision.seeLz,
+                        onlyAuthor = if (decision.seeLz) OnlyAuthorFilter() else it.onlyAuthor,
+                    )
+                }
             }
             requestLoad(0, postId = decision.targetPid, force = true)
         }

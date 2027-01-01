@@ -262,8 +262,11 @@ private suspend fun PointerInputScope.detectMediaPlayerGesture(
             onDoubleTap = onDoubleTap,
             onLongPress = { onLongPress() },
             onPress = {
-                tryAwaitRelease()
-                onPressFinish()
+                try {
+                    tryAwaitRelease()
+                } finally {
+                    onPressFinish()
+                }
             }
         )
     }

@@ -1,8 +1,11 @@
 package com.huanchengfly.tieba.post.ui.page.photoview
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -91,6 +94,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.lerp
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.media3.common.MimeTypes
 import coil3.compose.AsyncImagePainter
@@ -114,6 +118,8 @@ import com.huanchengfly.tieba.post.core.network.model.isLongPic
 import com.huanchengfly.tieba.post.core.ui.photoview.PhotoLaunchSource
 import com.huanchengfly.tieba.post.core.ui.photoview.PhotoViewerController
 import com.huanchengfly.tieba.post.core.ui.photoview.PhotoViewerRequest
+import com.huanchengfly.tieba.post.core.ui.util.PermissionUtils
+import com.huanchengfly.tieba.post.core.ui.util.PermissionUtils.askPermission
 import com.huanchengfly.tieba.post.core.ui.util.findActivity
 import com.huanchengfly.tieba.post.core.ui.util.queryPhotoEditors
 import com.huanchengfly.tieba.post.core.ui.util.toShareIntent
@@ -305,10 +311,15 @@ private fun PhotoViewerOverlayContent(
     var loadingMore by remember(request.id) { mutableStateOf(false) }
     var batchSaveProgress by remember(request.id) { mutableStateOf<ImageBatchSaveLogic.BatchProgress?>(null) }
     var batchSaveJob by remember(request.id) { mutableStateOf<Job?>(null) }
+    var permissionRequestInFlight by remember(request.id) { mutableStateOf(false) }
 
-    val startSaveAll: () -> Unit = {
+    val startSaveAll: () -> Unit = startSave@{
         val urls = ImageBatchSaveLogic.distinctUrls(items.map { it.originUrl })
-        if (urls.isNotEmpty() && batchSaveJob?.isActive != true) {
+        if (urls.isEmpty() || batchSaveJob?.isActive == true || permissionRequestInFlight) {
+            return@startSave
+        }
+        val beginSave: () -> Unit = begin@{
+            if (batchSaveJob?.isActive == true) return@begin
             val initial = ImageBatchSaveLogic.start(urls.size)
             batchSaveProgress = initial
             batchSaveJob = coroutineScope.launch {
@@ -330,8 +341,43 @@ private fun PhotoViewerOverlayContent(
                     val summary = ImageBatchSaveLogic.summary(progress)
                     context.toastShort(R.string.save_all_cancelled, summary.saved, summary.total)
                     throw e
+                } catch (e: Exception) {
+                    val summary = ImageBatchSaveLogic.summary(progress)
+                    context.toastShort(R.string.save_all_failed, summary.saved, summary.total)
                 } finally {
                     batchSaveProgress = null
+                }
+            }
+        }
+        val needsLegacyStoragePermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            ) != PackageManager.PERMISSION_GRANTED
+        if (!needsLegacyStoragePermission) {
+            beginSave()
+        } else {
+            // Android 9 and below need the runtime storage permission before writing to Pictures.
+            permissionRequestInFlight = true
+            coroutineScope.launch {
+                try {
+                    val permissionResult = try {
+                        context.askPermission(
+                            R.string.save_all_permission_tip,
+                            Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        null
+                    }
+                    if (permissionResult is PermissionUtils.Result.Grant) {
+                        beginSave()
+                    } else {
+                        context.toastShort(R.string.save_all_permission_required)
+                    }
+                } finally {
+                    permissionRequestInFlight = false
                 }
             }
         }

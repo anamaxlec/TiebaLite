@@ -229,6 +229,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 import com.huanchengfly.tieba.post.core.ui.R as CoreUiR
 
 
@@ -278,6 +279,18 @@ private fun LazyListState.middleVisiblePost(uiState: ThreadUiState): PostData? =
     return uiState.data.fastFirstOrNull { p -> p.id == postId } ?: uiState.firstPost
 }
 
+/** Fresh LazyColumn layout for event collectors that captured composition-local values. */
+private fun ThreadUiState.toJumpLayout(): ThreadJumpLogic.Layout {
+    val onlyAuthorId = onlyAuthor.authorId
+    return ThreadJumpLogic.Layout(
+        hasFirstPost = ThreadFilterLogic.filterFirstPost(firstPost, onlyAuthorId) != null,
+        hasHeader = thread != null,
+        hasPrevious = pageData.hasPrevious,
+        isDescending = sortType == ThreadSortType.BY_DESC,
+        latestPostsCount = latestPosts?.let { ThreadFilterLogic.filterPosts(it, onlyAuthorId).size } ?: 0,
+    )
+}
+
 @Composable
 fun ThreadPage(
     navKey: Destination.Thread,
@@ -305,6 +318,23 @@ fun ThreadPage(
     val lazyListState = rememberLazyListState()
     var showSearchBar by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    val onlyAuthorId = state.onlyAuthor.authorId
+    val filteredFirstPost = remember(state.firstPost, onlyAuthorId) {
+        ThreadFilterLogic.filterFirstPost(state.firstPost, onlyAuthorId)
+    }
+    val filteredPosts = remember(state.data, onlyAuthorId) {
+        ThreadFilterLogic.filterPosts(state.data, onlyAuthorId)
+    }
+    val filteredLatestPosts = remember(state.latestPosts, onlyAuthorId) {
+        state.latestPosts?.let { ThreadFilterLogic.filterPosts(it, onlyAuthorId) }
+    }
+    val jumpLayout = ThreadJumpLogic.Layout(
+        hasFirstPost = filteredFirstPost != null,
+        hasHeader = state.thread != null,
+        hasPrevious = state.pageData.hasPrevious,
+        isDescending = state.sortType == ThreadSortType.BY_DESC,
+        latestPostsCount = filteredLatestPosts?.size ?: 0,
+    )
     val useStickyHeader = LocalHabitSettings.current.stickyHeader
     val useStickyHeaderWorkaround = useStickyHeaderWorkaround()
     val topAppBarScrollBehavior = if (useStickyHeader) {
@@ -344,8 +374,16 @@ fun ThreadPage(
 
             // Workaround for broken scroll position preservation
             is ThreadUiEvent.LoadPreviousSuccess -> {
-                val nonDataItems = if (state.pageData.hasPrevious) 3 else 2 // FirstPost + StickyHeader + PreviousButton
-                lazyListState.scrollToItem(nonDataItems + it.previousIndex, it.offset)
+                // This collector lives in a LaunchedEffect, so composition-local filtered lists
+                // would be stale here; derive the layout from the latest state snapshot instead.
+                val current = state
+                val layout = current.toJumpLayout()
+                val filtered = ThreadFilterLogic.filterPosts(current.data, current.onlyAuthor.authorId)
+                val anchorId = current.data.getOrNull(it.previousIndex)?.id
+                val filteredIndex = anchorId?.let { id -> filtered.fastIndexOf { p -> p.id == id } } ?: -1
+                val targetIndex = ThreadJumpLogic.postItemIndex(layout, filteredIndex)
+                    ?: (ThreadJumpLogic.postListStartIndex(layout) + it.previousIndex)
+                lazyListState.scrollToItem(targetIndex, it.offset)
             }
 
             is ThreadUiEvent.LoadSuccess -> {
@@ -384,9 +422,10 @@ fun ThreadPage(
         if (postId == state.firstPost?.id) {
             lazyListState.scrollToTop(scrollBehavior = topAppBarScrollBehavior)
         } else {
-            val index = withContext(Dispatchers.Default) { state.data.fastIndexOf { it.id == postId } }
-            if (index != -1) {
-                lazyListState.animateScrollToItem(index + 1/* First post */)
+            val index = withContext(Dispatchers.Default) { filteredPosts.fastIndexOf { it.id == postId } }
+            val targetIndex = ThreadJumpLogic.postItemIndex(jumpLayout, index)
+            if (targetIndex != null) {
+                lazyListState.animateScrollToItem(targetIndex)
             } else {
                 viewModel.requestLoad(0, postId)
             }
@@ -466,6 +505,11 @@ fun ThreadPage(
 
     // Only modal bottom sheets intercept Back. Normal ThreadPage browsing must never swallow Back
     // so Android 14-16 Predictive Back finger-tracking pop remains active on every Thread visit.
+    // While the in-thread search bar is open, system Back collapses it instead of leaving the page.
+    BackHandler(enabled = showSearchBar) {
+        showSearchBar = false
+        searchQuery = ""
+    }
     BackHandler(enabled = bottomSheetState.isVisible, onBack = onBackPressedCallback)
 
     val preview = navKey.preview
@@ -594,16 +638,14 @@ fun ThreadPage(
         ) {
                 // Draw list first so floating toolbar & FAB layer above content
                 val contentPadding = padding.fixedTopBarPadding()
+                val density = LocalDensity.current
+                val searchJumpScrollOffset = with(density) {
+                    -((contentPadding.calculateTopPadding() + 112.dp).toPx()).roundToInt()
+                }
                 var highlightedPostId by remember { mutableStateOf<Long?>(null) }
                 var pendingHighlightPostId by remember { mutableStateOf<Long?>(null) }
                 val reduceMotion = rememberM3EReduceMotion()
-                val onlyAuthorId = state.onlyAuthor.authorId
-                val filteredFirstPost = remember(state.firstPost, onlyAuthorId) {
-                    ThreadFilterLogic.filterFirstPost(state.firstPost, onlyAuthorId)
-                }
-                val filteredSearchPosts = remember(state.data, onlyAuthorId) {
-                    ThreadFilterLogic.filterPosts(state.data, onlyAuthorId)
-                }
+                val filteredSearchPosts = filteredPosts
                 val searchMatches = remember(filteredFirstPost, filteredSearchPosts, searchQuery) {
                     ThreadSearchLogic.findMatches(filteredFirstPost, filteredSearchPosts, searchQuery)
                 }
@@ -612,22 +654,19 @@ fun ThreadPage(
                 val jumpToSearchMatch: (Int) -> Unit = { index ->
                     val match = searchMatches.getOrNull(index)
                     if (match != null) {
-                        val headerOffset = if (state.pageData.hasPrevious) 3 else 2
-                        val postIndex = if (match.isFirstPost || filteredFirstPost == null) {
-                            0
+                        val postIndex = if (match.isFirstPost) {
+                            if (filteredFirstPost != null) 0 else null
                         } else {
-                            filteredSearchPosts.indexOfFirst { it.id == match.postId }
-                                .takeIf { it >= 0 }?.plus(headerOffset)
+                            val filteredIndex = filteredSearchPosts.indexOfFirst { it.id == match.postId }
+                            ThreadJumpLogic.postItemIndex(jumpLayout, filteredIndex)
                         }
                         if (postIndex != null) {
                             highlightedPostId = match.postId
                             coroutineScope.launch {
-                                if (postIndex == 0) {
-                                    if (reduceMotion) lazyListState.scrollToItem(0)
-                                    else lazyListState.animateScrollToItem(0)
+                                if (reduceMotion) {
+                                    lazyListState.scrollToItem(postIndex, searchJumpScrollOffset)
                                 } else {
-                                    if (reduceMotion) lazyListState.scrollToItem(postIndex)
-                                    else lazyListState.animateScrollToItem(postIndex)
+                                    lazyListState.animateScrollToItem(postIndex, searchJumpScrollOffset)
                                 }
                             }
                         }
@@ -675,15 +714,25 @@ fun ThreadPage(
                 }
 
                 // After cross-page load brings target post into view, smoothly scroll & highlight it.
-                LaunchedEffect(state.data, pendingHighlightPostId) {
+                LaunchedEffect(state.data, filteredPosts, filteredFirstPost, jumpLayout, pendingHighlightPostId) {
                     val targetId = pendingHighlightPostId ?: return@LaunchedEffect
-                    val index = withContext(Dispatchers.Default) { state.data.fastIndexOf { it.id == targetId } }
-                    if (index != -1) {
-                        val headerOffset = if (state.pageData.hasPrevious) 3 else 2
-                        if (reduceMotion) lazyListState.scrollToItem(index + headerOffset)
-                        else lazyListState.animateScrollToItem(index + headerOffset)
+                    val targetIndex = if (filteredFirstPost?.id == targetId) {
+                        0
+                    } else {
+                        val index = withContext(Dispatchers.Default) { filteredPosts.fastIndexOf { it.id == targetId } }
+                        ThreadJumpLogic.postItemIndex(jumpLayout, index)
+                    }
+                    if (targetIndex != null) {
+                        if (reduceMotion) lazyListState.scrollToItem(targetIndex)
+                        else lazyListState.animateScrollToItem(targetIndex)
                         highlightedPostId = targetId
                         pendingHighlightPostId = null
+                    } else if (state.onlyAuthor.isActive &&
+                        (state.firstPost?.id == targetId || state.data.fastFirstOrNull { it.id == targetId } != null)
+                    ) {
+                        // The target floor is hidden by the client-side "only TA" filter; clear it
+                        // so the next recomposition can locate and scroll to the floor.
+                        viewModel.onClearOnlyAuthor()
                     }
                 }
 
@@ -812,15 +861,31 @@ fun ThreadPage(
                             if (needsReload) {
                                 pendingHighlightPostId = targetPid
                             } else {
-                                val index = withContext(Dispatchers.Default) { state.data.fastIndexOf { it.id == targetPid } }
-                                if (index != -1) {
-                                    val headerOffset = if (state.pageData.hasPrevious) 3 else 2
-                                    if (reduceMotion) lazyListState.scrollToItem(index + headerOffset)
-                                    else lazyListState.animateScrollToItem(index + headerOffset)
+                                val targetIndex = withContext(Dispatchers.Default) {
+                                    if (filteredFirstPost?.id == targetPid) {
+                                        0
+                                    } else {
+                                        val index = filteredPosts.fastIndexOf { it.id == targetPid }
+                                        ThreadJumpLogic.postItemIndex(jumpLayout, index)
+                                    }
+                                }
+                                if (targetIndex != null) {
+                                    if (reduceMotion) lazyListState.scrollToItem(targetIndex)
+                                    else lazyListState.animateScrollToItem(targetIndex)
                                     highlightedPostId = targetPid
                                 } else {
                                     pendingHighlightPostId = targetPid
-                                    viewModel.requestLoad(0, targetPid)
+                                    val hiddenByOnlyAuthor = state.onlyAuthor.isActive && (
+                                        state.firstPost?.id == targetPid ||
+                                            state.data.fastFirstOrNull { it.id == targetPid } != null
+                                    )
+                                    if (hiddenByOnlyAuthor) {
+                                        // Target floor is already loaded but hidden by the "only TA"
+                                        // filter: clear it and let pendingHighlight scroll on recompose.
+                                        viewModel.onClearOnlyAuthor()
+                                    } else {
+                                        viewModel.requestLoad(0, targetPid)
+                                    }
                                 }
                             }
                         }
@@ -1185,6 +1250,11 @@ fun ThreadPage(
                                 Text(
                                     text = stringResource(R.string.thread_only_author_clear),
                                     style = MaterialTheme.typography.labelMedium,
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
                                 )
                             }
                         }

@@ -42,22 +42,25 @@ object CoilUtil {
     suspend fun downloadCancelable(context: Context, url: String): File {
         val imageLoader = context.applicationContext.imageLoader
         val diskCache = imageLoader.diskCache ?: throw IllegalStateException("Disk cache disabled")
-        var snapshot = diskCache.openSnapshot(url)
-        // Cache miss, download from network
-        if (snapshot == null) {
+        val snapshot = diskCache.openSnapshot(url) ?: run {
+            // Cache miss, download from network
             val request = ImageRequest.Builder(context.applicationContext)
                 .data(url)
                 .downloadOnly()
                 .build()
-            val result = imageLoader.execute(request)
-            if (result is SuccessResult) {
-                snapshot = diskCache.openSnapshot(url)!!
-            } else {
-                throw (result as ErrorResult).throwable
+            when (val result = imageLoader.execute(request)) {
+                is SuccessResult -> diskCache.openSnapshot(url)
+                    ?: throw IllegalStateException("Disk cache snapshot missing after download: $url")
+                is ErrorResult -> throw result.throwable
+                else -> throw IllegalStateException("Unexpected image result: $result")
             }
         }
 
-        return snapshot.data.toFile()
+        return try {
+            snapshot.data.toFile()
+        } finally {
+            snapshot.close()
+        }
     }
 
     /**

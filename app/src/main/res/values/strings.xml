@@ -613,6 +613,9 @@
     <string name="save_all_done">已保存 %1$d/%2$d 张</string>
     <string name="save_all_partial">已保存 %1$d/%2$d 张，%3$d 张失败</string>
     <string name="save_all_cancelled">已取消，已保存 %1$d/%2$d 张</string>
+    <string name="save_all_failed">保存图片失败，已保存 %1$d/%2$d 张</string>
+    <string name="save_all_permission_required">未授予「存储空间」权限，无法保存图片</string>
+    <string name="save_all_permission_tip">用于保存图片</string>
     <string name="thread_page_first">首页</string>
     <string name="thread_page_prev">上一页</string>
     <string name="thread_page_next">下一页</string>
