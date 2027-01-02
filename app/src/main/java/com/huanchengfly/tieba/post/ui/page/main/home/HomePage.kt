@@ -80,6 +80,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -143,6 +144,14 @@ private const val TabStripHeightDp = 50f
 private const val MaxFlowPinnedPills = 24
 private const val InitialPillsHeightEstimateDp = 164f
 
+private data class CollapseGuardSample(
+    val scrolledAway: Boolean,
+    val isScrolling: Boolean,
+    val collapseFraction: Float,
+    val reduceMotion: Boolean,
+    val refreshGuardSuppressed: Boolean,
+)
+
 /**
  * Pure persistence helper for [AggregateHomePage] staggered-grid scroll positions across Nav3
  * push/pop (`rememberSaveableStateHolderNavEntryDecorator`). Kept unit-testable without Compose.
@@ -171,6 +180,78 @@ internal object HomeScrollPersistence {
         1f
     } else {
         savedFraction.coerceIn(0f, 1f)
+    }
+
+    /** Minimum collapse progress required to commit a fully tucked state on an upward fling. */
+    const val TopFlingCollapseMinFraction = 0.12f
+
+    enum class CollapseGuardDecision { NONE, COLLAPSE, REVEAL_DOCK, FORCE_COLLAPSED, FORCE_EXPANDED }
+
+    /**
+     * Pure decision for Home's collapse safety guard.
+     *
+     * While [refreshGuardSuppressed] is true (a pull-to-refresh is in flight or a top-initiated
+     * refresh's snap-back to index 0 is still settling) the grid can transiently report
+     * `scrolledAway` from `LazyStaggeredGrid` key anchoring after head insertion — even though the
+     * user never scrolled. In that window the guard must NOT auto-collapse the pinned tray.
+     */
+    fun decideCollapseGuard(
+        scrolledAway: Boolean,
+        isScrolling: Boolean,
+        collapseFraction: Float,
+        reduceMotion: Boolean,
+        refreshGuardSuppressed: Boolean,
+    ): CollapseGuardDecision {
+        if (refreshGuardSuppressed) {
+            return if (!scrolledAway && collapseFraction <= 0.001f) {
+                CollapseGuardDecision.REVEAL_DOCK
+            } else {
+                CollapseGuardDecision.NONE
+            }
+        }
+        if (!isScrolling && scrolledAway && collapseFraction < 1f) {
+            return CollapseGuardDecision.COLLAPSE
+        }
+        if (!scrolledAway && collapseFraction <= 0.001f) {
+            return CollapseGuardDecision.REVEAL_DOCK
+        }
+        if (!isScrolling && reduceMotion) {
+            return if (scrolledAway) {
+                CollapseGuardDecision.FORCE_COLLAPSED
+            } else {
+                CollapseGuardDecision.FORCE_EXPANDED
+            }
+        }
+        return CollapseGuardDecision.NONE
+    }
+
+    /**
+     * Pure target for `onPreFling` when the pill tray is partially collapsed.
+     *
+     * Jitter guard: at the absolute top, a weak upward fling with only a tiny collapse fraction
+     * (e.g. finger micro-jitter while releasing a pull-to-refresh) must expand back to 0 instead of
+     * snapping fully tucked to 1. A deliberate upward fling that already dragged past
+     * [TopFlingCollapseMinFraction] still commits to 1 (and the safety guard will catch the feed
+     * scrolling away afterwards either way).
+     *
+     * @return target collapse fraction (0f or 1f), or null when no settle animation is needed.
+     */
+    fun resolveFlingCollapseTarget(
+        atListTop: Boolean,
+        collapseFraction: Float,
+        velocityY: Float,
+        velocityThreshold: Float = 120f,
+    ): Float? {
+        val f = collapseFraction
+        if (f <= 0f || f >= 1f) return null
+        if (!atListTop) return 1f
+        return when {
+            velocityY < -velocityThreshold -> {
+                if (f >= TopFlingCollapseMinFraction) 1f else 0f
+            }
+            velocityY > velocityThreshold -> 0f
+            else -> if (f < 0.5f) 0f else 1f
+        }
     }
 
     fun pagerGridStatesSaver(size: Int): Saver<List<LazyStaggeredGridState>, Any> =
@@ -236,6 +317,10 @@ fun AggregateHomePage(
     val capsule by capsuleState
     var capsuleMenuExpanded by remember { mutableStateOf(false) }
     var showAggregateCustomizeSheet by rememberSaveable { mutableStateOf(false) }
+    // Per-tab flag reported by each feed page: a pull-to-refresh is in flight or its post-refresh
+    // snap back to item 0 is still settling. Keeps the collapse guard from auto-tucking pills on
+    // LazyStaggeredGrid's key-anchored head-insertion drift.
+    val refreshGuardByPage = remember { mutableStateMapOf<Int, Boolean>() }
 
     val tabs = AggregateTab.entries
     // 聚合 is always index 0 and the initial page for both guests and logged-in users.
@@ -374,14 +459,11 @@ fun AggregateHomePage(
             override suspend fun onPreFling(
                 available: androidx.compose.ui.unit.Velocity,
             ): androidx.compose.ui.unit.Velocity {
-                val f = collapseFraction
-                if (f <= 0f || f >= 1f) return androidx.compose.ui.unit.Velocity.Zero
-                val target = when {
-                    !atListTop() -> 1f
-                    available.y < -120f -> 1f
-                    available.y > 120f -> 0f
-                    else -> if (f < 0.5f) 0f else 1f
-                }
+                val target = HomeScrollPersistence.resolveFlingCollapseTarget(
+                    atListTop = atListTop(),
+                    collapseFraction = collapseFraction,
+                    velocityY = available.y,
+                ) ?: return androidx.compose.ui.unit.Velocity.Zero
                 settleCollapseTo(target)
                 return androidx.compose.ui.unit.Velocity.Zero
             }
@@ -390,24 +472,44 @@ fun AggregateHomePage(
 
     // Safety guard: once scrolling settles (never fighting an active drag), ensure pills stay
     // tucked if the feed is scrolled away, and guarantee the floating dock is visible at top.
+    // Suppressed while the active page is refreshing or snapping back to item 0 after a refresh:
+    // head insertion can make LazyStaggeredGrid report a false "scrolled away" via key anchoring.
     LaunchedEffect(gridStates, pagerState) {
         snapshotFlow {
-            val state = currentPageGridState()
+            val pageIndex = pagerState.currentPage.coerceIn(0, gridStates.lastIndex)
+            val state = gridStates[pageIndex]
             val scrolledAway = state.canScrollBackward || state.firstVisibleItemIndex > 0 ||
                 state.firstVisibleItemScrollOffset > 0
-            listOf(scrolledAway, state.isScrollInProgress, collapseFraction, reduceMotion)
-        }.collect { values ->
-            val scrolledAway = values[0] as Boolean
-            val isScrolling = values[1] as Boolean
-            val fraction = values[2] as Float
-            val noMotion = values[3] as Boolean
-            if (!isScrolling && scrolledAway && fraction < 1f) {
-                settleCollapseTo(1f, immediate = noMotion)
-            } else if (!scrolledAway && fraction <= 0.001f) {
-                // Guarantee the floating dock is always visible when resting at the absolute top of Home.
-                dockState?.show()
-            } else if (!isScrolling && noMotion) {
-                collapseFraction = if (atListTop()) 0f else 1f
+            CollapseGuardSample(
+                scrolledAway = scrolledAway,
+                isScrolling = state.isScrollInProgress,
+                collapseFraction = collapseFraction,
+                reduceMotion = reduceMotion,
+                refreshGuardSuppressed = refreshGuardByPage[pageIndex] == true,
+            )
+        }.collect { sample ->
+            when (
+                HomeScrollPersistence.decideCollapseGuard(
+                    scrolledAway = sample.scrolledAway,
+                    isScrolling = sample.isScrolling,
+                    collapseFraction = sample.collapseFraction,
+                    reduceMotion = sample.reduceMotion,
+                    refreshGuardSuppressed = sample.refreshGuardSuppressed,
+                )
+            ) {
+                HomeScrollPersistence.CollapseGuardDecision.COLLAPSE ->
+                    settleCollapseTo(1f, immediate = sample.reduceMotion)
+
+                HomeScrollPersistence.CollapseGuardDecision.REVEAL_DOCK ->
+                    dockState?.show()
+
+                HomeScrollPersistence.CollapseGuardDecision.FORCE_COLLAPSED ->
+                    collapseFraction = 1f
+
+                HomeScrollPersistence.CollapseGuardDecision.FORCE_EXPANDED ->
+                    collapseFraction = 0f
+
+                HomeScrollPersistence.CollapseGuardDecision.NONE -> Unit
             }
         }
     }
@@ -593,6 +695,9 @@ fun AggregateHomePage(
                     val tabHeroScope = "home_${currentTab.name.lowercase()}"
                     val threadClickListeners = tabClickListeners[currentTab]
                         ?: createThreadClickListeners(onNavigate, tabHeroScope, heroCoordinator, context)
+                    val onRefreshGuardSuppressedChange: (Boolean) -> Unit = remember(index) {
+                        { suppressed: Boolean -> refreshGuardByPage[index] = suppressed }
+                    }
 
                     CompositionLocalProvider(LocalFeedHeroScope provides tabHeroScope) {
                     when (currentTab) {
@@ -605,6 +710,7 @@ fun AggregateHomePage(
                                     onHideFab = {},
                                     refreshRequests = refreshRequests,
                                     isRefreshTarget = pagerState.currentPage == index,
+                                    onRefreshGuardSuppressedChange = onRefreshGuardSuppressedChange,
                                 )
                             } else {
                                 GuestPromptFeedState(
@@ -626,6 +732,7 @@ fun AggregateHomePage(
                             viewModel = aggregateFeedViewModel,
                             showCustomizeSheet = showAggregateCustomizeSheet,
                             onShowCustomizeSheetChange = { showAggregateCustomizeSheet = it },
+                            onRefreshGuardSuppressedChange = onRefreshGuardSuppressedChange,
                         )
 
                         AggregateTab.Hot -> HotPage(
@@ -636,6 +743,7 @@ fun AggregateHomePage(
                             onHideFab = {},
                             refreshRequests = refreshRequests,
                             isRefreshTarget = pagerState.currentPage == index,
+                            onRefreshGuardSuppressedChange = onRefreshGuardSuppressedChange,
                         )
                     }
                     }
@@ -1078,7 +1186,7 @@ private fun AggregateTracklessTabs(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 6.dp),
+                                .padding(horizontal = 14.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

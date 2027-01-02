@@ -78,6 +78,7 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
 import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemShape
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
+import com.huanchengfly.tieba.post.ui.widgets.compose.FeedRefreshSnapEffect
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadQuickActionHost
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadQuickActionLogic
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCardPlaceholder
@@ -103,6 +104,7 @@ fun HotPage(
     onNavigateHotTopic: (Destination.HotTopicDetail) -> Unit,
     refreshRequests: Flow<Unit>? = null,
     isRefreshTarget: Boolean = true,
+    onRefreshGuardSuppressedChange: (Boolean) -> Unit = {},
     viewModel: HotViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -114,6 +116,12 @@ fun HotPage(
         if (!isRefreshTarget) return@LaunchedEffect
         requests.collect { viewModel.onRefresh() }
     }
+    FeedRefreshSnapEffect(
+        gridState = gridState,
+        isRefreshing = isRefreshing,
+        refreshToken = uiState.threads?.firstOrNull()?.id ?: 0L,
+        onGuardSuppressedChange = onRefreshGuardSuppressedChange,
+    )
     val error = uiState.error
 
     viewModel.uiEvent.collectCommonUiEventWithLifecycle()

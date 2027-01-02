@@ -35,6 +35,7 @@ import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemModifier
 import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemShape
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
+import com.huanchengfly.tieba.post.ui.widgets.compose.FeedRefreshSnapEffect
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadQuickActionHost
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadQuickActionLogic
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
@@ -50,6 +51,7 @@ fun ConcernPage(
     onHideFab: (Boolean) -> Unit,
     refreshRequests: Flow<Unit>? = null,
     isRefreshTarget: Boolean = true,
+    onRefreshGuardSuppressedChange: (Boolean) -> Unit = {},
     viewModel: ConcernViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -61,6 +63,12 @@ fun ConcernPage(
         requests.collect { viewModel.onRefresh() }
     }
     val isRefreshing = uiState.isRefreshing
+    FeedRefreshSnapEffect(
+        gridState = gridState,
+        isRefreshing = isRefreshing,
+        refreshToken = uiState.data.firstOrNull()?.id ?: 0L,
+        onGuardSuppressedChange = onRefreshGuardSuppressedChange,
+    )
     val isEmpty = uiState.isEmpty
     val error = uiState.error
 

@@ -75,6 +75,7 @@ import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadQuickActionHost
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadQuickActionLogic
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
+import com.huanchengfly.tieba.post.ui.widgets.compose.FeedRefreshSnapEffect
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadContentType
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.DefaultEmptyScreen
@@ -98,8 +99,15 @@ fun AggregateFeedPage(
     viewModel: AggregateFeedViewModel,
     showCustomizeSheet: Boolean,
     onShowCustomizeSheetChange: (Boolean) -> Unit,
+    onRefreshGuardSuppressedChange: (Boolean) -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    FeedRefreshSnapEffect(
+        gridState = gridState,
+        isRefreshing = uiState.isRefreshing,
+        refreshToken = uiState.refreshTimestamp,
+        onGuardSuppressedChange = onRefreshGuardSuppressedChange,
+    )
     var renderedCustomizeSheet by remember { mutableStateOf(false) }
     var quickActionThread by remember { mutableStateOf<ThreadItem?>(null) }
     val customizeSheetState = rememberBottomSheetState(
