@@ -23,21 +23,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.huanchengfly.tieba.post.core.data.model.settings.LauncherIcons
 import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val SplashCanvasSizeDp = 140f
@@ -52,6 +61,12 @@ private const val SplashBurstSteps = SplashPetals * 2
  * in a staggered wave, tertiary highlight dot popping out) animates inside; a minimal wordmark
  * floats up underneath.
  *
+ * Icon: follows the user's currently active launcher icon. The bundled default NEW_ICON keeps the
+ * bespoke animated bubble-badge drawing; OLD_ICON / NEW_ICON_INVERT / NEW_ICON_THEMED (and any
+ * externally switched alias component) load the real launcher icon via PackageManager and show it
+ * cropped to a round disc inside the petal mat with the same spring pop-in (bundled resource
+ * fallback if PackageManager fails).
+ *
  * Timing: ~460ms spring entrance + ~220ms fade/scale-up exit (~680ms total), then the caller
  * removes this composable from the tree — zero idle animations, zero retained resources. The
  * underlying feed stays composed underneath and springs 0.97f → 1f as the overlay leaves.
@@ -60,9 +75,27 @@ private const val SplashBurstSteps = SplashPetals * 2
 fun M3ESplashOverlay(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    appIcon: LauncherIcons = LauncherIcons.NEW_ICON,
+    appIconThemed: Boolean = false,
 ) {
     val palette = MaterialTheme.colorScheme
     val reduceMotion = rememberM3EReduceMotion()
+    val context = LocalContext.current
+    // Resolve the genuinely active launcher component (PackageManager state can reveal an
+    // externally switched alias) and pick the splash presentation once per session.
+    val activeIcon = remember(context, appIcon) {
+        SplashIconLoader.resolveActiveIcon(context, appIcon)
+    }
+    val iconMode = remember(activeIcon, appIconThemed) {
+        SplashIconPolicy.modeFor(activeIcon, appIconThemed)
+    }
+    val resolvedIcon = remember(context, activeIcon, iconMode) {
+        if (iconMode == SplashIconPolicy.Mode.RESOLVED_ICON) {
+            SplashIconLoader.loadIconBitmap(context, activeIcon)
+        } else {
+            null
+        }
+    }
     val currentOnFinished by rememberUpdatedState(onFinished)
 
     val enter = remember { Animatable(0f) }
@@ -71,6 +104,7 @@ fun M3ESplashOverlay(
     // Preallocated drawing buffers — zero allocations per frame.
     val burstPath = remember { Path() }
     val bubblePath = remember { buildBubblePath() }
+    val iconClipPath = remember { Path() }
     val burstX = remember { FloatArray(SplashBurstSteps) }
     val burstY = remember { FloatArray(SplashBurstSteps) }
 
@@ -163,45 +197,81 @@ fun M3ESplashOverlay(
                     color = palette.primaryContainer.copy(alpha = 0.94f * burstAlpha),
                 )
 
-                // 2. TiebaLite bubble badge in the app icon's 108-unit coordinate space.
+                // 2. Center glyph: either the real active launcher icon (cropped to a round
+                //    disc inside the petal mat) or the bespoke animated bubble badge.
                 val bubbleP = stagedProgress(p, 0.06f, 1f)
-                val bubbleScale = (baseR / 44f) * (0.52f + 0.48f * bubbleP).coerceAtLeast(0.001f)
+                val bubbleScale = (0.52f + 0.48f * bubbleP).coerceAtLeast(0.001f)
                 val glyphAlpha = stagedProgress(p, 0.04f, 0.45f).coerceIn(0f, 1f)
-                withTransform({
-                    translate(cx - 54f * bubbleScale, cy - 54f * bubbleScale)
-                    scale(bubbleScale, bubbleScale, pivot = Offset.Zero)
-                }) {
-                    drawPath(
-                        path = bubblePath,
-                        color = palette.primary.copy(alpha = glyphAlpha),
-                    )
-                    // Two capsule bars extend left → right in a staggered wave.
-                    val bar1 = stagedProgress(p, 0.20f, 0.64f).coerceIn(0f, 1f)
-                    if (bar1 > 0f) {
-                        drawRoundRect(
-                            color = palette.onPrimary.copy(alpha = glyphAlpha),
-                            topLeft = Offset(37f, 45.1f),
-                            size = Size(23.8f * bar1, 5.5f),
-                            cornerRadius = CornerRadius(2.75f, 2.75f),
-                        )
-                    }
-                    val bar2 = stagedProgress(p, 0.36f, 0.86f).coerceIn(0f, 1f)
-                    if (bar2 > 0f) {
-                        drawRoundRect(
-                            color = palette.onPrimary.copy(alpha = 0.62f * glyphAlpha),
-                            topLeft = Offset(37f, 55.5f),
-                            size = Size(32f * bar2, 5f),
-                            cornerRadius = CornerRadius(2.5f, 2.5f),
-                        )
-                    }
-                    // Tertiary highlight dot pops in with spring overshoot.
-                    val dotP = stagedProgress(p, 0.52f, 1f).coerceAtLeast(0f)
-                    if (dotP > 0f) {
+                val resolved = resolvedIcon
+                if (resolved != null) {
+                    val radius = baseR * 0.68f * bubbleScale
+                    if (radius > 0.5f && glyphAlpha > 0f) {
+                        // Soft backing disc keeps legacy transparent-corner icons clean.
                         drawCircle(
-                            color = palette.tertiary.copy(alpha = glyphAlpha),
-                            radius = 7.5f * dotP,
-                            center = Offset(71.5f, 41.5f),
+                            color = palette.surfaceContainerLowest.copy(alpha = glyphAlpha),
+                            radius = radius,
+                            center = Offset(cx, cy),
                         )
+                        iconClipPath.rewind()
+                        iconClipPath.addOval(
+                            Rect(cx - radius, cy - radius, cx + radius, cy + radius),
+                        )
+                        clipPath(iconClipPath, clipOp = ClipOp.Intersect) {
+                            val diameter = (radius * 2f).roundToInt().coerceAtLeast(1)
+                            drawImage(
+                                image = resolved,
+                                dstOffset = IntOffset(
+                                    (cx - radius).roundToInt(),
+                                    (cy - radius).roundToInt(),
+                                ),
+                                dstSize = IntSize(diameter, diameter),
+                                alpha = glyphAlpha,
+                            )
+                        }
+                        drawCircle(
+                            color = palette.outlineVariant.copy(alpha = 0.32f * glyphAlpha),
+                            radius = radius,
+                            center = Offset(cx, cy),
+                            style = Stroke(width = 1.dp.toPx()),
+                        )
+                    }
+                } else {
+                    withTransform({
+                        translate(cx - 54f * bubbleScale, cy - 54f * bubbleScale)
+                        scale(bubbleScale, bubbleScale, pivot = Offset.Zero)
+                    }) {
+                        drawPath(
+                            path = bubblePath,
+                            color = palette.primary.copy(alpha = glyphAlpha),
+                        )
+                        // Two capsule bars extend left → right in a staggered wave.
+                        val bar1 = stagedProgress(p, 0.20f, 0.64f).coerceIn(0f, 1f)
+                        if (bar1 > 0f) {
+                            drawRoundRect(
+                                color = palette.onPrimary.copy(alpha = glyphAlpha),
+                                topLeft = Offset(37f, 45.1f),
+                                size = Size(23.8f * bar1, 5.5f),
+                                cornerRadius = CornerRadius(2.75f, 2.75f),
+                            )
+                        }
+                        val bar2 = stagedProgress(p, 0.36f, 0.86f).coerceIn(0f, 1f)
+                        if (bar2 > 0f) {
+                            drawRoundRect(
+                                color = palette.onPrimary.copy(alpha = 0.62f * glyphAlpha),
+                                topLeft = Offset(37f, 55.5f),
+                                size = Size(32f * bar2, 5f),
+                                cornerRadius = CornerRadius(2.5f, 2.5f),
+                            )
+                        }
+                        // Tertiary highlight dot pops in with spring overshoot.
+                        val dotP = stagedProgress(p, 0.52f, 1f).coerceAtLeast(0f)
+                        if (dotP > 0f) {
+                            drawCircle(
+                                color = palette.tertiary.copy(alpha = glyphAlpha),
+                                radius = 7.5f * dotP,
+                                center = Offset(71.5f, 41.5f),
+                            )
+                        }
                     }
                 }
             }

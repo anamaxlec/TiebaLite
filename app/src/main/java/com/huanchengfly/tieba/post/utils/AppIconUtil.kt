@@ -9,13 +9,7 @@ import com.huanchengfly.tieba.post.core.data.model.settings.LauncherIcons
 object AppIconUtil {
 
     private fun getComponentName(icon: LauncherIcons, context: Context): ComponentName {
-        val cls = when(icon) {
-           LauncherIcons.NEW_ICON -> "com.huanchengfly.tieba.post.MainActivityV2"
-           LauncherIcons.NEW_ICON_THEMED -> "com.huanchengfly.tieba.post.MainActivityIconThemed"
-           LauncherIcons.NEW_ICON_INVERT -> "com.huanchengfly.tieba.post.MainActivityIconInvert"
-           LauncherIcons.OLD_ICON -> "com.huanchengfly.tieba.post.MainActivityIconOld"
-        }
-        return ComponentName(context, cls)
+        return ComponentName(context, icon.activityClassName())
     }
 
     fun setIcon(icon: LauncherIcons, ctx: Context) {

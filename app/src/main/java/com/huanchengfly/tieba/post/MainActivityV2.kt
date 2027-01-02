@@ -325,6 +325,8 @@ class MainActivityV2 : AppCompatActivity() {
                         M3ESplashOverlay(
                             onFinished = { showSplash = false },
                             modifier = Modifier.fillMaxSize(),
+                            appIcon = uiSettings.appIcon,
+                            appIconThemed = uiSettings.appIconThemed,
                         )
                     }
                 }
