@@ -1,6 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.forum.generaltablist
 
-import android.util.Log
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.viewModelScope
 import com.huanchengfly.tieba.post.arch.BaseStateViewModel
@@ -26,6 +25,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -46,6 +46,9 @@ class GeneralTabListViewModel @AssistedInject constructor(
         .map { it.hideBlocked }
         .stateInViewModel(initialValue = true)
 
+    /** Single cancellable job for first-page loads (initial load / refresh / sort switch). */
+    private var refreshJob: Job? = null
+
     override val errorHandler = TbLiteExceptionHandler(TAG) { _, e, suppressed ->
         // Allow user browse existing content on suppressed exceptions
         if (suppressed && currentState.threads.isNotEmpty()) {
@@ -59,14 +62,19 @@ class GeneralTabListViewModel @AssistedInject constructor(
     override fun createInitialState() = GeneralTabListUiState(sortType = initialSortType)
 
     init {
-        Log.d(TAG, "onInit: $forumName tabID: ${tabInfo.tabId}, initialSort: $initialSortType")
         refreshInternal(sortType = initialSortType)
         observeThreadEvent()
     }
 
-    private fun refreshInternal(@ForumSortType sortType: Int, forceNew: Boolean = false) {
-        _uiState.update { GeneralTabListUiState(isRefreshing = true, sortType = sortType) }
-        launchInVM {
+    private fun refreshInternal(
+        @ForumSortType sortType: Int,
+        forceNew: Boolean = false,
+        resetScrollOnComplete: Boolean = false,
+    ) {
+        refreshJob?.cancel()
+        // Keep the current threads visible while loading; only isRefreshing flips.
+        _uiState.update { it.copy(isRefreshing = true, sortType = sortType) }
+        refreshJob = launchJobInVM {
             val data = forumRepo.generalTabList(
                 forumId = forumId,
                 forumName = forumName,
@@ -77,12 +85,21 @@ class GeneralTabListViewModel @AssistedInject constructor(
                 forceNew = forceNew,
             )
             val threads = data.threads.distinctById()
-            _uiState.update {
-                GeneralTabListUiState(
+            _uiState.update { state ->
+                state.copy(
+                    isRefreshing = false,
+                    isLoadingMore = false,
+                    sortType = sortType,
                     threads = threads,
                     currentPage = 1,
                     hasMore = data.hasMore,
                     lastThreadId = threads.lastOrNull()?.id ?: 0,
+                    error = null,
+                    scrollResetSignal = if (resetScrollOnComplete) {
+                        state.scrollResetSignal + 1
+                    } else {
+                        state.scrollResetSignal
+                    },
                 )
             }
         }
@@ -90,7 +107,7 @@ class GeneralTabListViewModel @AssistedInject constructor(
 
     fun loadMore() {
         val oldState = currentState
-        if (oldState.isLoadingMore) return else _uiState.update { it.copy(isLoadingMore = true) }
+        if (oldState.isRefreshing || oldState.isLoadingMore) return else _uiState.update { it.copy(isLoadingMore = true) }
 
         launchInVM {
             val data = forumRepo.generalTabList(
@@ -118,15 +135,12 @@ class GeneralTabListViewModel @AssistedInject constructor(
     }
 
     fun onRefresh() {
-        if (!currentState.isRefreshing) {
-            refreshInternal(currentState.sortType, forceNew = true)
-        }
+        refreshInternal(currentState.sortType, forceNew = true)
     }
 
     fun onSortTypeChanged(@ForumSortType sortType: Int) {
-        if (!currentState.isRefreshing) {
-            refreshInternal(sortType = sortType, forceNew = false/* Load cached result */)
-        }
+        // Cancel any in-flight load so the latest sort tap always wins.
+        refreshInternal(sortType = sortType, forceNew = false/* Load cached result */, resetScrollOnComplete = true)
     }
 
     fun onThreadLikeClicked(thread: ThreadItem) = launchInVM {
@@ -169,7 +183,9 @@ data class GeneralTabListUiState(
     val hasMore: Boolean = true,
     val lastThreadId: Long = 0,
     @ForumSortType val sortType: Int = ForumSortType.BY_REPLY,
-    val error: Throwable? = null
+    val error: Throwable? = null,
+    /** Incremented whenever a sort switch finishes so the list can jump back to the top. */
+    val scrollResetSignal: Long = 0L,
 ) : UiState
 
 sealed interface GeneralTabListUiEvent : UiEvent {

@@ -9,7 +9,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -18,6 +20,7 @@ import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.core.navigation.LocalBackButtonState
 import com.huanchengfly.tieba.post.core.network.model.protos.FrsTabInfo
 import com.huanchengfly.tieba.post.core.ui.component.Chip
+import com.huanchengfly.tieba.post.ui.page.forum.ForumListRefreshLogic
 import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListViewModel.Companion.GeneralTabListVMFactory
 import com.huanchengfly.tieba.post.ui.page.forum.threadlist.forumThreadList
 import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
@@ -45,6 +48,20 @@ fun GeneralTabListPage(
     },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val hasThreads = uiState.threads.isNotEmpty()
+
+    // Sort switch completed: jump back to the top only when the list had scrolled away.
+    val initialScrollResetSignal = remember { uiState.scrollResetSignal }
+    LaunchedEffect(uiState.scrollResetSignal) {
+        if (uiState.scrollResetSignal != initialScrollResetSignal &&
+            ForumListRefreshLogic.shouldScrollToTop(
+                firstVisibleItemIndex = listState.firstVisibleItemIndex,
+                firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset,
+            )
+        ) {
+            listState.scrollToItem(0)
+        }
+    }
 
     onGlobalEvent<GeneralTabListUiEvent.SortTypeChanged>(filter = { it.tabId == navTabInfo.tabId }) {
         viewModel.onSortTypeChanged(sortType = it.sortType)
@@ -55,15 +72,15 @@ fun GeneralTabListPage(
     }
 
     PullToRefreshBox(
-        isRefreshing = uiState.isRefreshing,
+        isRefreshing = ForumListRefreshLogic.showPullRefreshIndicator(uiState.isRefreshing, hasThreads),
         onRefresh = viewModel::onRefresh,
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
-        enabled = uiState.threads.isNotEmpty(),
+        enabled = hasThreads,
     ) {
     StateScreen(
         isEmpty = uiState.threads.isEmpty(),
-        isLoading = uiState.isRefreshing,
+        isLoading = ForumListRefreshLogic.showCenterLoading(uiState.isRefreshing, hasThreads),
         error = uiState.error,
         screenPadding = contentPadding,
     ) {

@@ -28,14 +28,12 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.launch
 import kotlin.math.min
 
 @Stable
@@ -55,6 +53,13 @@ class ForumThreadListViewModel @AssistedInject constructor(
     private var latestBaselines: Map<Long, Int?> = emptyMap()
     @Volatile
     private var readStateEnabled: Boolean = true
+
+    /**
+     * Single cancellable job for first-page loads (initial load / refresh / sort switch /
+     * classify switch). A new request always cancels the previous one so rapid sort taps
+     * never get silently dropped by an `isRefreshing` guard.
+     */
+    private var refreshJob: Job? = null
 
     private fun withReadState(state: ForumThreadListUiState): ForumThreadListUiState = state.copy(
         readStates = ThreadReadStateResolver.resolveMap(latestBaselines, state.threads, readStateEnabled),
@@ -77,10 +82,8 @@ class ForumThreadListViewModel @AssistedInject constructor(
         .stateInViewModel(initialValue = true)
 
     init {
-        launchInVM {
-            val sortType = if (type == ForumType.Latest) initialSortType else 0
-            loadInternal(sortType, classifyId = null)
-        }
+        val sortType = if (type == ForumType.Latest) initialSortType else 0
+        loadInternal(sortType, classifyId = null)
         observeThreadEvent()
         viewModelScope.launch {
             historyRepo.observeThreadReadState(settingsRepo)
@@ -98,56 +101,64 @@ class ForumThreadListViewModel @AssistedInject constructor(
         }
     }
 
-    private suspend fun loadInternal(sortType: Int, classifyId: Int?, forceNew: Boolean = false) {
-        _uiState.update { it.copy(isRefreshing = true, sortType = sortType) }
-        val data = if (type == ForumType.Latest) {
-            forumRepo.loadPage(forumName, page = 1, sortType = sortType, forceNew)
-        } else {
-            forumRepo.loadGoodPage(forumName, page = 1, classifyId, forceNew)
-        }
-        _uiState.update {
-            withReadState(ForumThreadListUiState(
-                goodClassifyId = it.goodClassifyId,
-                threads = data.threads,
-                threadIds = data.threadIds,
-                currentPage = 1,
-                hasMore = data.hasMore
-            ))
+    private fun loadInternal(
+        sortType: Int,
+        classifyId: Int?,
+        forceNew: Boolean = false,
+        resetScrollOnComplete: Boolean = false,
+    ) {
+        val effectiveSortType = if (type == ForumType.Latest) sortType else 0
+        refreshJob?.cancel()
+        // Keep the current threads visible while loading; only isRefreshing flips.
+        _uiState.update { it.copy(isRefreshing = true, sortType = effectiveSortType) }
+        refreshJob = launchJobInVM {
+            val data = if (type == ForumType.Latest) {
+                forumRepo.loadPage(forumName, page = 1, sortType = effectiveSortType, forceNew)
+            } else {
+                forumRepo.loadGoodPage(forumName, page = 1, classifyId, forceNew)
+            }
+            _uiState.update { state ->
+                withReadState(ForumThreadListUiState(
+                    isRefreshing = false,
+                    goodClassifyId = state.goodClassifyId,
+                    sortType = effectiveSortType,
+                    threads = data.threads,
+                    threadIds = data.threadIds,
+                    currentPage = 1,
+                    hasMore = data.hasMore,
+                    scrollResetSignal = if (resetScrollOnComplete) {
+                        state.scrollResetSignal + 1
+                    } else {
+                        state.scrollResetSignal
+                    },
+                ))
+            }
         }
     }
 
     fun onClassifyIdChanged(classifyId: Int) {
         val state = _uiState.updateAndGet { it.copy(goodClassifyId = classifyId) }
-        if (state.isRefreshing) return
-        launchInVM {
-            // Load cached result if id classifyId is 0
-            loadInternal(state.sortType, classifyId, forceNew = classifyId != 0)
-        }
+        // Load cached result if id classifyId is 0
+        loadInternal(state.sortType, classifyId, forceNew = classifyId != 0)
     }
 
     fun onSortTypeChanged(@ForumSortType sortType: Int) {
-        if (currentState.isRefreshing) return
-        launchInVM {
-            // Load cached result
-            loadInternal(sortType = sortType, classifyId = null, forceNew = false)
-        }
+        // Cancel any in-flight load so the latest sort tap always wins.
+        loadInternal(sortType = sortType, classifyId = null, forceNew = false, resetScrollOnComplete = true)
     }
 
     fun onRefresh() {
-        if (currentState.isRefreshing) return
-        launchInVM {
-            if (type == ForumType.Latest) {
-                loadInternal(sortType = currentState.sortType, classifyId = null, forceNew = true)
-            } else {
-                val currentClassifyId = currentState.goodClassifyId ?: 0
-                loadInternal(sortType = 0, classifyId = currentClassifyId, forceNew = true)
-            }
+        if (type == ForumType.Latest) {
+            loadInternal(sortType = currentState.sortType, classifyId = null, forceNew = true)
+        } else {
+            val currentClassifyId = currentState.goodClassifyId ?: 0
+            loadInternal(sortType = 0, classifyId = currentClassifyId, forceNew = true)
         }
     }
 
     fun loadMore() {
         val state = currentState
-        if (state.isLoadingMore) return else _uiState.update { it.copy(isLoadingMore = true) }
+        if (state.isRefreshing || state.isLoadingMore) return else _uiState.update { it.copy(isLoadingMore = true) }
 
         launchInVM {
             val sortType = if (type == ForumType.Latest) currentState.sortType else 0
@@ -235,6 +246,8 @@ data class ForumThreadListUiState(
     @ForumSortType val sortType: Int = ForumSortType.BY_REPLY,
     val error: Throwable? = null,
     val readStates: Map<Long, ThreadReadUiState> = emptyMap(),
+    /** Incremented whenever a sort switch finishes so the list can jump back to the top. */
+    val scrollResetSignal: Long = 0L,
 ) : UiState
 
 sealed interface ForumThreadListUiEvent : UiEvent {

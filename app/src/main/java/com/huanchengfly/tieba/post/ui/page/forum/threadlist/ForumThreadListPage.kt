@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +48,7 @@ import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eCardContainer
 import com.huanchengfly.tieba.post.core.ui.component.M3EPillTag
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
+import com.huanchengfly.tieba.post.ui.page.forum.ForumListRefreshLogic
 import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumThreadListViewModel.Companion.ForumVMFactory
 import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
@@ -176,17 +178,31 @@ fun ForumThreadList(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var quickActionThread by remember { mutableStateOf<ThreadItem?>(null) }
+    val hasThreads = uiState.threads.isNotEmpty()
+
+    // Sort switch completed: jump back to the top only when the list had scrolled away.
+    val initialScrollResetSignal = remember { uiState.scrollResetSignal }
+    LaunchedEffect(uiState.scrollResetSignal) {
+        if (uiState.scrollResetSignal != initialScrollResetSignal &&
+            ForumListRefreshLogic.shouldScrollToTop(
+                firstVisibleItemIndex = listState.firstVisibleItemIndex,
+                firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset,
+            )
+        ) {
+            listState.scrollToItem(0)
+        }
+    }
 
     PullToRefreshBox(
-        isRefreshing = uiState.isRefreshing,
+        isRefreshing = ForumListRefreshLogic.showPullRefreshIndicator(uiState.isRefreshing, hasThreads),
         onRefresh = viewModel::onRefresh,
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
-        enabled = uiState.threads.isNotEmpty(),
+        enabled = hasThreads,
     ) {
     StateScreen(
         isEmpty = uiState.threads.isEmpty(),
-        isLoading = uiState.isRefreshing,
+        isLoading = ForumListRefreshLogic.showCenterLoading(uiState.isRefreshing, hasThreads),
         error = uiState.error,
         screenPadding = contentPadding,
     ) {
