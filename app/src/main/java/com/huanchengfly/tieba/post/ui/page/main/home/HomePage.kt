@@ -2,7 +2,11 @@ package com.huanchengfly.tieba.post.ui.page.main.home
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
@@ -41,6 +45,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,19 +61,27 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -78,6 +91,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -114,6 +128,8 @@ import com.huanchengfly.tieba.post.ui.page.main.explore.personalized.Personalize
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.utils.ColorUtils
 import com.huanchengfly.tieba.post.utils.LocalAccount
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -198,6 +214,7 @@ fun AggregateHomePage(
     onSearchClicked: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeAggregateViewModel = hiltViewModel(),
+    aggregateFeedViewModel: AggregateFeedViewModel = hiltViewModel(),
 ) {
     val loggedIn = LocalAccount.current != null
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -212,6 +229,13 @@ fun AggregateHomePage(
     val pinnedForums = pinnedForumsOrNull.orEmpty()
     val suggestedForums by viewModel.suggestedForums.collectAsStateWithLifecycle()
     val recentForums by viewModel.recentForums.collectAsStateWithLifecycle()
+
+    // Aggregate feed ViewModel is hoisted here so the "聚合" capsule menu and AggregateFeedPage
+    // share one source of truth (active source forums, forum filter and the customize sheet).
+    val capsuleState: State<AggregateCapsuleLogic.CapsuleState> = rememberAggregateCapsuleState(aggregateFeedViewModel)
+    val capsule by capsuleState
+    var capsuleMenuExpanded by remember { mutableStateOf(false) }
+    var showAggregateCustomizeSheet by rememberSaveable { mutableStateOf(false) }
 
     val tabs = AggregateTab.entries
     // 聚合 is always index 0 and the initial page for both guests and logged-in users.
@@ -401,6 +425,17 @@ fun AggregateHomePage(
         }
     }
 
+    // Switching the aggregate forum filter swaps the whole feed dataset: reset the list to the
+    // top and restore the collapsed pill layer so the new filter never lands mid-list.
+    var filterResetArmed by remember { mutableStateOf(false) }
+    LaunchedEffect(capsule.effectiveFilter) {
+        if (filterResetArmed) {
+            scrollHomeToTop()
+        } else {
+            filterResetArmed = true
+        }
+    }
+
     // Reselect handling: smoothly scroll active feed to top and restore the pill layer once at top.
     com.huanchengfly.tieba.post.arch.onGlobalEvent<GlobalEvent.ScrollToTop>(
         coroutineScope,
@@ -515,10 +550,25 @@ fun AggregateHomePage(
                     pagerState = pagerState,
                     reduceMotion = reduceMotion,
                     onSelect = { index ->
+                        capsuleMenuExpanded = false
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         coroutineScope.launch {
                             pagerState.animateScrollToPage(index)
                         }
+                    },
+                    capsuleState = capsule,
+                    capsuleMenuExpanded = capsuleMenuExpanded,
+                    onCapsuleMenuExpandedChange = { expanded ->
+                        if (expanded) haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                        capsuleMenuExpanded = expanded
+                    },
+                    onForumFilterSelected = { forumName ->
+                        haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                        aggregateFeedViewModel.onForumFilterSelected(forumName)
+                    },
+                    onOpenAggregateCustomize = {
+                        capsuleMenuExpanded = false
+                        showAggregateCustomizeSheet = true
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -573,6 +623,9 @@ fun AggregateHomePage(
                             onLoginClicked = onLoginClicked,
                             refreshRequests = refreshRequests,
                             isRefreshTarget = pagerState.currentPage == index,
+                            viewModel = aggregateFeedViewModel,
+                            showCustomizeSheet = showAggregateCustomizeSheet,
+                            onShowCustomizeSheetChange = { showAggregateCustomizeSheet = it },
                         )
 
                         AggregateTab.Hot -> HotPage(
@@ -637,56 +690,86 @@ private fun PinnedPillFlowRow(
     onLoginClick: () -> Unit,
 ) {
     val heroCoordinator = LocalHeroTransitionCoordinator.current
+    val displayForums = when {
+        pinnedForums.isNotEmpty() -> pinnedForums.take(MaxFlowPinnedPills)
+        recentForums.isNotEmpty() -> recentForums.take(8)
+        else -> emptyList()
+    }
+
+    if (displayForums.isNotEmpty()) {
+        // Equal-width responsive grid: phones get strict 2 columns, tablets unfold to 3-4 so the
+        // tray never leaves a dead gap on the right edge like the old intrinsic-width FlowRow.
+        BoxWithConstraints(
+            modifier = modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+        ) {
+            val columns = PinnedPillGridLogic.columnCount(maxWidth.value)
+            val rows = remember(displayForums, columns) {
+                PinnedPillGridLogic.rows(displayForums.size, columns)
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                rows.forEachIndexed { _, rowIndices ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        rowIndices.forEachIndexed { _, itemIndex ->
+                            val forum = displayForums[itemIndex]
+                            val transitionKey = HeroTransitionKeys.pinnedForum(forum.id, forum.name)
+                            PinnedForumPill(
+                                forum = forum,
+                                transitionKey = transitionKey,
+                                stretch = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .staggeredPillCollapse(itemIndex, collapseFraction, reduceMotion),
+                                onClick = {
+                                    heroCoordinator?.activateForum(transitionKey)
+                                    onForumClick(forum, transitionKey)
+                                },
+                            )
+                        }
+                        // Partial last row keeps strict column alignment instead of stretching.
+                        repeat(columns - rowIndices.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     FlowRow(
         modifier = modifier
             .padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val displayForums = when {
-            pinnedForums.isNotEmpty() -> pinnedForums.take(MaxFlowPinnedPills)
-            recentForums.isNotEmpty() -> recentForums.take(8)
-            else -> emptyList()
-        }
-
-        when {
-            displayForums.isNotEmpty() -> {
-                displayForums.forEachIndexed { index, forum ->
-                    val transitionKey = HeroTransitionKeys.pinnedForum(forum.id, forum.name)
-                    PinnedForumPill(
-                        forum = forum,
-                        transitionKey = transitionKey,
-                        modifier = Modifier.staggeredPillCollapse(index, collapseFraction, reduceMotion),
-                        onClick = {
-                            heroCoordinator?.activateForum(transitionKey)
-                            onForumClick(forum, transitionKey)
-                        },
-                    )
-                }
-            }
-
-            !loggedIn -> GuestLoginPill(
+        if (!loggedIn) {
+            GuestLoginPill(
                 modifier = Modifier.staggeredPillCollapse(0, collapseFraction, reduceMotion),
                 onClick = onLoginClick,
             )
-
-            else -> {
-                PinnedGuidePill(
-                    modifier = Modifier.staggeredPillCollapse(0, collapseFraction, reduceMotion),
-                    onClick = onGuideClick,
+        } else {
+            PinnedGuidePill(
+                modifier = Modifier.staggeredPillCollapse(0, collapseFraction, reduceMotion),
+                onClick = onGuideClick,
+            )
+            suggestedForums.take(5).forEachIndexed { index, forum ->
+                val transitionKey = HeroTransitionKeys.pinnedForum(forum.id, forum.name)
+                PinnedForumPill(
+                    forum = forum,
+                    transitionKey = transitionKey,
+                    modifier = Modifier.staggeredPillCollapse(index + 1, collapseFraction, reduceMotion),
+                    onClick = {
+                        heroCoordinator?.activateForum(transitionKey)
+                        onForumClick(forum, transitionKey)
+                    },
                 )
-                suggestedForums.take(5).forEachIndexed { index, forum ->
-                    val transitionKey = HeroTransitionKeys.pinnedForum(forum.id, forum.name)
-                    PinnedForumPill(
-                        forum = forum,
-                        transitionKey = transitionKey,
-                        modifier = Modifier.staggeredPillCollapse(index + 1, collapseFraction, reduceMotion),
-                        onClick = {
-                            heroCoordinator?.activateForum(transitionKey)
-                            onForumClick(forum, transitionKey)
-                        },
-                    )
-                }
             }
         }
     }
@@ -772,6 +855,7 @@ private fun PinnedForumPill(
     transitionKey: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    stretch: Boolean = false,
 ) {
     val levelNum = remember(forum.level) { forum.level.filter { it.isDigit() }.toIntOrNull() ?: 1 }
     val isDark = MaterialTheme.colorScheme.isDarkScheme
@@ -794,7 +878,9 @@ private fun PinnedForumPill(
         modifier = modifier.height(42.dp),
     ) {
         Row(
-            modifier = Modifier.padding(start = 8.dp, end = 10.dp),
+            modifier = Modifier
+                .then(if (stretch) Modifier.fillMaxWidth() else Modifier)
+                .padding(start = 8.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -810,7 +896,7 @@ private fun PinnedForumPill(
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 116.dp),
+                modifier = if (stretch) Modifier.weight(1f) else Modifier.widthIn(max = 116.dp),
             )
             if (forum.level.any { it.isDigit() }) {
             Surface(
@@ -842,11 +928,36 @@ private fun PinnedForumPill(
  * [HorizontalPager] offset strictly in `graphicsLayer` (120Hz zero recomposition).
  */
 @Composable
+private fun rememberAggregateCapsuleState(
+    viewModel: AggregateFeedViewModel,
+): State<AggregateCapsuleLogic.CapsuleState> {
+    val initial = remember(viewModel) { viewModel.uiState.value.toCapsuleState() }
+    return produceState(initialValue = initial, key1 = viewModel) {
+        viewModel.uiState
+            .map { it.toCapsuleState() }
+            .distinctUntilChanged()
+            .collect { value = it }
+    }
+}
+
+private fun AggregateFeedUiState.toCapsuleState(): AggregateCapsuleLogic.CapsuleState =
+    AggregateCapsuleLogic.CapsuleState(
+        hasForums = allForums.isNotEmpty(),
+        forumNames = sourcePlan.forums.map { it.name },
+        selectedForumFilter = selectedForumFilter,
+    )
+
+@Composable
 private fun AggregateTracklessTabs(
     tabs: List<AggregateTab>,
     pagerState: androidx.compose.foundation.pager.PagerState,
     reduceMotion: Boolean,
     onSelect: (Int) -> Unit,
+    capsuleState: AggregateCapsuleLogic.CapsuleState,
+    capsuleMenuExpanded: Boolean,
+    onCapsuleMenuExpandedChange: (Boolean) -> Unit,
+    onForumFilterSelected: (String?) -> Unit,
+    onOpenAggregateCustomize: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier) {
@@ -897,6 +1008,7 @@ private fun AggregateTracklessTabs(
                     label = "AggregateTabColor",
                 )
                 val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val isAggregateTab = tab == AggregateTab.Aggregate
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -904,33 +1016,230 @@ private fun AggregateTracklessTabs(
                         .clip(CircleShape)
                         .selectable(
                             selected = selected,
-                            onClick = { onSelect(index) },
+                            onClick = {
+                                if (isAggregateTab) {
+                                    when (AggregateCapsuleLogic.clickAction(selected, capsuleState.hasForums)) {
+                                        AggregateCapsuleLogic.ClickAction.SWITCH_TO_AGGREGATE -> {
+                                            onCapsuleMenuExpandedChange(false)
+                                            onSelect(index)
+                                        }
+
+                                        AggregateCapsuleLogic.ClickAction.TOGGLE_MENU -> {
+                                            onCapsuleMenuExpandedChange(
+                                                AggregateCapsuleLogic.menuExpandedAfterClick(capsuleMenuExpanded),
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    onSelect(index)
+                                }
+                            },
                             role = Role.Tab,
                             interactionSource = interactionSource,
                             indication = null,
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = stringResource(tab.labelRes),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontSize = 15.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = textColor,
-                        maxLines = 1,
-                        modifier = Modifier.graphicsLayer {
-                            if (!reduceMotion) {
-                                val pagePos = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
-                                    .coerceIn(0f, maxPage)
-                                val proximity = (1f - abs(pagePos - index)).coerceIn(0f, 1f)
-                                val s = lerp(0.96f, 1.04f, proximity)
-                                scaleX = s
-                                scaleY = s
-                            }
-                        },
+                    val defaultLabel = stringResource(tab.labelRes)
+                    val label = if (isAggregateTab) {
+                        AggregateCapsuleLogic.capsuleLabel(
+                            defaultLabel = defaultLabel,
+                            isAggregateSelected = selected,
+                            hasForums = capsuleState.hasForums,
+                            effectiveFilter = capsuleState.effectiveFilter,
+                        )
+                    } else {
+                        defaultLabel
+                    }
+                    val showIndicator = isAggregateTab && AggregateCapsuleLogic.showDropdownIndicator(
+                        isAggregateSelected = selected,
+                        hasForums = capsuleState.hasForums,
                     )
+                    val glyphModifier = Modifier.graphicsLayer {
+                        if (!reduceMotion) {
+                            val pagePos = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                                .coerceIn(0f, maxPage)
+                            val proximity = (1f - abs(pagePos - index)).coerceIn(0f, 1f)
+                            val s = lerp(0.96f, 1.04f, proximity)
+                            scaleX = s
+                            scaleY = s
+                        }
+                    }
+                    if (isAggregateTab) {
+                        val arrowRotation by animateFloatAsState(
+                            targetValue = if (capsuleMenuExpanded && selected) 180f else 0f,
+                            animationSpec = if (reduceMotion) {
+                                snap()
+                            } else {
+                                spring(dampingRatio = 0.62f, stiffness = 520f)
+                            },
+                            label = "AggregateCapsuleChevron",
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontSize = 15.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = textColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = glyphModifier.weight(1f, fill = false),
+                            )
+                            if (showIndicator) {
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = stringResource(R.string.aggregate_filter_menu_cd),
+                                    tint = textColor,
+                                    modifier = Modifier
+                                        .padding(start = 1.dp)
+                                        .size(18.dp)
+                                        .graphicsLayer { rotationZ = arrowRotation },
+                                )
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontSize = 15.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = textColor,
+                            maxLines = 1,
+                            modifier = glyphModifier,
+                        )
+                    }
+
+                    if (isAggregateTab) {
+                        AggregateCapsuleDropdownMenu(
+                            expanded = capsuleMenuExpanded && selected && capsuleState.hasForums,
+                            forumNames = capsuleState.forumNames,
+                            selectedForum = capsuleState.effectiveFilter,
+                            onDismissRequest = { onCapsuleMenuExpandedChange(false) },
+                            onSelectForum = { forumName ->
+                                onCapsuleMenuExpandedChange(false)
+                                onForumFilterSelected(forumName)
+                            },
+                            onCustomize = {
+                                onCapsuleMenuExpandedChange(false)
+                                onOpenAggregateCustomize()
+                            },
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+/**
+ * M3E-styled filter + customize dropdown anchored to the "聚合" capsule. Replaces the old
+ * always-visible chip row so the feed gains a full row of vertical space.
+ */
+@Composable
+private fun AggregateCapsuleDropdownMenu(
+    expanded: Boolean,
+    forumNames: List<String>,
+    selectedForum: String?,
+    onDismissRequest: () -> Unit,
+    onSelectForum: (String?) -> Unit,
+    onCustomize: () -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.40f)),
+        modifier = Modifier
+            .widthIn(min = 196.dp, max = 300.dp)
+            .heightIn(max = 400.dp),
+    ) {
+        val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
+        AggregateMenuRow(
+            text = stringResource(R.string.aggregate_filter_all),
+            selected = selectedForum == null,
+            onClick = { onSelectForum(null) },
+        )
+        if (forumNames.isNotEmpty()) {
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                color = dividerColor,
+            )
+            forumNames.forEach { name ->
+                AggregateMenuRow(
+                    text = name,
+                    selected = selectedForum == name,
+                    onClick = { onSelectForum(name) },
+                )
+            }
+        }
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            color = dividerColor,
+        )
+        AggregateMenuRow(
+            text = stringResource(R.string.aggregate_customize_forums),
+            selected = false,
+            leadingIcon = Icons.Rounded.Tune,
+            onClick = onCustomize,
+        )
+    }
+}
+
+@Composable
+private fun AggregateMenuRow(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    leadingIcon: ImageVector? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    val container = if (selected) colors.secondaryContainer else Color.Transparent
+    val contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .clip(CircleShape)
+            .background(container)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (leadingIcon != null) {
+            Icon(
+                imageVector = leadingIcon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

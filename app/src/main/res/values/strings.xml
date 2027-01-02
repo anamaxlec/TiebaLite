@@ -634,7 +634,8 @@
     <string name="thread_sort_desc_summary">倒序查看（最新回复在前）</string>
     <string name="thread_sort_asc_summary">正序查看（从一楼开始）</string>
     <string name="aggregate_filter_all">全部</string>
-    <string name="aggregate_filter_customize">定制</string>
+    <string name="aggregate_filter_menu_cd">筛选聚合吧源</string>
+    <string name="aggregate_customize_forums">定制吧源</string>
     <string name="aggregate_customize_title">聚合首页定制</string>
     <string name="aggregate_customize_subtitle">排除或恢复贴吧，限制单吧刷屏</string>
     <string name="aggregate_customize_sources">聚合来源吧</string>

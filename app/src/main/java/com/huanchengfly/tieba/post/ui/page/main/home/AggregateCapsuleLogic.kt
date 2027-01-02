@@ -1,0 +1,55 @@
+package com.huanchengfly.tieba.post.ui.page.main.home
+
+import androidx.compose.runtime.Immutable
+
+/**
+ * Pure presentation/state helpers for the "聚合" capsule on Home's top tab strip.
+ *
+ * The capsule doubles as the aggregate feed's forum-filter + customize entry point so the feed
+ * no longer needs a separate full-width chip row beneath the tabs:
+ * - tapping "聚合" while on 关注 / 热榜 only switches back to the aggregate tab;
+ * - tapping "聚合" while already settled on it toggles the M3E filter menu;
+ * - once a single source forum is selected, the capsule label becomes that forum's name.
+ */
+internal object AggregateCapsuleLogic {
+
+    enum class ClickAction { SWITCH_TO_AGGREGATE, TOGGLE_MENU }
+
+    /** Everything the capsule + its dropdown menu need; used to keep recomposition scoped. */
+    @Immutable
+    data class CapsuleState(
+        val hasForums: Boolean = false,
+        val forumNames: List<String> = emptyList(),
+        val selectedForumFilter: String? = null,
+    ) {
+        /** Selected filter clamped to the currently active source forums (null = 全部). */
+        val effectiveFilter: String?
+            get() = AggregateCapsuleLogic.normalizedFilter(selectedForumFilter, forumNames)
+    }
+
+    fun clickAction(isAggregateSelected: Boolean, hasForums: Boolean): ClickAction = when {
+        !isAggregateSelected -> ClickAction.SWITCH_TO_AGGREGATE
+        hasForums -> ClickAction.TOGGLE_MENU
+        // Guest / no aggregate sources at all: behave like a plain tab, never open an empty menu.
+        else -> ClickAction.SWITCH_TO_AGGREGATE
+    }
+
+    fun normalizedFilter(selectedFilter: String?, sourceForumNames: List<String>): String? =
+        selectedFilter?.takeIf { it.isNotBlank() && it in sourceForumNames }
+
+    fun capsuleLabel(
+        defaultLabel: String,
+        isAggregateSelected: Boolean,
+        hasForums: Boolean,
+        effectiveFilter: String?,
+    ): String = if (isAggregateSelected && hasForums && !effectiveFilter.isNullOrBlank()) {
+        effectiveFilter
+    } else {
+        defaultLabel
+    }
+
+    fun showDropdownIndicator(isAggregateSelected: Boolean, hasForums: Boolean): Boolean =
+        isAggregateSelected && hasForums
+
+    fun menuExpandedAfterClick(wasExpanded: Boolean): Boolean = !wasExpanded
+}

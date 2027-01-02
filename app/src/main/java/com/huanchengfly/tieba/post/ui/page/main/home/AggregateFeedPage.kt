@@ -7,15 +7,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +51,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
@@ -95,10 +95,11 @@ fun AggregateFeedPage(
     gridState: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
     refreshRequests: Flow<Unit>? = null,
     isRefreshTarget: Boolean = true,
-    viewModel: AggregateFeedViewModel = hiltViewModel(),
+    viewModel: AggregateFeedViewModel,
+    showCustomizeSheet: Boolean,
+    onShowCustomizeSheetChange: (Boolean) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var showCustomizeSheet by remember { mutableStateOf(false) }
     var renderedCustomizeSheet by remember { mutableStateOf(false) }
     var quickActionThread by remember { mutableStateOf<ThreadItem?>(null) }
     val customizeSheetState = rememberBottomSheetState(
@@ -143,14 +144,6 @@ fun AggregateFeedPage(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        if (uiState.allForums.isNotEmpty()) {
-            AggregateFilterChipRow(
-                forums = uiState.sourcePlan.forums,
-                selectedForum = selectedForumFilter,
-                onSelectForum = viewModel::onForumFilterSelected,
-                onCustomizeClick = { showCustomizeSheet = true },
-            )
-        }
         StateScreen(
             modifier = Modifier.fillMaxSize(),
             isEmpty = uiState.data.isEmpty() && !uiState.isInitialLoading,
@@ -160,9 +153,12 @@ fun AggregateFeedPage(
             screenPadding = contentPadding,
             emptyScreen = {
                 if (uiState.sourcePlan.forums.isEmpty() && uiState.allForums.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
-                        contentAlignment = Alignment.Center,
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
                         Text(
                             text = stringResource(R.string.aggregate_all_excluded),
@@ -170,6 +166,19 @@ fun AggregateFeedPage(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
+                        Spacer(modifier = Modifier.height(M3ESpacing.Md))
+                        FilledTonalButton(onClick = { onShowCustomizeSheetChange(true) }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Tune,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.aggregate_customize_forums),
+                                modifier = Modifier.padding(start = 6.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
                     }
                 } else {
                     DefaultEmptyScreen()
@@ -263,7 +272,7 @@ fun AggregateFeedPage(
         AggregateCustomizeSheet(
             uiState = uiState,
             sheetState = customizeSheetState,
-            onDismissRequest = { showCustomizeSheet = false },
+            onDismissRequest = { onShowCustomizeSheetChange(false) },
             onForumExcludedChanged = viewModel::onForumExcludedChanged,
             onMaxItemsPerForumSelected = viewModel::onMaxItemsPerForumSelected,
             onMaxSharePercentSelected = viewModel::onMaxSharePercentSelected,
@@ -276,62 +285,6 @@ fun AggregateFeedPage(
         onBlocked = { rule ->
             viewModel.onThreadBlocked { thread -> ThreadQuickActionLogic.ruleMatches(rule, thread) }
         },
-    )
-}
-
-@Composable
-private fun AggregateFilterChipRow(
-    forums: List<AggregateFeedMerger.SourceForum>,
-    selectedForum: String?,
-    onSelectForum: (String?) -> Unit,
-    onCustomizeClick: () -> Unit,
-) {
-    LazyRow(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = M3ESpacing.ScreenHorizontal, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        item(key = "filter_all") {
-            AggregateFilterPill(
-                text = stringResource(R.string.aggregate_filter_all),
-                selected = selectedForum == null,
-                onClick = { onSelectForum(null) },
-            )
-        }
-        items(forums.size, key = { index -> forums[index].name }) { index ->
-            val forum = forums[index]
-            AggregateFilterPill(
-                text = forum.name,
-                selected = selectedForum == forum.name,
-                onClick = { onSelectForum(forum.name) },
-            )
-        }
-        item(key = "filter_customize") {
-            AggregateFilterPill(
-                text = stringResource(R.string.aggregate_filter_customize),
-                selected = false,
-                leadingIcon = Icons.Rounded.Tune,
-                onClick = onCustomizeClick,
-            )
-        }
-    }
-}
-
-@Composable
-private fun AggregateFilterPill(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
-) {
-    val colors = MaterialTheme.colorScheme
-    M3EPillTag(
-        text = text,
-        leadingIcon = leadingIcon,
-        onClick = onClick,
-        containerColor = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
-        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
     )
 }
 
