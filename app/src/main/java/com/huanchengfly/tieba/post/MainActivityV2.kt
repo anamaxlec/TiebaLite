@@ -12,6 +12,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.ShortcutManagerCompat
@@ -88,6 +91,9 @@ import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.MainDestination
 import com.huanchengfly.tieba.post.ui.page.main.MainPage
 import com.huanchengfly.tieba.post.ui.page.settings.theme.TranslucentThemeBackground
+import com.huanchengfly.tieba.post.ui.splash.M3ESplashGate
+import com.huanchengfly.tieba.post.ui.splash.M3ESplashOverlay
+import com.huanchengfly.tieba.post.ui.splash.M3ESplashTiming
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
@@ -148,7 +154,11 @@ class MainActivityV2 : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeUtil.onUpdateSystemUiMode(this)
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
+        // Keep the system splash only for the brief settings load, then hand off instantly to the
+        // same-background Compose M3E splash overlay (no double animation, no white flash).
+        splashScreen.setKeepOnScreenCondition { viewModel.uiState.value.uiSettings == null }
+        splashScreen.setOnExitAnimationListener { splashView -> splashView.remove() }
         super.onCreate(savedInstanceState)
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -207,6 +217,31 @@ class MainActivityV2 : AppCompatActivity() {
         val habitSettings = uiState.habitSettings ?: return // Initializing ...
         val uiSettings = uiState.uiSettings ?: return
         val colorScheme = uiState.themeColor.colorScheme
+        // Cold-start splash stage: claimed once per process (never replayed on config change /
+        // background return), skipped for reduce-motion and Macrobenchmark runs.
+        val splashPlayable = remember {
+            M3ESplashGate.claim(
+                reduceMotion = uiSettings.reduceMotion,
+                reduceEffect = reduceEffect == true,
+                traceEnabled = MacrobenchmarkConstant.TRACE_ENABLED,
+            )
+        }
+        var showSplash by remember { mutableStateOf(splashPlayable) }
+        val splashContentScale = remember {
+            Animatable(if (splashPlayable) M3ESplashTiming.ContentScaleFrom else 1f)
+        }
+        LaunchedEffect(showSplash) {
+            if (!showSplash && splashContentScale.value < 1f) {
+                splashContentScale.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(
+                        dampingRatio = 0.72f,
+                        stiffness = 380f,
+                        visibilityThreshold = 0.001f,
+                    ),
+                )
+            }
+        }
         val videoPreviewState = if (!habitSettings.hideMedia && habitSettings.videoAutoplay) {
             rememberVideoPreviewState(viewModel.playerPool)
         } else {
@@ -242,39 +277,56 @@ class MainActivityV2 : AppCompatActivity() {
                 motionScheme = if (!uiSettings.reduceMotion) MotionScheme.expressive() else MotionScheme.standard(),
             ) {
                 androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
-                    MainPage(navigator, settingsRepo = viewModel.settingsRepository)
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val s = splashContentScale.value
+                                scaleX = s
+                                scaleY = s
+                            },
+                    ) {
+                        MainPage(navigator, settingsRepo = viewModel.settingsRepository)
 
-                    if (setupFinished) {
-                        LaunchedDeepLinkEffect(navigator)
+                        if (setupFinished) {
+                            LaunchedDeepLinkEffect(navigator)
 
-                        StrongBox {
-                            val preview by viewModel.previewInfoFlow.collectAsStateWithLifecycle()
-                            ClipBoardDetectDialog(preview, viewModel::onClipBoardDetectDialogDismiss) {
-                                val navKey: Destination = it.clipBoardLink.toRoute(avatarUrl = it.icon?.url)
-                                navigator.navigate(navKey)
+                            StrongBox {
+                                val preview by viewModel.previewInfoFlow.collectAsStateWithLifecycle()
+                                ClipBoardDetectDialog(preview, viewModel::onClipBoardDetectDialogDismiss) {
+                                    val navKey: Destination = it.clipBoardLink.toRoute(avatarUrl = it.icon?.url)
+                                    navigator.navigate(navKey)
+                                }
+                                if (uiState.autoSignRestricted) {
+                                    BatteryOpDialog(onOpenSettings = ::requestIgnoreBatteryOptimizations)
+                                }
+
+                                ThreadPhotoViewEventListener(navigator, photoViewerController)
                             }
-                            if (uiState.autoSignRestricted) {
-                                BatteryOpDialog(onOpenSettings = ::requestIgnoreBatteryOptimizations)
-                            }
-
-                            ThreadPhotoViewEventListener(navigator, photoViewerController)
                         }
+
+                        // In-window Google Photos / Telegram style zoom viewer (zero Activity launch flash).
+                        PhotoViewerOverlay(
+                            controller = photoViewerController,
+                            photoRepository = photoRepository,
+                            restoreLightStatusBars = ThemeUtil.isStatusBarFontDark(colorScheme),
+                            onOpenThread = { threadId, postId ->
+                                val currentKey = navigator.state.currentKey
+                                if (currentKey is Destination.Thread && currentKey.threadId == threadId) {
+                                    lifecycleScope.emitGlobalEvent(GlobalEvent.ThreadFloor(threadId, postId))
+                                } else {
+                                    navigator.navigate(Destination.Thread(threadId, postId = postId, scrollToReply = true))
+                                }
+                            },
+                        )
                     }
 
-                    // In-window Google Photos / Telegram style zoom viewer (zero Activity launch flash).
-                    PhotoViewerOverlay(
-                        controller = photoViewerController,
-                        photoRepository = photoRepository,
-                        restoreLightStatusBars = ThemeUtil.isStatusBarFontDark(colorScheme),
-                        onOpenThread = { threadId, postId ->
-                            val currentKey = navigator.state.currentKey
-                            if (currentKey is Destination.Thread && currentKey.threadId == threadId) {
-                                lifecycleScope.emitGlobalEvent(GlobalEvent.ThreadFloor(threadId, postId))
-                            } else {
-                                navigator.navigate(Destination.Thread(threadId, postId = postId, scrollToReply = true))
-                            }
-                        },
-                    )
+                    if (showSplash) {
+                        M3ESplashOverlay(
+                            onFinished = { showSplash = false },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
         }
