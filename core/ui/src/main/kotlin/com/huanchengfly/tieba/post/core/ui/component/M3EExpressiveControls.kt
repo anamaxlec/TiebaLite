@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.core.ui.component
 
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EDropdownTriangleIcon
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -164,12 +164,6 @@ fun M3ESplitActionButton(
     tonal: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
-    val arrowRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "M3ESplitButtonChevron",
-    )
-
     SplitButtonLayout(
         modifier = modifier,
         leadingButton = {
@@ -218,12 +212,10 @@ fun M3ESplitActionButton(
                         onExpandedChange(it)
                     },
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                    M3EDropdownTriangleIcon(
+                        expanded = expanded,
                         contentDescription = trailingContentDescription,
-                        modifier = Modifier
-                            .size(SplitButtonDefaults.TrailingIconSize)
-                            .graphicsLayer { rotationZ = arrowRotation },
+                        size = SplitButtonDefaults.TrailingIconSize,
                     )
                 }
             } else {
@@ -234,12 +226,10 @@ fun M3ESplitActionButton(
                         onExpandedChange(it)
                     },
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                    M3EDropdownTriangleIcon(
+                        expanded = expanded,
                         contentDescription = trailingContentDescription,
-                        modifier = Modifier
-                            .size(SplitButtonDefaults.TrailingIconSize)
-                            .graphicsLayer { rotationZ = arrowRotation },
+                        size = SplitButtonDefaults.TrailingIconSize,
                     )
                 }
             }

@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.ButtonDefaults
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EDropdownTriangleIcon
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -124,9 +124,9 @@ fun Dislike(
             modifier = Modifier.size(40.dp/** SmallIconButtonTokens.ContainerHeight */),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
-                contentDescription = stringResource(id = R.string.btn_more)
+            M3EDropdownTriangleIcon(
+                expanded = menuState.expanded,
+                contentDescription = stringResource(id = R.string.btn_more),
             )
         }
     }

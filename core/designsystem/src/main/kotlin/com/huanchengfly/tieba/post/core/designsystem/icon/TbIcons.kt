@@ -8,6 +8,7 @@ import androidx.compose.material.icons.rounded.Search
 object TbIcons {
     val Autoplay = Icons.Rounded.Autoplay
     val CommentNew = Icons.Rounded.CommentNew
+    val DropdownTriangle = Icons.Rounded.DropdownTriangle
     val EncryptedMinusCircle = Icons.Rounded.EncryptedMinusCircle
     val FitPageHeight = Icons.Outlined.FitPageHeight
     val FitPageWidth = Icons.Outlined.FitPageWidth

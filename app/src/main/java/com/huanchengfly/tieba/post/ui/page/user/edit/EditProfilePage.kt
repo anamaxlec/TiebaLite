@@ -62,6 +62,7 @@ import com.huanchengfly.tieba.post.activities.UCropActivity
 import com.huanchengfly.tieba.post.activities.UCropActivity.Companion.UCropContract
 import com.huanchengfly.tieba.post.arch.LoadStatus
 import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EDropdownTriangleIcon
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ERadius
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3ESpacing
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
@@ -275,7 +276,10 @@ private fun SexDropdownMenuBox(modifier: Modifier = Modifier, sex: Int, onSexCha
                 Text(text = stringResource(id = R.string.profile_sex))
             },
             trailingIcon = {
-                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                M3EDropdownTriangleIcon(
+                    expanded = expanded,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             },
             shape = RoundedCornerShape(M3ERadius.Medium),
             colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),

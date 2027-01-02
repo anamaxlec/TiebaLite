@@ -52,4 +52,23 @@ internal object AggregateCapsuleLogic {
         isAggregateSelected && hasForums
 
     fun menuExpandedAfterClick(wasExpanded: Boolean): Boolean = !wasExpanded
+
+    /**
+     * Primary M3E menu group model: "全部" (forumName == null) followed by every active source
+     * forum, with exactly one entry marked selected (stale filters fall back to 全部).
+     */
+    data class FilterMenuEntry(val forumName: String?, val selected: Boolean)
+
+    fun filterMenuEntries(
+        forumNames: List<String>,
+        selectedForumFilter: String?,
+    ): List<FilterMenuEntry> {
+        val effective = normalizedFilter(selectedForumFilter, forumNames)
+        return buildList(1 + forumNames.size) {
+            add(FilterMenuEntry(forumName = null, selected = effective == null))
+            forumNames.forEach { name ->
+                add(FilterMenuEntry(forumName = name, selected = name == effective))
+            }
+        }
+    }
 }

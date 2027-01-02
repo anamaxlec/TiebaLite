@@ -37,7 +37,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -86,6 +85,7 @@ import com.google.accompanist.placeholder.PlaceholderDefaults
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.isOverlapping
 import com.huanchengfly.tieba.post.core.database.model.History
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EDropdownTriangleIcon
 import com.huanchengfly.tieba.post.core.designsystem.component.M3EGroupedCard
 import com.huanchengfly.tieba.post.core.designsystem.component.M3ESegmentedItem
 import com.huanchengfly.tieba.post.core.designsystem.component.M3EShapeBurst
@@ -250,10 +250,6 @@ private fun HistoryCard(
     onClear: () -> Unit,
 ) {
     var expandHistoryForum by rememberSaveable { mutableStateOf(true) }
-    val degrees by animateFloatAsState(
-        targetValue = if (expandHistoryForum) 180f else 0f,
-        label = "ExpandRotateAnim",
-    )
 
     M3EGroupedCard(
         modifier = modifier,
@@ -293,11 +289,10 @@ private fun HistoryCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
+            M3EDropdownTriangleIcon(
+                expanded = expandHistoryForum,
                 contentDescription = stringResource(id = R.string.desc_show),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.graphicsLayer { rotationZ = degrees },
             )
         }
 

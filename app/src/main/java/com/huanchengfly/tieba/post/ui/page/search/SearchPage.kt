@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.lerp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EDropdownTriangleIcon
 import com.huanchengfly.tieba.post.core.designsystem.component.rememberM3EReduceMotion
 import com.huanchengfly.tieba.post.core.designsystem.theme.M3EMetrics
 import androidx.compose.foundation.background
@@ -52,7 +53,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TrendingUp
@@ -610,10 +610,9 @@ fun SearchHistoryList(
                 shape = CircleShape,
                 contentPadding = PaddingValues(horizontal = M3ESpacing.Lg, vertical = M3ESpacing.Sm),
             ) {
-                Icon(
-                    imageVector = if (expanded()) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                M3EDropdownTriangleIcon(
+                    expanded = expanded(),
+                    size = 18.dp,
                 )
                 Text(
                     text = if (expanded()) {

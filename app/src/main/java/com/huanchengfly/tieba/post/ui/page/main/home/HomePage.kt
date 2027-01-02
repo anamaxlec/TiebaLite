@@ -2,11 +2,8 @@ package com.huanchengfly.tieba.post.ui.page.main.home
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
@@ -60,19 +57,24 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CheckableDropdownMenuItem
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorPosition
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -92,7 +94,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -115,6 +116,7 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.core.designsystem.component.LocalM3EFloatingDockClearance
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EDropdownTriangleIcon
 import com.huanchengfly.tieba.post.core.designsystem.component.LocalM3EFloatingDockState
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3ePageCanvas
 import com.huanchengfly.tieba.post.core.designsystem.util.isDarkScheme
@@ -1174,15 +1176,6 @@ private fun AggregateTracklessTabs(
                         }
                     }
                     if (isAggregateTab) {
-                        val arrowRotation by animateFloatAsState(
-                            targetValue = if (capsuleMenuExpanded && selected) 180f else 0f,
-                            animationSpec = if (reduceMotion) {
-                                snap()
-                            } else {
-                                spring(dampingRatio = 0.62f, stiffness = 520f)
-                            },
-                            label = "AggregateCapsuleChevron",
-                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1201,14 +1194,12 @@ private fun AggregateTracklessTabs(
                                 modifier = glyphModifier.weight(1f, fill = false),
                             )
                             if (showIndicator) {
-                                Icon(
-                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                M3EDropdownTriangleIcon(
+                                    expanded = capsuleMenuExpanded && selected,
                                     contentDescription = stringResource(R.string.aggregate_filter_menu_cd),
                                     tint = textColor,
-                                    modifier = Modifier
-                                        .padding(start = 1.dp)
-                                        .size(18.dp)
-                                        .graphicsLayer { rotationZ = arrowRotation },
+                                    size = 18.dp,
+                                    modifier = Modifier.padding(start = 1.dp),
                                 )
                             }
                         }
@@ -1247,8 +1238,10 @@ private fun AggregateTracklessTabs(
 }
 
 /**
- * M3E-styled filter + customize dropdown anchored to the "聚合" capsule. Replaces the old
- * always-visible chip row so the feed gains a full row of vertical space.
+ * M3E filter + customize dropdown anchored to the "聚合" capsule, aligned with the app-wide
+ * `DropdownMenuPopup` + grouped `DropdownMenuGroup` menu language: one rounded card for the
+ * "全部 + source forums" picker and a second separate rounded card for "定制吧源", spaced apart
+ * instead of separated by a legacy hairline divider.
  */
 @Composable
 private fun AggregateCapsuleDropdownMenu(
@@ -1259,97 +1252,128 @@ private fun AggregateCapsuleDropdownMenu(
     onSelectForum: (String?) -> Unit,
     onCustomize: () -> Unit,
 ) {
-    DropdownMenu(
+    DropdownMenuPopup(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        shape = RoundedCornerShape(20.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.40f)),
-        modifier = Modifier
-            .widthIn(min = 196.dp, max = 300.dp)
-            .heightIn(max = 400.dp),
+        popupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(
+            dropdownMenuAnchorPosition = MenuAnchorPosition.Below,
+        ),
+        modifier = Modifier.width(240.dp),
     ) {
-        val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
-        AggregateMenuRow(
-            text = stringResource(R.string.aggregate_filter_all),
-            selected = selectedForum == null,
-            onClick = { onSelectForum(null) },
+        val groupShapes = MenuDefaults.groupShapes(
+            shape = RoundedCornerShape(20.dp),
+            inactiveShape = RoundedCornerShape(20.dp),
         )
-        if (forumNames.isNotEmpty()) {
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                color = dividerColor,
-            )
-            forumNames.forEach { name ->
-                AggregateMenuRow(
-                    text = name,
-                    selected = selectedForum == name,
-                    onClick = { onSelectForum(name) },
-                )
+        val itemShapes = MenuDefaults.itemShapes(
+            shape = RoundedCornerShape(14.dp),
+            selectedShape = RoundedCornerShape(14.dp),
+        )
+        val groupBorder = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+        )
+        val groupColors = MaterialTheme.colorScheme.surfaceContainerHighest
+        val groupPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+        val selectableItemColors = MenuDefaults.selectableItemColors()
+        val itemColors = MenuDefaults.itemColors()
+
+        DropdownMenuGroup(
+            shapes = groupShapes,
+            modifier = Modifier.fillMaxWidth(),
+            containerColor = groupColors,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            border = groupBorder,
+            contentPadding = groupPadding,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                AggregateCapsuleLogic.filterMenuEntries(forumNames, selectedForum).forEach { entry ->
+                    AggregateFilterMenuItem(
+                        text = entry.forumName ?: stringResource(R.string.aggregate_filter_all),
+                        selected = entry.selected,
+                        itemShapes = itemShapes,
+                        colors = selectableItemColors,
+                        onClick = { onSelectForum(entry.forumName) },
+                    )
+                }
             }
         }
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-            color = dividerColor,
-        )
-        AggregateMenuRow(
-            text = stringResource(R.string.aggregate_customize_forums),
-            selected = false,
-            leadingIcon = Icons.Rounded.Tune,
-            onClick = onCustomize,
-        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        DropdownMenuGroup(
+            shapes = groupShapes,
+            modifier = Modifier.fillMaxWidth(),
+            containerColor = groupColors,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            border = groupBorder,
+            contentPadding = groupPadding,
+        ) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = stringResource(R.string.aggregate_customize_forums),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                onClick = onCustomize,
+                modifier = Modifier.fillMaxWidth(),
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = null,
+                        modifier = Modifier.size(MenuDefaults.LeadingIconSize),
+                    )
+                },
+                shape = RoundedCornerShape(14.dp),
+                colors = itemColors,
+                contentPadding = MenuDefaults.DropdownMenuItemContentPadding,
+            )
+        }
     }
 }
 
 @Composable
-private fun AggregateMenuRow(
+private fun AggregateFilterMenuItem(
     text: String,
     selected: Boolean,
+    itemShapes: androidx.compose.material3.MenuItemShapes,
+    colors: androidx.compose.material3.SelectableMenuItemColors,
     onClick: () -> Unit,
-    leadingIcon: ImageVector? = null,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val container = if (selected) colors.secondaryContainer else Color.Transparent
-    val contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 2.dp)
-            .clip(CircleShape)
-            .background(container)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (leadingIcon != null) {
-            Icon(
-                imageVector = leadingIcon,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(18.dp),
+    CheckableDropdownMenuItem(
+        checked = selected,
+        onCheckedChange = { if (it) onClick() },
+        text = {
+            Text(
+                text = text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (selected) {
-            Icon(
-                imageVector = Icons.Rounded.Check,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-    }
+        },
+        shapes = itemShapes,
+        modifier = Modifier.fillMaxWidth(),
+        trailingContent = {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = stringResource(R.string.desc_checked),
+                    modifier = Modifier.size(MenuDefaults.LeadingIconSize),
+                )
+            } else {
+                Spacer(modifier = Modifier.size(MenuDefaults.LeadingIconSize))
+            }
+        },
+        colors = colors,
+        contentPadding = MenuDefaults.DropdownMenuSelectableItemContentPadding,
+    )
 }
 
 @Composable

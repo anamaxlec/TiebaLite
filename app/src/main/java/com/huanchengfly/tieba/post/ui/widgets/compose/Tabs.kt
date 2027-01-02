@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.Icon
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EDropdownTriangleIcon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
@@ -222,10 +222,6 @@ fun TabClickMenu(
         selectedContentColor = selectedContentColor,
         unselectedContentColor = unselectedContentColor,
     ) {
-        val rotate by animateFloatAsState(
-            targetValue = if (menuState.expanded) 180f else 0f,
-            label = "ArrowIndicatorRotate"
-        )
         val alpha by animateFloatAsState(
             targetValue = if (selected) 1f else 0f,
             label = "ArrowIndicatorAlpha"
@@ -240,14 +236,9 @@ fun TabClickMenu(
         ) {
             text()
 
-            Icon(
-                imageVector = Icons.Rounded.ArrowDropDown,
-                contentDescription = null,
-                modifier = Modifier
-                    .graphicsLayer {
-                        this.rotationZ = rotate
-                        this.alpha = alpha
-                    }
+            M3EDropdownTriangleIcon(
+                expanded = menuState.expanded,
+                modifier = Modifier.graphicsLayer { this.alpha = alpha },
             )
         }
     }

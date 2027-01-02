@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.CheckableDropdownMenuItem
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
@@ -42,6 +41,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastRoundToInt
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EDropdownTriangleIcon
 import com.huanchengfly.tieba.post.core.designsystem.theme.m3eFloatingContainer
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import kotlinx.coroutines.flow.filterIsInstance
@@ -112,10 +112,10 @@ fun <T> SegmentedListPreference(
             { Text(text = text) }
         },
         trailingContent = {
-            Icon(
-                imageVector = Icons.Rounded.ExpandMore,
-                contentDescription = null,
+            M3EDropdownTriangleIcon(
+                expanded = expanded,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                size = 24.dp,
             )
         },
         interactionSource = interactionSource,

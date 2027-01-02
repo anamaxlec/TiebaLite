@@ -18,8 +18,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.Icon
+import com.huanchengfly.tieba.post.core.designsystem.component.M3EDropdownTriangleIcon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -295,11 +295,6 @@ private fun SortToolBar(
     ) {
         val menuState = rememberMenuState()
 
-        val rotate by animateFloatAsState(
-            targetValue = if (menuState.expanded) 180f else 0f,
-            label = "ArrowIndicatorRotate"
-        )
-
         ClickMenu(
             menuContent = {
                 ListPickerMenuItems(items = sortTypes, picked = sortType(), onItemPicked = onSortTypeChanged)
@@ -324,12 +319,9 @@ private fun SortToolBar(
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                     )
-                    Icon(
-                        imageVector = Icons.Rounded.ArrowDropDown,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .graphicsLayer { rotationZ = rotate }
+                    M3EDropdownTriangleIcon(
+                        expanded = menuState.expanded,
+                        size = 18.dp,
                     )
                 }
             }
