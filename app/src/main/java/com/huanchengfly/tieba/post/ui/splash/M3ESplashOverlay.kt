@@ -61,11 +61,11 @@ private const val SplashBurstSteps = SplashPetals * 2
  * in a staggered wave, tertiary highlight dot popping out) animates inside; a minimal wordmark
  * floats up underneath.
  *
- * Icon: follows the user's currently active launcher icon. The bundled default NEW_ICON keeps the
- * bespoke animated bubble-badge drawing; OLD_ICON / NEW_ICON_INVERT / NEW_ICON_THEMED (and any
- * externally switched alias component) load the real launcher icon via PackageManager and show it
- * cropped to a round disc inside the petal mat with the same spring pop-in (bundled resource
- * fallback if PackageManager fails).
+ * Icon: always follows the user's currently active launcher icon — the real icon is resolved via
+ * PackageManager for every icon mode (default NEW_ICON included), so in-app switches to any of the
+ * four icons as well as ROM/theme-store/launcher-pack overrides all show up. The loaded icon is
+ * cropped to a round disc inside the petal mat with the same spring pop-in; the animated bubble
+ * badge is only a fallback when no icon can be loaded.
  *
  * Timing: ~460ms spring entrance + ~220ms fade/scale-up exit (~680ms total), then the caller
  * removes this composable from the tree — zero idle animations, zero retained resources. The
@@ -76,25 +76,21 @@ fun M3ESplashOverlay(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
     appIcon: LauncherIcons = LauncherIcons.NEW_ICON,
-    appIconThemed: Boolean = false,
 ) {
     val palette = MaterialTheme.colorScheme
     val reduceMotion = rememberM3EReduceMotion()
     val context = LocalContext.current
     // Resolve the genuinely active launcher component (PackageManager state can reveal an
-    // externally switched alias) and pick the splash presentation once per session.
+    // externally switched alias) and always try to load its real icon first — for every icon
+    // mode, so ROM/theme-store overrides are honored too.
     val activeIcon = remember(context, appIcon) {
         SplashIconLoader.resolveActiveIcon(context, appIcon)
     }
-    val iconMode = remember(activeIcon, appIconThemed) {
-        SplashIconPolicy.modeFor(activeIcon, appIconThemed)
+    val resolvedIcon = remember(context, activeIcon) {
+        SplashIconLoader.loadIconBitmap(context, activeIcon)
     }
-    val resolvedIcon = remember(context, activeIcon, iconMode) {
-        if (iconMode == SplashIconPolicy.Mode.RESOLVED_ICON) {
-            SplashIconLoader.loadIconBitmap(context, activeIcon)
-        } else {
-            null
-        }
+    val iconMode = remember(resolvedIcon) {
+        SplashIconPolicy.modeFor(resolvedIconLoaded = resolvedIcon != null)
     }
     val currentOnFinished by rememberUpdatedState(onFinished)
 
@@ -202,7 +198,9 @@ fun M3ESplashOverlay(
                 val bubbleP = stagedProgress(p, 0.06f, 1f)
                 val bubbleScale = (0.52f + 0.48f * bubbleP).coerceAtLeast(0.001f)
                 val glyphAlpha = stagedProgress(p, 0.04f, 0.45f).coerceIn(0f, 1f)
-                val resolved = resolvedIcon
+                val resolved = resolvedIcon.takeIf {
+                    iconMode == SplashIconPolicy.Mode.RESOLVED_ICON
+                }
                 if (resolved != null) {
                     val radius = baseR * 0.68f * bubbleScale
                     if (radius > 0.5f && glyphAlpha > 0f) {
@@ -236,9 +234,12 @@ fun M3ESplashOverlay(
                         )
                     }
                 } else {
+                    // Bubble vector lives in the launcher icon's 108-unit space (circle radius 44),
+                    // so it needs the baseR/44 vector factor on top of the pop-in scale.
+                    val vectorScale = splashBubbleVectorScale(baseR, bubbleP)
                     withTransform({
-                        translate(cx - 54f * bubbleScale, cy - 54f * bubbleScale)
-                        scale(bubbleScale, bubbleScale, pivot = Offset.Zero)
+                        translate(cx - 54f * vectorScale, cy - 54f * vectorScale)
+                        scale(vectorScale, vectorScale, pivot = Offset.Zero)
                     }) {
                         drawPath(
                             path = bubblePath,

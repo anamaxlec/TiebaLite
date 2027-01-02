@@ -14,23 +14,24 @@ import com.huanchengfly.tieba.post.core.data.model.settings.LauncherIcons
 /**
  * Pure policy deciding how the M3E splash stage presents the user's currently active launcher
  * icon, plus the local-resource fallback for each [LauncherIcons] choice.
+ *
+ * Every icon mode — including the bundled default [LauncherIcons.NEW_ICON] — first tries to load
+ * the real icon of the active launcher component through PackageManager (which also picks up
+ * ROM/theme-store/launcher-pack overrides). The hand-drawn animated bubble badge is only a
+ * fallback for when loading returns no icon at all.
  */
 internal object SplashIconPolicy {
 
     enum class Mode {
-        /** Default bundled NEW_ICON: keep the bespoke animated bubble-badge drawing. */
-        ANIMATED_BUBBLE,
-
-        /** Any other configured/resolved icon: render the real launcher icon inside the petal mat. */
+        /** Real launcher icon loaded: render it inside the petal mat. */
         RESOLVED_ICON,
+
+        /** Icon loading failed: keep the bespoke animated bubble-badge drawing as fallback. */
+        ANIMATED_BUBBLE,
     }
 
-    fun modeFor(activeIcon: LauncherIcons, appIconThemed: Boolean): Mode =
-        if (activeIcon == LauncherIcons.NEW_ICON && !appIconThemed) {
-            Mode.ANIMATED_BUBBLE
-        } else {
-            Mode.RESOLVED_ICON
-        }
+    fun modeFor(resolvedIconLoaded: Boolean): Mode =
+        if (resolvedIconLoaded) Mode.RESOLVED_ICON else Mode.ANIMATED_BUBBLE
 
     /**
      * Picks the genuinely active launcher component from the manifest's four icon entries.

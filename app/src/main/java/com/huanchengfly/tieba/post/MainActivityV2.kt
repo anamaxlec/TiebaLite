@@ -326,7 +326,6 @@ class MainActivityV2 : AppCompatActivity() {
                             onFinished = { showSplash = false },
                             modifier = Modifier.fillMaxSize(),
                             appIcon = uiSettings.appIcon,
-                            appIconThemed = uiSettings.appIconThemed,
                         )
                     }
                 }

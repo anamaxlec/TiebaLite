@@ -10,31 +10,20 @@ import org.junit.Test
 class SplashIconPolicyTest {
 
     @Test
-    fun defaultNewIconKeepsAnimatedBubble() {
+    fun resolvedLauncherIconWinsForEveryIconModeWhenLoaded() {
+        // Default NEW_ICON included: PackageManager icon is always preferred when available,
+        // so ROM/theme-store/launcher-pack overrides are honored too.
         assertEquals(
-            SplashIconPolicy.Mode.ANIMATED_BUBBLE,
-            SplashIconPolicy.modeFor(LauncherIcons.NEW_ICON, appIconThemed = false),
+            SplashIconPolicy.Mode.RESOLVED_ICON,
+            SplashIconPolicy.modeFor(resolvedIconLoaded = true),
         )
     }
 
     @Test
-    fun nonDefaultOrThemedIconsUseResolvedLauncherIcon() {
+    fun animatedBubbleIsOnlyTheFallbackWhenNoIconCouldBeLoaded() {
         assertEquals(
-            SplashIconPolicy.Mode.RESOLVED_ICON,
-            SplashIconPolicy.modeFor(LauncherIcons.NEW_ICON_INVERT, appIconThemed = false),
-        )
-        assertEquals(
-            SplashIconPolicy.Mode.RESOLVED_ICON,
-            SplashIconPolicy.modeFor(LauncherIcons.OLD_ICON, appIconThemed = false),
-        )
-        assertEquals(
-            SplashIconPolicy.Mode.RESOLVED_ICON,
-            SplashIconPolicy.modeFor(LauncherIcons.NEW_ICON_THEMED, appIconThemed = false),
-        )
-        // Defensive: themed flag wins even if the enum is still NEW_ICON.
-        assertEquals(
-            SplashIconPolicy.Mode.RESOLVED_ICON,
-            SplashIconPolicy.modeFor(LauncherIcons.NEW_ICON, appIconThemed = true),
+            SplashIconPolicy.Mode.ANIMATED_BUBBLE,
+            SplashIconPolicy.modeFor(resolvedIconLoaded = false),
         )
     }
 

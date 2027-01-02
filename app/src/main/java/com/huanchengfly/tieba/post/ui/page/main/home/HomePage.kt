@@ -1299,6 +1299,7 @@ private fun AggregateCapsuleDropdownMenu(
                         itemShapes = itemShapes,
                         colors = selectableItemColors,
                         onClick = { onSelectForum(entry.forumName) },
+                        onDismiss = onDismissRequest,
                     )
                 }
             }
@@ -1347,10 +1348,16 @@ private fun AggregateFilterMenuItem(
     itemShapes: androidx.compose.material3.MenuItemShapes,
     colors: androidx.compose.material3.SelectableMenuItemColors,
     onClick: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
     CheckableDropdownMenuItem(
         checked = selected,
-        onCheckedChange = { if (it) onClick() },
+        onCheckedChange = { checked ->
+            when (AggregateCapsuleLogic.filterItemCheckAction(checked)) {
+                AggregateCapsuleLogic.FilterItemCheckAction.SELECT -> onClick()
+                AggregateCapsuleLogic.FilterItemCheckAction.DISMISS -> onDismiss()
+            }
+        },
         text = {
             Text(
                 text = text,

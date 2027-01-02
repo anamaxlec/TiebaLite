@@ -53,6 +53,15 @@ internal object AggregateCapsuleLogic {
 
     fun menuExpandedAfterClick(wasExpanded: Boolean): Boolean = !wasExpanded
 
+    enum class FilterItemCheckAction { SELECT, DISMISS }
+
+    /**
+     * CheckableDropdownMenuItem reports `checked = false` when the already-selected row is tapped;
+     * that must still dismiss the menu (same behavior as ListPref) instead of doing nothing.
+     */
+    fun filterItemCheckAction(checked: Boolean): FilterItemCheckAction =
+        if (checked) FilterItemCheckAction.SELECT else FilterItemCheckAction.DISMISS
+
     /**
      * Primary M3E menu group model: "全部" (forumName == null) followed by every active source
      * forum, with exactly one entry marked selected (stale filters fall back to 全部).

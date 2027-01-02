@@ -2,6 +2,7 @@ package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import com.huanchengfly.tieba.post.core.designsystem.component.dropdownTriangleRotationTarget
 import com.huanchengfly.tieba.post.ui.page.main.home.AggregateCapsuleLogic
+import com.huanchengfly.tieba.post.ui.splash.splashBubbleVectorScale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -47,6 +48,30 @@ class M3EDropdownTriangleTest {
         )
         assertTrue(entries[0].selected)
         assertFalse(entries[1].selected)
+    }
+
+    @Test
+    fun checkedItemSelectsAndTappingSelectedItemDismissesMenu() {
+        assertEquals(
+            AggregateCapsuleLogic.FilterItemCheckAction.SELECT,
+            AggregateCapsuleLogic.filterItemCheckAction(checked = true),
+        )
+        assertEquals(
+            AggregateCapsuleLogic.FilterItemCheckAction.DISMISS,
+            AggregateCapsuleLogic.filterItemCheckAction(checked = false),
+        )
+    }
+
+    @Test
+    fun bubbleFallbackVectorScaleMatchesLauncherIconProportions() {
+        // Canvas base radius 64.4px: full pop-in must map 108-unit icon space by baseR/44 ≈ 1.464,
+        // not ~1x (which shrank the bubble 4x+ on high-density screens).
+        val full = splashBubbleVectorScale(baseRadiusPx = 64.4f, bubbleProgress = 1f)
+        assertEquals(64.4f / 44f, full, 0.001f)
+        assertTrue(full > 1.4f)
+        // Start of the entrance is 52% of that scale.
+        val start = splashBubbleVectorScale(baseRadiusPx = 64.4f, bubbleProgress = 0f)
+        assertEquals((64.4f / 44f) * 0.52f, start, 0.001f)
     }
 
     @Test

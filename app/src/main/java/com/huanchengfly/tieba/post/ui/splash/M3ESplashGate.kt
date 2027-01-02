@@ -54,3 +54,11 @@ internal fun stagedProgress(progress: Float, start: Float, end: Float): Float {
     if (end <= start) return if (progress >= end) 1f else 0f
     return (progress - start) / (end - start)
 }
+
+/**
+ * Scale factor mapping the hand-drawn 108-unit bubble badge (icon circle radius 44) onto the
+ * splash canvas where the petal mat has radius [baseRadiusPx], combined with the elastic pop-in
+ * [bubbleProgress]. Keeps the bubble sized like the launcher icon instead of shrinking to a dot.
+ */
+internal fun splashBubbleVectorScale(baseRadiusPx: Float, bubbleProgress: Float): Float =
+    (baseRadiusPx / 44f) * (0.52f + 0.48f * bubbleProgress).coerceAtLeast(0.001f)
